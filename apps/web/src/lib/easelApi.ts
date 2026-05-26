@@ -6,8 +6,11 @@ export interface ApiErrorDetails {
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-cache",
+      Pragma: "no-cache",
       ...(init?.headers || {}),
     },
   });
@@ -37,7 +40,7 @@ export const easelApi = {
   },
   getSpecimenBatchJobs: (id: string) => {
     if (import.meta.env.DEV) console.info("[Easel API] polling job", { id });
-    return apiRequest<{ items: Array<{ id: string; status: string; progress?: number; message?: string }> }>(`/api/specimen-batches/${id}/jobs`);
+    return apiRequest<{ items: Array<{ id: string; status: string; progress?: number; message?: string }> }>(`/api/specimen-batches/${id}/jobs?t=${Date.now()}`);
   },
   getSpecimens: (query = "") => {
     if (import.meta.env.DEV) console.info("[Easel API] loading specimens");

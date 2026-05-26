@@ -290,14 +290,37 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
       await easelApi.runSpecimenBatch(batchId);
 
       let jobStatus = "queued";
+      let stagnantSeconds = 0;
+      let unchangedCount = 0;
+      let lastSnapshot = "";
       for (let i = 0; i < 120; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         const jobs = await easelApi.getSpecimenBatchJobs(batchId);
         const job = jobs?.items?.[jobs.items.length - 1];
         if (job) {
-          setProgress(job.progress ?? progress);
+          const nextProgress = job.progress ?? 0;
+          setProgress(nextProgress);
           jobStatus = job.status;
+
+          const snapshot = `${job.id}:${job.status}:${nextProgress}`;
+          if (snapshot === lastSnapshot) {
+            unchangedCount += 1;
+          } else {
+            unchangedCount = 0;
+            lastSnapshot = snapshot;
+          }
+
+          if (jobStatus === "queued" || nextProgress === 0) {
+            stagnantSeconds += 1;
+          } else {
+            stagnantSeconds = 0;
+          }
+
+          if (import.meta.env.DEV && unchangedCount >= 5) {
+            setError("Debug hint: job state unchanged across polls (possible cache/stale worker state). Check API and worker logs.");
+          }
         }
+        if (stagnantSeconds >= 30) throw new Error("Batch job has not started. Check worker connection.");
         if (jobStatus === "completed") break;
         if (jobStatus === "failed") throw new Error(job?.message || "500 batch job failed");
       }
