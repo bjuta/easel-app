@@ -23,7 +23,7 @@ import {
   FileText,
   Image,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { organizationApi } from "@/lib/organizationApi";
 import {
   useBrandConfig,
 } from "@/contexts/BrandConfigContext";
@@ -548,87 +548,32 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !user) return;
+    if (!name.trim()) {
+      setError('Organization name is required.');
+      return;
+    }
     setSaving(true);
     setError(null);
 
-    const { data: org, error: orgErr } = await supabase
-      .from("studio_organizations")
-      .insert({
-        name: name.trim(),
-        slug: slug || null,
-        description: description.trim() || null,
-        website_url: websiteUrl.trim() || null,
-        team_size: teamSize || null,
-        creative_tone: tone,
-        created_by: user.id,
-        status: "active",
-        plan: "free",
-        industry,
-        art_direction_vibe: visualStyle,
-      })
-      .select("id")
-      .single();
-
-    if (orgErr || !org) {
-      setError(orgErr?.message || "Failed to create organization");
-      setSaving(false);
-      return;
-    }
-
-    const { error: memberErr } = await supabase
-      .from("studio_organization_members")
-      .insert({
-        organization_id: org.id,
-        user_id: user.id,
-        role: "admin",
-        status: "active",
-        email: user.email,
-        display_name: user.user_metadata?.display_name || user.email?.split("@")[0] || null,
-      });
-
-    if (memberErr) {
-      setError(memberErr.message);
-      setSaving(false);
-      return;
-    }
-
-    // Create pending invites
-    if (pendingInvites.length > 0) {
-      const inviteRows = pendingInvites.map((i) => ({
-        organization_id: org.id,
-        email: i.email,
-        role: i.role,
-        token: generateToken(),
-        invited_by: user.id,
-        status: "pending",
-      }));
-      await supabase.from("studio_organization_invites").insert(inviteRows);
-    }
-
-    setGenerating(true);
     try {
-      await generateBrandArtDirection(org.id, industry, visualStyle);
-    } catch (genErr) {
-      console.error("Art direction generation failed:", genErr);
+      const { organization } = await organizationApi.create({ name: name.trim(), slug: slug || undefined });
+      localStorage.setItem("easel_has_created_org", "true");
+      localStorage.setItem("easel_latest_org_id", String(organization.id));
+      localStorage.setItem("easel.activeOrganizationId", String(organization.id));
+      localStorage.setItem(`easel_org_checklist_${organization.id}`, JSON.stringify({
+        exploreTemplates: false,
+        inviteMember: pendingInvites.length > 0,
+        createCampaign: false,
+        setupBrand: false,
+        uploadAssets: false,
+      }));
+      setSaving(false);
+      onCreated();
+      onClose();
+    } catch (submitErr) {
+      setError(submitErr instanceof Error ? submitErr.message : 'Failed to create organization');
+      setSaving(false);
     }
-    setGenerating(false);
-
-    // Mark that user has created at least one org (for onboarding checklist)
-    localStorage.setItem("easel_has_created_org", "true");
-    localStorage.setItem("easel_latest_org_id", String(org.id));
-    // Initialize checklist for this org
-    localStorage.setItem(`easel_org_checklist_${org.id}`, JSON.stringify({
-      exploreTemplates: false,
-      inviteMember: pendingInvites.length > 0,
-      createCampaign: false,
-      setupBrand: false,
-      uploadAssets: false,
-    }));
-
-    setSaving(false);
-    onCreated();
-    onClose();
   }
 
   const canProceedToStep2 = name.trim().length > 0;

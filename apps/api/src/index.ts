@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { designAtoms, designSchools } from '@easel/design-corpus';
 import { registerMediaRoutes } from './media';
+import { registerOrganizationRoutes } from './organizations/organization.routes';
 
 const app = express();
 app.use(express.json());
@@ -54,6 +55,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/design-schools', (_q, r) => r.json({ items: designSchools }));
 app.get('/api/design-atoms', (_q, r) => r.json({ items: designAtoms }));
 registerMediaRoutes(app, repoRoot);
+registerOrganizationRoutes(app, repoRoot);
 
 app.post('/api/specimen-batches', (req, res) => {
   const db = read();
