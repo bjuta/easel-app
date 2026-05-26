@@ -1,1 +1,1 @@
-export const packageName = '@easel/design-engine';
+export * from './specimen';

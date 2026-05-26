@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { X, Play, AlertTriangle, Layers, Sparkles, GitMerge, Info, CheckCircle2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 
 const BATCH_DEFS: Record<string, { label: string; description: string; icon: typeof Layers; targetPerSchool: number }> = {
   A: { label: "Foundation Coverage", description: "5 strong specimens per school: type-led, image-led, corporate announcement, data/report, and experimental.", icon: Layers, targetPerSchool: 5 },
@@ -273,99 +272,38 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
 
   const handleRun = async () => {
     setRunning(true);
-    setProgress(0);
+    setProgress(5);
     setReport(null);
+    const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
-    const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
-    const created: string[] = [];
-    const rejected: string[] = [];
-    const weak: string[] = [];
-    const createdIds: string[] = [];
-
-    // Insert in chunks of 25 to avoid huge payloads
-    const chunkSize = 25;
-    for (let i = 0; i < seeds.length; i += chunkSize) {
-      const chunk = seeds.slice(i, i + chunkSize);
-      const rows = chunk
-        .map((s) => {
-          if (s.preflight_scores.overall! < 0.65) {
-            rejected.push(s.title);
-            if (s.preflight_scores.overall! < 0.55) weak.push(s.title);
-            return null;
-          }
-          return {
-            organization_id: orgId,
-            title: s.title,
-            primary_discipline: s.primary_discipline,
-            format: s.format,
-            industry_context: s.industry_context,
-            layout_family: s.layout_family,
-            intended_use_case: s.intended_use_case,
-            is_hybrid: s.is_hybrid,
-            generation_batch: s.generation_batch,
-            source_type: s.source_type,
-            status: s.status,
-            role: s.role,
-            why_this_belongs: s.why_this_belongs,
-            preflight_scores: s.preflight_scores,
-            discipline_tags: [s.primary_discipline, ...(s.is_hybrid && s.hybrid_partner ? [s.hybrid_partner] : [])],
-            use_case_affinity: [s.intended_use_case],
-            extracted_atoms: [],
-            corrected_atoms: [],
-            coverage_warnings: [],
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          };
-        })
-        .filter(Boolean);
-
-      if (rows.length > 0) {
-        const { data, error } = await supabase.from("admin_specimens").insert(rows).select("id");
-        if (!error && data) {
-          created.push(...rows.map((r: Record<string, unknown>) => r.title as string));
-          createdIds.push(...data.map((d: Record<string, unknown>) => String(d.id)));
-        }
-      }
-
-      setProgress(Math.min(100, Math.round(((i + chunk.length) / seeds.length) * 100)));
-      // Small delay to allow UI update
-      await new Promise((r) => setTimeout(r, 80));
+    const createRes = await fetch(`${base}/api/specimen-batches`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organization_id: orgId, batch: selectedBatch, school: selectedSchool || undefined }),
+    });
+    const createdBatch = await createRes.json();
+    const batchId = createdBatch?.batch?.id;
+    if (!batchId) {
+      setRunning(false); return;
     }
 
-    // Generate persistent SVG previews for all created specimens
-    if (createdIds.length > 0) {
-      setProgress(100);
-      try {
-        const { generateSpecimenPreviewDataURL } = await import("@/lib/specimenSVG");
-        const updates = createdIds.map((id, idx) => {
-          const seed = seeds.find((s) => s.title === created[idx]);
-          if (!seed) return null;
-          const previewUrl = generateSpecimenPreviewDataURL({
-            school: seed.primary_discipline || "swiss",
-            format: seed.format || "feed",
-            headline: seed.title || "Untitled",
-            subline: seed.why_this_belongs || "",
-            cta: "Explore",
-            entity_type: seed.source_type || "content",
-          }, 1);
-          return supabase
-            .from("admin_specimens")
-            .update({ preview_url: previewUrl, updated_at: new Date().toISOString() })
-            .eq("id", id)
-            .eq("organization_id", orgId);
-        }).filter(Boolean);
-        await Promise.all(updates);
-      } catch {
-        // Preview generation is best-effort; don't block batch completion
-      }
+    let lastProgress = 10;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const jobsRes = await fetch(`${base}/api/specimen-batches/${batchId}/jobs`);
+      const jobs = await jobsRes.json();
+      const job = jobs?.items?.[jobs.items.length - 1];
+      if (job) { lastProgress = job.progress ?? lastProgress; setProgress(lastProgress); }
+      if (job?.status === 'completed') break;
     }
 
-    setReport({ created: created.length, rejected: rejected.length, weak });
+    const specimensRes = await fetch(`${base}/api/specimens`);
+    const specimens = await specimensRes.json();
+    const created = (specimens?.items || []).filter((s: any) => s.generation_batch === selectedBatch).length;
+    setProgress(100);
+    setReport({ created, rejected: 0, weak: [] });
     setRunning(false);
-
-    if (created.length > 0) {
-      onSuccess({ batch: selectedBatch, created: created.length, rejected: rejected.length });
-    }
+    onSuccess({ batch: selectedBatch, created, rejected: 0 });
+    onClose();
   };
 
   if (!open) return null;
