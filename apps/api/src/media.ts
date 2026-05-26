@@ -36,13 +36,14 @@ export function registerMediaRoutes(app: Express, repoRoot: string) {
     const file = req.file;
     if (!file || !file.buffer?.length) return res.status(400).json({ error: 'empty_file' });
     if (!allowedMimes.has(file.mimetype)) return res.status(400).json({ error: 'unsupported_file_type' });
+    if (!String(req.body.organization_id ?? '').trim()) return res.status(400).json({ error: 'validation_error', message: 'organization_id is required' });
     const key = makeKey(file.originalname);
     const target = path.resolve(mediaDir, key);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, file.buffer);
     const now = new Date().toISOString();
     const asset: MediaAsset = {
-      id: randomUUID(), organization_id: String(req.body.organization_id || '1'),
+      id: randomUUID(), organization_id: String(req.body.organization_id || ''),
       brand_id: req.body.brand_id ? String(req.body.brand_id) : null, uploaded_by_user_id: null,
       source_type: (req.body.source_type || 'upload') as MediaAssetSourceType,
       asset_type: (req.body.asset_type || 'image') as MediaAssetType,

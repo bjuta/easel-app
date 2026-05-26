@@ -7,6 +7,7 @@ import {
   useCallback,
 } from "react";
 import { supabase } from "@/lib/supabase";
+import { organizationApi } from "@/lib/organizationApi";
 
 export interface BrandConfig {
   brand_name: string;
@@ -28,7 +29,7 @@ export interface BrandConfig {
 }
 
 export interface Organization {
-  id: number;
+  id: string;
   name: string;
   role: string;
 }
@@ -58,9 +59,9 @@ const DEFAULT_LOGO_DARK = "";
 interface BrandConfigContextValue {
   config: BrandConfig;
   isLoading: boolean;
-  organizationId: number | null;
+  organizationId: string | null;
   organizations: Organization[];
-  setActiveOrganization: (id: number) => void;
+  setActiveOrganization: (id: string) => void;
   refresh: () => void;
   refreshOrgs: () => void;
   getLogoLight: () => string;
@@ -85,7 +86,7 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   const [config, setConfig] = useState<BrandConfig>(DEFAULT_CONFIG);
   const [isLoading, setIsLoading] = useState(true);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
   const [user, setUser] = useState<BrandConfigContextValue["user"]>(null);
 
   const loadOrgs = useCallback(async () => {
@@ -93,41 +94,16 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
       const { data: userData } = await supabase.auth.getUser();
       const currentUser = userData.user;
       setUser(currentUser ? { id: currentUser.id, email: currentUser.email || undefined, user_metadata: currentUser.user_metadata } : null);
-      if (!currentUser) {
-        setOrganizations([]);
-        setActiveOrgId(null);
-        return;
-      }
-
-      const { data: memberships } = await supabase
-        .from("studio_organization_members")
-        .select("organization_id, role, studio_organizations(id, name)")
-        .eq("user_id", currentUser.id)
-        .eq("status", "active");
-
-      const orgs: Organization[] = [];
-      for (const m of memberships || []) {
-        const org = (m as Record<string, unknown>).studio_organizations as
-          | { id: number; name: string }
-          | undefined;
-        if (org) {
-          orgs.push({
-            id: org.id,
-            name: org.name,
-            role: String((m as Record<string, unknown>).role || "designer"),
-          });
-        }
-      }
-
+      const { items } = await organizationApi.list();
+      const activeItems = items.filter((item) => item.status === 'active');
+      const orgs: Organization[] = activeItems.map((item) => ({ id: item.id, name: item.name, role: 'admin' }));
       setOrganizations(orgs);
-
-      const stored = localStorage.getItem("studio_active_org");
-      const storedId = stored ? parseInt(stored, 10) : null;
-      if (storedId && orgs.some((o) => o.id === storedId)) {
-        setActiveOrgId(storedId);
-      } else if (orgs.length === 1) {
+      const stored = localStorage.getItem('easel.activeOrganizationId');
+      if (stored && orgs.some((o) => o.id === stored)) {
+        setActiveOrgId(stored);
+      } else if (orgs.length >= 1) {
         setActiveOrgId(orgs[0].id);
-        localStorage.setItem("studio_active_org", String(orgs[0].id));
+        localStorage.setItem('easel.activeOrganizationId', orgs[0].id);
       } else {
         setActiveOrgId(null);
       }
@@ -224,9 +200,9 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     styleTag.textContent = faces.join("\n");
   }, [config.font_url_primary, config.font_url_secondary]);
 
-  const setActiveOrganization = useCallback((id: number) => {
+  const setActiveOrganization = useCallback((id: string) => {
     setActiveOrgId(id);
-    localStorage.setItem("studio_active_org", String(id));
+    localStorage.setItem("easel.activeOrganizationId", String(id));
   }, []);
 
   const refresh = useCallback(() => {

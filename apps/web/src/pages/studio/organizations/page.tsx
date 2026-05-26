@@ -186,7 +186,7 @@ function OrgsPageContent() {
   }, [orgs, search]);
 
   function activateAndGo(orgId: number) {
-    setActiveOrganization(orgId);
+    setActiveOrganization(String(orgId));
     navigate("/studio");
   }
 
