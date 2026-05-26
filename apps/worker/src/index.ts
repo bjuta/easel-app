@@ -18,6 +18,42 @@ const toDataSvg = (title: string, key: string) => {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
+const planIdByBatch: Record<string, string> = {
+  A: 'batch_a',
+  B: 'batch_b',
+  C: 'batch_c',
+  D: 'batch_d',
+};
+
+const toStablePart = (value: unknown) => String(value ?? 'na').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'na';
+
+const buildGenerationIdentity = (batch: string, seed: any, index: number) => {
+  const plan_id = planIdByBatch[batch] ?? `batch_${toStablePart(batch)}`;
+  const reference_school = seed.hybrid_partner || seed.primary_discipline || 'unknown';
+  const variant_index = index;
+  const identity = {
+    plan_id,
+    school: seed.primary_discipline || 'unknown',
+    reference_school,
+    template_intent: seed.intended_use_case || seed.layout_family || 'unknown',
+    format: seed.format || 'na',
+    industry: seed.industry_context || 'na',
+    role: seed.role || 'exemplar',
+    variant_index,
+  };
+  const generated_key = [
+    identity.plan_id,
+    identity.school,
+    identity.reference_school,
+    identity.template_intent,
+    identity.format,
+    identity.industry,
+    identity.role,
+    String(identity.variant_index),
+  ].map(toStablePart).join('|');
+  return { ...identity, generated_key };
+};
+
 console.log(`Worker started: specimen.batch.run, specimen.preview.generate, template.reseed, jobStore=${dbPath}`);
 setInterval(() => {
   const db = read();
@@ -35,29 +71,39 @@ setInterval(() => {
     const seeds = generateSpecimenSeeds(batch?.batch ?? 'A', batch?.school);
     const chunk = 20;
     let queued = 0;
+    let skippedDuplicates = 0;
     let rejected = 0;
     const weak: string[] = [];
 
     for (let i = 0; i < seeds.length; i += chunk) {
       const part = seeds.slice(i, i + chunk);
-      queued += part.length;
-      for (const s of part) {
+      for (let partIndex = 0; partIndex < part.length; partIndex += 1) {
+        const s = part[partIndex];
         if (!shouldPersistSpecimen(s.preflight_scores.overall)) {
           rejected += 1;
           weak.push(s.title);
           continue;
         }
-        const generatedKey = `${(s.title || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${s.format || 'na'}-${s.school || 'na'}`;
-        const existing = db.specimens.find((x: any) => x.generated_key === generatedKey && x.batch_id === job.batchId);
-        if (existing) continue;
+        const identity = buildGenerationIdentity(batch?.batch ?? 'A', s, i + partIndex);
+        const existing = db.specimens.find((x: any) => x.organization_id === batch?.organization_id && x.plan_id === identity.plan_id && x.generated_key === identity.generated_key);
+        if (existing) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        queued += 1;
         const specimenId = randomUUID();
-        const preview = generatePreviewUrl(specimenId) || toDataSvg(s.title, generatedKey);
+        const preview = generatePreviewUrl(specimenId) || toDataSvg(s.title, identity.generated_key);
         db.specimens.push({
           id: specimenId,
           ...s,
+          organization_id: batch?.organization_id,
           batch_id: job.batchId,
           generation_run_id: job.id,
-          generated_key: generatedKey,
+          plan_id: identity.plan_id,
+          reference_school: identity.reference_school,
+          template_intent: identity.template_intent,
+          variant_index: identity.variant_index,
+          generated_key: identity.generated_key,
           preview_url: preview,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -71,7 +117,7 @@ setInterval(() => {
     job.status = 'completed';
     job.progress = 100;
     job.message = 'Completed';
-    job.result = { queued, rejected, weak: weak.slice(0, 10) };
+    job.result = { queued, skipped_duplicates: skippedDuplicates, rejected, weak: weak.slice(0, 10), superseded: 0 };
     job.updatedAt = new Date().toISOString();
     console.info('[Worker] job completed', { jobId: job.id, result: job.result });
     if (batch) batch.status = 'completed';
