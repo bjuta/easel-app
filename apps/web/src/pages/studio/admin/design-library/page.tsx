@@ -591,6 +591,20 @@ export default function SpecimenReviewPage() {
     refresh();
     setTimeout(() => setFeedback(null), 4000);
   };
+  const handleDedupeGeneratedSpecimens = async () => {
+    try {
+      const result = await easelApi.dedupeSpecimens();
+      setFeedback({
+        msg: `Deduped generated specimens: ${result.duplicate_groups} duplicate groups, ${result.rows_superseded} superseded, ${result.rows_kept} kept.`,
+        ok: true,
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      setFeedback({ msg: `Dedupe failed: ${msg}`, ok: false });
+    }
+    refresh();
+    setTimeout(() => setFeedback(null), 5000);
+  };
 
   const filtered = specimens.filter((s) => {
     const matchSearch =
@@ -678,6 +692,12 @@ export default function SpecimenReviewPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ink-black text-white text-xs font-inter font-medium hover:bg-soft-black transition-colors whitespace-nowrap"
             >
               Import Specimens
+            </button>
+            <button
+              onClick={handleDedupeGeneratedSpecimens}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-soft-grey text-ink-black text-xs font-inter font-medium hover:bg-paper transition-colors whitespace-nowrap"
+            >
+              Clean duplicate generated specimens
             </button>
           </div>
         }
