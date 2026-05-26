@@ -613,9 +613,17 @@ export default function SpecimenReviewPage() {
   }, [search, statusFilter, schoolFilter, formatFilter, industryFilter, layoutFilter, batchFilter]);
 
   const pendingCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "needs_review").length;
-  const approvedCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "approved").length;
   const warningCount = specimens.reduce((n, s) => n + s.coverage_warnings.length, 0);
   const canonicalAtoms = specimens.reduce((n, s) => n + (s.corrected_atoms?.length || 0), 0);
+  const latestRunId = specimens.reduce<string | null>((latest, s) => {
+    if (!s.generation_run_id) return latest;
+    if (!latest) return s.generation_run_id;
+    return s.created_at > (specimens.find((x) => x.generation_run_id === latest)?.created_at || "") ? s.generation_run_id : latest;
+  }, null);
+  const inLatestRun = (s: Specimen) => latestRunId && s.generation_run_id === latestRunId;
+  const pendingLatestBatch = specimens.filter((s) => inLatestRun(s) && (optimisticStatus[s.id] || s.status) === "needs_review").length;
+  const approvedLatestBatch = specimens.filter((s) => inLatestRun(s) && (optimisticStatus[s.id] || s.status) === "approved").length;
+  const rejectedLatestBatch = specimens.filter((s) => inLatestRun(s) && (optimisticStatus[s.id] || s.status) === "rejected").length;
 
   if (orgLoading) {
     return (
@@ -691,9 +699,10 @@ export default function SpecimenReviewPage() {
 
       {/* Health strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-        <HealthCard label="Pending Review" value={pendingCount} status={pendingCount > 0 ? "warning" : "pass"} />
-        <HealthCard label="Approved This Batch" value={approvedCount} />
-        <HealthCard label="Rejected" value={specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "rejected").length} />
+        <HealthCard label="Pending Review Total" value={pendingCount} status={pendingCount > 0 ? "warning" : "pass"} />
+        <HealthCard label="Pending Latest Batch" value={pendingLatestBatch} />
+        <HealthCard label="Approved This Batch" value={approvedLatestBatch} />
+        <HealthCard label="Rejected This Batch" value={rejectedLatestBatch} />
         <HealthCard label="Canonical Atoms (draft)" value={canonicalAtoms} status="pass" />
         <HealthCard label="Coverage Warnings" value={warningCount} status={warningCount > 0 ? "warning" : "pass"} />
         <HealthCard label="Active Draft Library" value={activeLibraryVersion} />

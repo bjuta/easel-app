@@ -40,7 +40,7 @@ export const easelApi = {
   },
   getSpecimenBatchJobs: (id: string) => {
     if (import.meta.env.DEV) console.info("[Easel API] polling job", { id });
-    return apiRequest<{ items: Array<{ id: string; status: string; progress?: number; message?: string }> }>(`/api/specimen-batches/${id}/jobs?t=${Date.now()}`);
+    return apiRequest<{ items: Array<{ id: string; status: string; progress?: number; message?: string; result?: { queued?: number; skipped_duplicates?: number; rejected?: number; weak?: string[]; superseded?: number } }> }>(`/api/specimen-batches/${id}/jobs?t=${Date.now()}`);
   },
   getSpecimens: (query = "") => {
     if (import.meta.env.DEV) console.info("[Easel API] loading specimens");

@@ -84,6 +84,14 @@ interface SpecimenSeed {
   };
 }
 
+interface BatchRunReport {
+  queued: number;
+  skipped_duplicates: number;
+  rejected: number;
+  weak: string[];
+  superseded?: number;
+}
+
 function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): SpecimenSeed[] {
   const schools = school ? [school] : DESIGN_SCHOOLS;
   const seeds: SpecimenSeed[] = [];
@@ -260,7 +268,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<{ created: number; rejected: number; weak: string[] } | null>(null);
+  const [report, setReport] = useState<BatchRunReport | null>(null);
 
   const preview = useMemo(() => {
     const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
@@ -327,12 +335,13 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
 
       if (jobStatus !== "completed") throw new Error("504 Timed out waiting for specimen batch job");
 
-      const specimens = await easelApi.getSpecimens();
-      const created = (specimens?.items || []).filter((sp: any) => sp.generation_batch === selectedBatch).length;
+      const jobs = await easelApi.getSpecimenBatchJobs(batchId);
+      const job = jobs?.items?.[jobs.items.length - 1] as { result?: BatchRunReport } | undefined;
+      const result = job?.result || { queued: 0, skipped_duplicates: 0, rejected: 0, weak: [] };
       setProgress(100);
-      setReport({ created, rejected: 0, weak: [] });
+      setReport(result);
       setRunning(false);
-      onSuccess({ batch: selectedBatch, created, rejected: 0 });
+      onSuccess({ batch: selectedBatch, created: result.queued, rejected: result.rejected });
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -459,7 +468,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
                 </span>
               </div>
               <p className="text-[11px] font-inter text-ink-black">
-                {report.created} queued · {report.rejected} rejected by preflight · {report.weak.length} weak specimens flagged
+                {report.queued} queued · {report.skipped_duplicates} skipped duplicates · {report.rejected} rejected by preflight · {report.weak.length} weak specimens flagged
               </p>
             </div>
           )}
