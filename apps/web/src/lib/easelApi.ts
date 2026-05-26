@@ -55,6 +55,7 @@ export const easelApi = {
     if (import.meta.env.DEV) console.info("[Easel API] reject specimen", { id });
     return apiRequest(`/api/specimens/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
   },
+  dedupeSpecimens: () => apiRequest<{ duplicate_groups: number; rows_superseded: number; rows_kept: number }>("/api/specimens/dedupe", { method: "POST" }),
   getTemplates: () => apiRequest<{ items: any[] }>("/api/templates"),
   reseedTemplates: () => apiRequest<{ ok: boolean }>("/api/templates/reseed", { method: "POST" }),
 };

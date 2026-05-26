@@ -31,6 +31,7 @@ const init = { specimens: [], batches: [], jobs: [] as JobRecord[], templates: [
 const read = () => (fs.existsSync(dbPath) ? JSON.parse(fs.readFileSync(dbPath, 'utf8')) : init);
 const write = (d: any) => fs.writeFileSync(dbPath, JSON.stringify(d, null, 2));
 const nowIso = () => new Date().toISOString();
+const ACTIVE_STATUSES = new Set(['needs_review', 'approved', 'rejected']);
 const noCache = (res: express.Response) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
@@ -109,7 +110,9 @@ app.get('/api/specimens', (_req, res) => {
   const generationRunId = String(_req.query.generation_run_id ?? '').trim();
   const batchId = String(_req.query.batch_id ?? '').trim();
   const latestOnly = String(_req.query.latest_only ?? '').trim() === 'true';
+  const includeSuperseded = String(_req.query.include_superseded ?? '').trim() === 'true';
   let items = db.specimens;
+  if (!includeSuperseded) items = items.filter((s: any) => s.status !== 'superseded');
   if (status) items = items.filter((s: any) => s.status === status);
   if (generationRunId) items = items.filter((s: any) => s.generation_run_id === generationRunId);
   if (batchId) items = items.filter((s: any) => s.batch_id === batchId);
@@ -121,6 +124,41 @@ app.get('/api/specimens', (_req, res) => {
   const approvedThisBatch = latestRunId ? db.specimens.filter((s: any) => s.status === 'approved' && s.generation_run_id === latestRunId).length : 0;
   const rejectedThisBatch = latestRunId ? db.specimens.filter((s: any) => s.status === 'rejected' && s.generation_run_id === latestRunId).length : 0;
   res.json({ items, total: items.length, latest_batch_count: latestBatchCount, total_pending: totalPending, pending_latest_batch: pendingLatestBatch, approved_this_batch: approvedThisBatch, rejected_this_batch: rejectedThisBatch, latest_generation_run_id: latestRunId ?? null });
+});
+app.post('/api/specimens/dedupe', (_req, res) => {
+  const db = read();
+  const groups = new Map<string, any[]>();
+  for (const specimen of db.specimens) {
+    const key = `${specimen.organization_id}|${specimen.plan_id}|${specimen.slot_id}`;
+    if (!specimen.plan_id || !specimen.slot_id) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(specimen);
+  }
+
+  let duplicateGroups = 0;
+  let rowsSuperseded = 0;
+  let rowsKept = 0;
+
+  for (const rows of groups.values()) {
+    const activeRows = rows.filter((r) => ACTIVE_STATUSES.has(r.status));
+    if (activeRows.length <= 1) continue;
+    duplicateGroups += 1;
+    const approved = activeRows.filter((r) => r.status === 'approved').sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)));
+    const pending = activeRows.filter((r) => r.status === 'needs_review').sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)));
+    const keep = approved[0] ?? pending[0] ?? activeRows.sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)))[0];
+    rowsKept += 1;
+    for (const row of activeRows) {
+      if (row.id === keep.id) continue;
+      row.status = 'superseded';
+      row.superseded_at = nowIso();
+      row.updated_at = nowIso();
+      rowsSuperseded += 1;
+    }
+  }
+
+  write(db);
+  console.info('[API] dedupe complete', { duplicateGroups, rowsSuperseded });
+  res.json({ duplicate_groups: duplicateGroups, rows_superseded: rowsSuperseded, rows_kept: rowsKept });
 });
 app.post('/api/specimens', (req, res) => { const db = read(); const item = { id: randomUUID(), ...req.body, created_at: nowIso(), updated_at: nowIso() }; db.specimens.push(item); write(db); res.json(item); });
 app.patch('/api/specimens/:id', (req, res) => { const db = read(); const i = db.specimens.findIndex((s: any) => s.id === req.params.id); if (i < 0) return res.status(404).end(); db.specimens[i] = { ...db.specimens[i], ...req.body, updated_at: nowIso() }; write(db); res.json(db.specimens[i]); });

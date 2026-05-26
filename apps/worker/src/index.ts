@@ -26,14 +26,19 @@ const planIdByBatch: Record<string, string> = {
 };
 
 const toStablePart = (value: unknown) => String(value ?? 'na').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'na';
+const ACTIVE_STATUSES = new Set(['needs_review', 'approved', 'rejected']);
 
-const buildGenerationIdentity = (batch: string, seed: any, index: number) => {
+const buildSlotId = (planId: string, school: string, index: number) => `${toStablePart(planId)}:${toStablePart(school)}:${String(index + 1).padStart(3, '0')}`;
+
+const buildGenerationIdentity = (batch: string, seed: any, index: number, organizationId: unknown) => {
   const plan_id = planIdByBatch[batch] ?? `batch_${toStablePart(batch)}`;
-  const reference_school = seed.hybrid_partner || seed.primary_discipline || 'unknown';
-  const variant_index = index;
+  const slot_id = buildSlotId(plan_id, seed.primary_discipline || 'unknown', index);
+  const reference_school = seed.primary_discipline || 'unknown';
+  const variant_index = index + 1;
   const identity = {
     plan_id,
     school: seed.primary_discipline || 'unknown',
+    slot_id,
     reference_school,
     template_intent: seed.intended_use_case || seed.layout_family || 'unknown',
     format: seed.format || 'na',
@@ -42,14 +47,10 @@ const buildGenerationIdentity = (batch: string, seed: any, index: number) => {
     variant_index,
   };
   const generated_key = [
+    organizationId,
     identity.plan_id,
-    identity.school,
+    identity.slot_id,
     identity.reference_school,
-    identity.template_intent,
-    identity.format,
-    identity.industry,
-    identity.role,
-    String(identity.variant_index),
   ].map(toStablePart).join('|');
   return { ...identity, generated_key };
 };
@@ -84,11 +85,17 @@ setInterval(() => {
           weak.push(s.title);
           continue;
         }
-        const identity = buildGenerationIdentity(batch?.batch ?? 'A', s, i + partIndex);
-        const existing = db.specimens.find((x: any) => x.organization_id === batch?.organization_id && x.plan_id === identity.plan_id && x.generated_key === identity.generated_key);
+        const identity = buildGenerationIdentity(batch?.batch ?? 'A', s, i + partIndex, batch?.organization_id);
+        console.info('[Worker] slot evaluated', { slotId: identity.slot_id, generatedKey: identity.generated_key });
+        const existing = db.specimens.find((x: any) => x.organization_id === batch?.organization_id && x.plan_id === identity.plan_id && x.slot_id === identity.slot_id && ACTIVE_STATUSES.has(x.status));
         if (existing) {
           skippedDuplicates += 1;
+          console.info('[Worker] duplicate skipped', { slotId: identity.slot_id });
           continue;
+        }
+        const conflicting = db.specimens.find((x: any) => x.organization_id === batch?.organization_id && x.plan_id === identity.plan_id && x.slot_id === identity.slot_id && ACTIVE_STATUSES.has(x.status));
+        if (conflicting) {
+          throw new Error(`Unique active specimen key violated for slot ${identity.slot_id}`);
         }
         queued += 1;
         const specimenId = randomUUID();
@@ -100,6 +107,7 @@ setInterval(() => {
           batch_id: job.batchId,
           generation_run_id: job.id,
           plan_id: identity.plan_id,
+          slot_id: identity.slot_id,
           reference_school: identity.reference_school,
           template_intent: identity.template_intent,
           variant_index: identity.variant_index,
@@ -108,6 +116,7 @@ setInterval(() => {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
+        console.info('[Worker] specimen inserted', { slotId: identity.slot_id });
       }
       job.progress = Math.round(((i + part.length) / seeds.length) * 100);
       job.updatedAt = new Date().toISOString();
@@ -117,9 +126,9 @@ setInterval(() => {
     job.status = 'completed';
     job.progress = 100;
     job.message = 'Completed';
-    job.result = { queued, skipped_duplicates: skippedDuplicates, rejected, weak: weak.slice(0, 10), superseded: 0 };
+    job.result = { queued, skipped_duplicates: skippedDuplicates, rejected, weak: weak.slice(0, 10), superseded: 0, replaced: 0 };
     job.updatedAt = new Date().toISOString();
-    console.info('[Worker] job completed', { jobId: job.id, result: job.result });
+    console.info('[Worker] batch completed', { queued, skipped_duplicates: skippedDuplicates, superseded: 0 });
     if (batch) batch.status = 'completed';
   }
 
