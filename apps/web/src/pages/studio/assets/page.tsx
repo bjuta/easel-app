@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { mediaApi } from "@/lib/mediaApi";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import AssetCard from "./components/AssetCard";
@@ -79,26 +80,6 @@ function formatBytes(bytes: number): string {
   const sizes = ["B", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-}
-
-function getImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
-  return new Promise((resolve) => {
-    if (!file.type.startsWith("image/")) {
-      resolve(null);
-      return;
-    }
-    const img = new window.Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve({ width: img.naturalWidth, height: img.naturalHeight });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    img.src = url;
-  });
 }
 
 export default function StudioAssetManager() {
@@ -161,66 +142,31 @@ function AssetManagerContent() {
   async function uploadPageFile(file: File, id: string) {
     if (!organizationId) {
       setPageUploads((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status: "error", error: "No organization selected" } : f))
+        prev.map((f) => (f.id === id ? { ...f, status: "error", error: "Create or select an organization before uploading assets." } : f))
       );
       return;
     }
-
-    const ext = file.name.split(".").pop() || "bin";
-    const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
-    const fileName = `${organizationId}/${Date.now()}_${generateUploadId()}_${safeName}`;
 
     setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 20 } : f)));
 
-    const { data, error } = await supabase.storage
-      .from("studio-images")
-      .upload(fileName, file, { cacheControl: "3600", upsert: false });
-
-    if (error) {
+    try {
+      await mediaApi.upload(file, {
+        organization_id: String(organizationId),
+        asset_type: 'image',
+        source_type: 'upload',
+      });
+      setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, status: "done", progress: 100 } : f)));
+      fetchAssets();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Upload failed before reaching the API. Check API server, proxy, or CORS.';
       setPageUploads((prev) =>
         prev.map((f) =>
-          f.id === id ? { ...f, status: "error", error: error.message, progress: 0 } : f
+          f.id === id ? { ...f, status: "error", error: message, progress: 0 } : f
         )
       );
-      return;
     }
-
-    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 60 } : f)));
-
-    const { data: urlData } = supabase.storage.from("studio-images").getPublicUrl(data.path);
-    const publicUrl = urlData.publicUrl;
-
-    const dimensions = await getImageDimensions(file);
-
-    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 80 } : f)));
-
-    const { error: dbError } = await supabase.from("studio_media_assets").insert({
-      organization_id: organizationId,
-      name: file.name.replace(/\.[^/.]+$/, ""),
-      filename: safeName,
-      original_url: publicUrl,
-      type: file.type.startsWith("video/") ? "video" : "image",
-      mime_type: file.type,
-      size_bytes: file.size,
-      width: dimensions?.width ?? null,
-      height: dimensions?.height ?? null,
-      tags: [],
-      usage_count: 0,
-      folder_id: selectedFolderId,
-    });
-
-    if (dbError) {
-      setPageUploads((prev) =>
-        prev.map((f) =>
-          f.id === id ? { ...f, status: "error", error: dbError.message, progress: 0 } : f
-        )
-      );
-      return;
-    }
-
-    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, status: "done", progress: 100 } : f)));
-    fetchAssets();
   }
+
 
   function addPageFiles(fileList: FileList | null) {
     if (!fileList) return;

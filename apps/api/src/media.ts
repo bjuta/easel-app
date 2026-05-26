@@ -33,6 +33,7 @@ export function registerMediaRoutes(app: Express, repoRoot: string) {
   });
 
   app.post('/api/media/upload', upload.single('file'), (req, res) => {
+    console.info('[API] media upload requested');
     const file = req.file;
     if (!file || !file.buffer?.length) return res.status(400).json({ error: 'empty_file' });
     if (!allowedMimes.has(file.mimetype)) return res.status(400).json({ error: 'unsupported_file_type' });
@@ -53,7 +54,7 @@ export function registerMediaRoutes(app: Express, repoRoot: string) {
       alt_text: null, tags: [], usage_count: 0, status: 'active', created_at: now, updated_at: now, metadata: {}
     };
     const db = read(); db.items.unshift(asset); write(db);
-    console.info('[API] media upload stored', { assetId: asset.id, key });
+    console.info('[API] media asset created', { assetId: asset.id, storageKey: key });
     return res.status(200).json({ asset });
   });
 

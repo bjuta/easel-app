@@ -1,16 +1,28 @@
 import type { MediaAsset, MediaListResponse, MediaUploadResponse } from '@easel/shared';
 
 export const mediaApi = {
-  async upload(file: File, options: { organization_id: string; brand_id?: string; asset_type?: string; source_type?: string }) {
-    console.info('[Easel Media] uploading file');
+  async upload(file: File, options: { organization_id: string; brand_id?: string; asset_type?: string; source_type?: string; tags?: string[] }) {
+    console.info('[Easel Media] uploading file', { name: file.name, type: file.type, size: file.size, organizationId: options.organization_id });
     const form = new FormData();
     form.append('file', file);
     form.append('organization_id', options.organization_id);
     form.append('asset_type', options.asset_type || 'image');
     form.append('source_type', options.source_type || 'upload');
     if (options.brand_id) form.append('brand_id', options.brand_id);
-    const res = await fetch('/api/media/upload', { method: 'POST', body: form });
-    if (!res.ok) throw new Error('upload_failed');
+    if (options.tags?.length) form.append('tags', JSON.stringify(options.tags));
+    const uploadUrl = '/api/media/upload';
+    console.info('[Easel Media] upload URL /api/media/upload');
+    const res = await fetch(uploadUrl, { method: 'POST', body: form });
+    if (!res.ok) {
+      let serverMessage = 'upload_failed';
+      try {
+        const payload = await res.json() as { message?: string; error?: string };
+        serverMessage = payload.message || payload.error || serverMessage;
+      } catch {
+        // ignore parse errors
+      }
+      throw new Error(serverMessage);
+    }
     const data = (await res.json()) as MediaUploadResponse;
     console.info('[Easel Media] upload complete', { assetId: data.asset.id });
     return data;
