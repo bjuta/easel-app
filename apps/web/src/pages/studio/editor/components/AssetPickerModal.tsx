@@ -10,10 +10,11 @@ import {
   List,
   Tag,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { mediaApi } from '@/lib/mediaApi';
+import { SafeMediaPreview } from '@/components/media/SafeMediaPreview';
 
 interface SourceAsset {
-  id: number;
+  id: string;
   name: string;
   original_url: string;
   thumbnail_url: string | null;
@@ -46,7 +47,7 @@ function extractTags(metadata: unknown): string[] {
 interface AssetPickerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (url: string, assetId: number) => void;
+  onSelect: (url: string, assetId: string) => void;
   organizationId: number | null;
   filterType?: "image" | "video" | "all";
   title?: string;
@@ -64,7 +65,7 @@ export default function AssetPickerModal({
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -73,37 +74,29 @@ export default function AssetPickerModal({
     setError(null);
 
     if (!organizationId) {
-      setError("Select an organization to browse source assets.");
+      setError('Select an organization to browse source assets.');
       setAssets([]);
       setLoading(false);
       return;
     }
 
-    const { data, error: fetchErr } = await supabase
-      .from("studio_source_assets")
-      .select("id, thumbnail, file_url, asset_type, dimensions, source, metadata, created_at")
-      .eq("organization_id", organizationId)
-      .order("created_at", { ascending: false });
-
-    if (fetchErr) {
-      setError("Failed to load source assets.");
-      setAssets([]);
-    } else {
-      const mapped = (data || []).map((row: Record<string, unknown>) => {
-        const dims = parseDimensions(row.dimensions ? String(row.dimensions) : null);
-        return {
-          id: Number(row.id),
-          name: String(row.source || "Source Asset"),
-          original_url: String(row.file_url || row.thumbnail || ""),
-          thumbnail_url: row.thumbnail ? String(row.thumbnail) : null,
-          type: String(row.asset_type || "image"),
-          width: dims.width,
-          height: dims.height,
-          tags: extractTags(row.metadata),
-          created_at: String(row.created_at || ""),
-        };
-      });
+    try {
+      const response = await mediaApi.list({ organization_id: String(organizationId), status: 'active' });
+      const mapped = (response.items || []).map((row) => ({
+        id: row.id,
+        name: row.file_name || 'Media Asset',
+        original_url: row.public_url,
+        thumbnail_url: row.thumbnail_url || row.public_url,
+        type: row.asset_type === 'logo' ? 'image' : row.asset_type,
+        width: row.width || null,
+        height: row.height || null,
+        tags: row.tags || [],
+        created_at: row.created_at || '',
+      }));
       setAssets(mapped);
+    } catch (_err) {
+      setError('Failed to load media assets.');
+      setAssets([]);
     }
     setLoading(false);
   }, [organizationId]);
@@ -147,6 +140,16 @@ export default function AssetPickerModal({
     return matchesSearch && matchesType;
   });
 
+
+  async function handleUploadFile(file: File | null) {
+    if (!file || !organizationId) return;
+    try {
+      await mediaApi.upload(file, { organization_id: String(organizationId), asset_type: 'image', source_type: 'upload' });
+      await fetchAssets();
+    } catch {
+      setError('Upload failed.');
+    }
+  }
   function handleSelect(asset: SourceAsset) {
     setSelectedId(asset.id);
     // Small delay so the user sees the selection feedback
@@ -170,6 +173,7 @@ export default function AssetPickerModal({
               <h2 className="font-garamond text-lg font-semibold text-ink-black">{title}</h2>
               <p className="text-xs text-metadata-grey font-inter">
                 {assets.length} assets in your library
+              <label className="ml-3 text-xs text-easel-green cursor-pointer">Upload image<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e)=>void handleUploadFile(e.target.files?.[0] || null)} /></label>
               </p>
             </div>
           </div>
@@ -273,16 +277,7 @@ export default function AssetPickerModal({
                   }`}
                 >
                   <div className="aspect-square bg-paper relative">
-                    <img
-                      src={asset.thumbnail_url || asset.original_url}
-                      alt={asset.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "";
-                        (e.target as HTMLImageElement).style.display = "none";
-                      }}
-                    />
+                    <SafeMediaPreview src={asset.thumbnail_url || asset.original_url} alt={asset.name} className="w-full h-full object-cover" />
                     {selectedId === asset.id && (
                       <div className="absolute inset-0 bg-easel-green/20 flex items-center justify-center">
                         <CheckCircle2 className="w-8 h-8 text-easel-green" />
@@ -353,12 +348,7 @@ export default function AssetPickerModal({
                   }`}
                 >
                   <div className="w-12 h-12 rounded-md bg-paper overflow-hidden shrink-0">
-                    <img
-                      src={asset.thumbnail_url || asset.original_url}
-                      alt={asset.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
+                    <SafeMediaPreview src={asset.thumbnail_url || asset.original_url} alt={asset.name} className="w-full h-full object-cover" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-inter text-ink-black truncate">{asset.name}</p>
