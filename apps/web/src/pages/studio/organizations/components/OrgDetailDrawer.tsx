@@ -24,7 +24,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import UpgradeBanner from "@/components/feature/UpgradeBanner";
 
 export interface Member {
-  id: number;
+  id: string;
   user_id: string;
   email: string | null;
   display_name: string | null;
@@ -43,7 +43,7 @@ export interface Invite {
 }
 
 export interface OrgWithMeta {
-  id: number;
+  id: string;
   name: string;
   slug: string | null;
   description: string | null;

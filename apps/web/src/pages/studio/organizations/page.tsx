@@ -19,7 +19,7 @@ import {
   Globe,
   Clock,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { organizationApi } from "@/lib/organizationApi";
 import {
   BrandConfigProvider,
   useBrandConfig,
@@ -29,113 +29,37 @@ import OnboardingChecklist from "./components/OnboardingChecklist";
 import OrgDetailDrawer, { type OrgWithMeta, type Member, type Invite } from "./components/OrgDetailDrawer";
 
 function useOrgsData() {
-  const { user } = useBrandConfig();
   const [orgs, setOrgs] = useState<OrgWithMeta[]>([]);
-  const [membersMap, setMembersMap] = useState<Record<number, Member[]>>();
-  const [invitesMap, setInvitesMap] = useState<Record<number, Invite[]>>();
+  const [membersMap, setMembersMap] = useState<Record<string, Member[]>>({});
+  const [invitesMap, setInvitesMap] = useState<Record<string, Invite[]>>({});
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!user) {
-      setOrgs([]);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
-
-    const { data: memberships } = await supabase
-      .from("studio_organization_members")
-      .select("organization_id, role")
-      .eq("user_id", user.id)
-      .eq("status", "active");
-
-    const orgIds = (memberships || []).map((m) => m.organization_id);
-    if (orgIds.length === 0) {
-      setOrgs([]);
-      setLoading(false);
-      return;
-    }
-
-    const { data: orgData } = await supabase
-      .from("studio_organizations")
-      .select("*")
-      .in("id", orgIds)
-      .eq("status", "active");
-
-    const { data: allMembers } = await supabase
-      .from("studio_organization_members")
-      .select("id, user_id, email, display_name, role, status, created_at, organization_id")
-      .in("organization_id", orgIds)
-      .eq("status", "active");
-
-    const { data: allInvites } = await supabase
-      .from("studio_organization_invites")
-      .select("id, email, role, status, created_at, token, organization_id")
-      .in("organization_id", orgIds)
-      .eq("status", "pending");
-
-    // Fetch onboarding checklist data for all orgs
-    const { data: allChecklists } = await supabase
-      .from("studio_onboarding_checklists")
-      .select("organization_id, explore_templates, invite_member, create_campaign, setup_brand, upload_assets, dismissed")
-      .eq("user_id", user.id)
-      .in("organization_id", orgIds);
-
-    const membersByOrg: Record<number, Member[]> = {};
-    for (const m of allMembers || []) {
-      if (!membersByOrg[m.organization_id]) membersByOrg[m.organization_id] = [];
-      membersByOrg[m.organization_id].push(m);
-    }
-
-    const invitesByOrg: Record<number, Invite[]> = {};
-    for (const i of allInvites || []) {
-      if (!invitesByOrg[i.organization_id]) invitesByOrg[i.organization_id] = [];
-      invitesByOrg[i.organization_id].push(i);
-    }
-
-    const checklistByOrg: Record<number, typeof allChecklists[0]> = {};
-    for (const c of allChecklists || []) {
-      checklistByOrg[c.organization_id] = c;
-    }
-
-    const orgList: OrgWithMeta[] = [];
-    for (const o of orgData || []) {
-      const myRole = memberships?.find((m) => m.organization_id === o.id)?.role || "designer";
-      const checklist = checklistByOrg[o.id];
-      const completedFields = [
-        checklist?.explore_templates,
-        checklist?.invite_member,
-        checklist?.create_campaign,
-        checklist?.setup_brand,
-        checklist?.upload_assets,
-      ].filter(Boolean).length;
-      const percent = checklist ? Math.round((completedFields / 5) * 100) : undefined;
-
-      orgList.push({
+    try {
+      console.info('[Org API] loading organizations');
+      const { items } = await organizationApi.list();
+      const activeItems = items.filter((item) => item.status === 'active');
+      const orgList: OrgWithMeta[] = activeItems.map((o) => ({
         id: o.id,
         name: o.name,
         slug: o.slug,
-        description: o.description,
-        plan: o.plan || "free",
+        description: null,
+        plan: 'starter',
         status: o.status,
         created_at: o.created_at,
-        my_role: myRole,
-        member_count: (membersByOrg[o.id] || []).length,
-        created_by: o.created_by,
-        industry: o.industry,
-        art_direction_vibe: o.art_direction_vibe,
-        website_url: o.website_url,
-        team_size: o.team_size,
-        creative_tone: o.creative_tone,
-        checklistPercent: percent,
-      });
+        my_role: 'admin',
+        member_count: 1,
+        created_by: null,
+      }));
+      setOrgs(orgList);
+      setMembersMap({});
+      setInvitesMap({});
+      console.info('[Org UI] organization list updated', { count: orgList.length });
+    } finally {
+      setLoading(false);
     }
-
-    setOrgs(orgList);
-    setMembersMap(membersByOrg);
-    setInvitesMap(invitesByOrg);
-    setLoading(false);
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -185,8 +109,9 @@ function OrgsPageContent() {
     return orgs.filter((o) => o.name.toLowerCase().includes(q) || (o.slug || "").toLowerCase().includes(q));
   }, [orgs, search]);
 
-  function activateAndGo(orgId: number) {
+  function activateAndGo(orgId: string) {
     setActiveOrganization(String(orgId));
+    console.info("[Org UI] active organization set", { id: orgId });
     navigate("/studio");
   }
 
@@ -470,7 +395,12 @@ function OrgsPageContent() {
       </main>
 
       {/* Create modal */}
-      {showCreate && <CreateOrgModal onClose={() => setShowCreate(false)} onCreated={reload} />}
+      {showCreate && <CreateOrgModal onClose={() => setShowCreate(false)} onCreated={async (organizationId) => {
+        setActiveOrganization(organizationId);
+        localStorage.setItem("easel.activeOrganizationId", organizationId);
+        await reload();
+        await refreshOrgs?.();
+      }} />}
 
       {/* Detail drawer */}
       {selectedOrg && (
