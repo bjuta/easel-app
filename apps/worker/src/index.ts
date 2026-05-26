@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { generateSpecimenSeeds, shouldPersistSpecimen, generatePreviewUrl } from '@easel/design-engine';
+import { runMediaJob } from './mediaJobs';
 
 const intervalMs = Number(process.env.WORKER_TICK_MS ?? 2000);
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -135,6 +136,14 @@ setInterval(() => {
   if (job.type === 'template.reseed') {
     db.templates = db.specimens.filter((s: any) => s.status === 'approved').map((s: any) => ({ id: randomUUID(), specimen_id: s.id, title: s.title }));
     job.progress = 100; job.status = 'completed';
+    job.message = 'Completed';
+    job.updatedAt = new Date().toISOString();
+  }
+
+  if (job.type.startsWith('media.')) {
+    runMediaJob(job.type, String((job as any).assetId || 'unknown'));
+    job.progress = 100;
+    job.status = 'completed';
     job.message = 'Completed';
     job.updatedAt = new Date().toISOString();
   }

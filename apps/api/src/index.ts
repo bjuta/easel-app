@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { designAtoms, designSchools } from '@easel/design-corpus';
+import { registerMediaRoutes } from './media';
 
 const app = express();
 app.use(express.json());
@@ -52,6 +53,7 @@ const createJob = (batchId: string, type = 'specimen.batch.run'): JobRecord => (
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/design-schools', (_q, r) => r.json({ items: designSchools }));
 app.get('/api/design-atoms', (_q, r) => r.json({ items: designAtoms }));
+registerMediaRoutes(app, repoRoot);
 
 app.post('/api/specimen-batches', (req, res) => {
   const db = read();
