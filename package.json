@@ -7,11 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev:web": "pnpm --filter @easel/web run dev",
-    "build:web": "pnpm --filter @easel/web run build",
-    "dev:api": "pnpm --filter @easel/api run dev",
-    "dev:worker": "pnpm --filter @easel/worker run dev",
+    "dev:web": "npm --workspace @easel/web run dev",
+    "build:web": "npm --workspace @easel/web run build",
+    "dev:api": "npm --workspace @easel/api run dev",
+    "dev:worker": "npm --workspace @easel/worker run dev",
     "build": "pnpm -r --filter ./packages... --filter ./apps... run build"
   },
-  "packageManager": "pnpm@10.12.1"
+  "packageManager": "pnpm@9.12.3"
 }

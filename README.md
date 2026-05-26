@@ -32,7 +32,7 @@ Built for teams who need to ship fast without sacrificing craft.
 ### Prerequisites
 
 - Node.js 18+
-- npm or yarn
+- Corepack (bundled with modern Node.js)
 - A Supabase project (free tier works)
 
 ### Installation
@@ -42,26 +42,33 @@ Built for teams who need to ship fast without sacrificing craft.
 git clone https://github.com/your-org/easel-app.git
 cd easel-app
 
+# Enable pnpm via corepack
+corepack enable
+corepack prepare pnpm@9.12.3 --activate
+
 # Install dependencies
-npm install
+pnpm install
 
 # Copy environment variables
 cp .env.example .env
 # Edit .env with your Supabase project URL and anon key
 
-# Start the dev server
-npm run dev
+# Start the web dev server
+pnpm run dev:web
 ```
 
 ### Commands
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Production build |
-| `npm run preview` | Preview production build locally |
-| `npm run lint` | Run ESLint |
-| `npm run type-check` | Run TypeScript type checking |
+| `pnpm run dev:web` | Start web development server (preferred) |
+| `pnpm --workspace @easel/api run dev` | Start API workspace in dev mode |
+| `pnpm --workspace @easel/worker run dev` | Start worker workspace in dev mode |
+| `pnpm run build` | Build all apps/packages |
+| `npm run build:web` | npm-compatible fallback to build web workspace |
+| `npm run dev:web` | npm-compatible fallback to run web workspace |
+| `npm run dev:api` | npm-compatible fallback to run API workspace |
+| `npm run dev:worker` | npm-compatible fallback to run worker workspace |
 
 ### Environment Variables
 
@@ -136,6 +143,8 @@ supabase/
 | Brand Configs | 1 | 1 | Multiple |
 | Publish Connectors | — | — | ✓ |
 | Workflow Rules | — | — | ✓ |
+
+See `docs/local-validation.md` for validation paths in restricted environments and AWS.
 
 ## Contributing
 
