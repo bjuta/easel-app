@@ -17,18 +17,29 @@ setInterval(() => {
   job.status = 'running';
 
   if (job.type === 'specimen.batch.run') {
+    console.info('[Worker] specimen.batch.run received', { jobId: job.id, batchId: job.batchId });
     const batch = db.batches.find((b: any) => b.id === job.batchId);
     const seeds = generateSpecimenSeeds(batch?.batch ?? 'A', batch?.school);
     const chunk = 20;
+    let queued = 0;
+    let rejected = 0;
+    const weak: string[] = [];
     for (let i = 0; i < seeds.length; i += chunk) {
       const part = seeds.slice(i, i + chunk);
+      queued += part.length;
       for (const s of part) {
-        if (!shouldPersistSpecimen(s.preflight_scores.overall)) continue;
+        if (!shouldPersistSpecimen(s.preflight_scores.overall)) {
+          rejected += 1;
+          weak.push(s.title);
+          continue;
+        }
         db.specimens.push({ id: randomUUID(), ...s, preview_url: generatePreviewUrl(randomUUID()), created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
       }
       job.progress = Math.round(((i + part.length) / seeds.length) * 100);
+      console.info('[Worker] specimen.batch.run progress', { jobId: job.id, batchId: job.batchId, progress: job.progress });
     }
     job.status = 'completed';
+    console.info('[Worker] specimen.batch.run completed', { queued, rejected, weak: weak.slice(0, 10) });
     if (batch) batch.status = 'completed';
   }
 
