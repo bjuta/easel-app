@@ -57,6 +57,13 @@ import BatchGeneratorModal from "./components/BatchGeneratorModal";
 import PreflightScorePanel from "./components/PreflightScorePanel";
 import SpecimenRenderer from "./components/SpecimenRenderer";
 
+function specimenFallbackDataUrl(title: string, format?: string | null) {
+  const safeTitle = (title || "Specimen").replace(/[<>&'"]/g, "").slice(0, 48);
+  const safeFormat = (format || "feed").replace(/[<>&'"]/g, "").slice(0, 20);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='640' height='400' viewBox='0 0 640 400'><rect width='640' height='400' fill='#f5f5f4'/><rect x='16' y='16' width='608' height='368' rx='14' fill='#ffffff' stroke='#e7e5e4'/><text x='40' y='90' fill='#78716c' font-family='Inter, Arial, sans-serif' font-size='20'>Preview unavailable</text><text x='40' y='140' fill='#1c1917' font-family='Inter, Arial, sans-serif' font-size='30' font-weight='600'>${safeTitle}</text><text x='40' y='182' fill='#57534e' font-family='Inter, Arial, sans-serif' font-size='18'>${safeFormat}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 // Optimistic status override map: id -> status
 function useOptimisticStatus() {
   const [optimisticStatus, setOptimisticStatus] = useState<Record<string, string>>({});
@@ -143,6 +150,9 @@ function SpecimenCard({
             src={specimen.preview_url}
             alt={specimen.title}
             className="w-10 h-10 rounded object-cover object-top bg-paper"
+            onError={(e) => {
+              e.currentTarget.src = specimenFallbackDataUrl(specimen.title, specimen.format);
+            }}
           />
         ) : (
           <div className="w-10 h-10 rounded bg-paper border border-soft-grey flex items-center justify-center">
@@ -1074,6 +1084,9 @@ export default function SpecimenReviewPage() {
                   src={drawerSpecimen.preview_url}
                   alt={drawerSpecimen.title}
                   className="w-full max-h-52 object-cover object-top rounded-lg border border-soft-grey"
+                  onError={(e) => {
+                    e.currentTarget.src = specimenFallbackDataUrl(drawerSpecimen.title, drawerSpecimen.format);
+                  }}
                 />
                 <button
                   onClick={() => setLightboxOpen(true)}

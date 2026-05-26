@@ -11,6 +11,7 @@ import {
   Minus,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { easelApi } from "@/lib/easelApi";
 import {
   computeDNAMatch,
   getMatchTier,
@@ -72,14 +73,9 @@ export default function DNAMatchPreview({
         }
         const { data: famData } = await familyQuery;
 
-        // Specimens
-        const { data: spData } = await supabase
-          .from("admin_specimens")
-          .select(
-            "id, title, primary_discipline, format, layout_family, preview_url, industry_context, intended_use_case, extracted_atoms, corrected_atoms, discipline_tags"
-          )
-          .eq("status", "approved")
-          .eq("founder_review_status", "approved");
+        // Specimens (platform API source of truth)
+        const spResponse = await easelApi.getSpecimens("status=approved");
+        const spData = (spResponse.items || []) as Record<string, unknown>[];
 
         // Atoms
         const { data: atData } = await supabase

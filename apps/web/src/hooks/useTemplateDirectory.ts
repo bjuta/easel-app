@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
+import { easelApi } from "@/lib/easelApi";
 import {
   computeDNAMatch,
   entityTypeToContentTypes,
@@ -128,18 +129,9 @@ export function useTemplateDirectory(
       const families = (familiesData || []) as Record<string, unknown>[];
       setHasTemplateFamilies(families.length > 0);
 
-      // 3. Fetch approved specimens
-      const { data: specimensData, error: specimensError } = await supabase
-        .from("admin_specimens")
-        .select(
-          "id, title, primary_discipline, format, layout_family, preview_url, industry_context, intended_use_case, extracted_atoms, corrected_atoms, discipline_tags"
-        )
-        .eq("status", "approved")
-        .eq("founder_review_status", "approved");
-
-      if (specimensError) throw specimensError;
-
-      const specimens = (specimensData || []) as Record<string, unknown>[];
+      // 3. Fetch approved specimens from platform API (Phase 05 source of truth)
+      const specimenResponse = await easelApi.getSpecimens("status=approved");
+      const specimens = (specimenResponse.items || []) as Record<string, unknown>[];
       setHasSpecimens(specimens.length > 0);
 
       // 4. Fetch atoms
