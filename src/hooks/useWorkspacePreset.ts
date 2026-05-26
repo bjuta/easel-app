@@ -1,0 +1,96 @@
+import { useState, useCallback, useEffect } from "react";
+import {
+  DEMO_WORKSPACE_PRESETS,
+  type WorkspacePreset,
+  type ContentType,
+  type ContentTypeSchema,
+  CONTENT_TYPE_SCHEMAS,
+} from "@/types/workspace";
+
+const STORAGE_KEY = "easel_workspace_preset";
+
+export interface PresetDefaults {
+  entityType: ContentType;
+  headline: string;
+  subline: string;
+  cta: string;
+  metadata: string[];
+  imageQuery: string;
+  compositionType: string;
+  templateFamily: string;
+  colorMode: string;
+}
+
+export function getStoredPresetId(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEY) || "generic";
+  } catch {
+    return "generic";
+  }
+}
+
+export function getPresetById(id: string): WorkspacePreset {
+  return DEMO_WORKSPACE_PRESETS.find((p) => p.id === id) || DEMO_WORKSPACE_PRESETS[0];
+}
+
+function resolvePresetDefaults(preset: WorkspacePreset): PresetDefaults {
+  // Pick the first mapped content type, or fall back to article
+  const mappedTypes = Object.keys(preset.contentTypeMap || {}) as ContentType[];
+  const contentType: ContentType = mappedTypes[0] || "article";
+  const schema: ContentTypeSchema = CONTENT_TYPE_SCHEMAS[contentType];
+
+  // If preset overrides exist, use them; otherwise use schema defaults
+  const override = preset.contentTypeMap?.[contentType];
+
+  return {
+    entityType: contentType,
+    headline: schema.headlinePlaceholder,
+    subline: schema.sublinePlaceholder,
+    cta: schema.ctaPlaceholder,
+    metadata: override?.defaultMetadata || schema.defaultMetadata,
+    imageQuery: override?.imageQuery || schema.defaultImageQuery,
+    compositionType: schema.supportedCompositions[0] || "editorial_split",
+    templateFamily: "Editorial Split",
+    colorMode: "Clean Editorial White",
+  };
+}
+
+export function getPresetDefaults(id?: string): PresetDefaults {
+  const preset = getPresetById(id || getStoredPresetId());
+  return resolvePresetDefaults(preset);
+}
+
+export function useWorkspacePreset() {
+  const [activePresetId, setActivePresetId] = useState<string>(() => getStoredPresetId());
+
+  const activePreset = getPresetById(activePresetId);
+  const defaults = resolvePresetDefaults(activePreset);
+
+  const setPreset = useCallback((id: string) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, id);
+    } catch {
+      // ignore storage errors
+    }
+    setActivePresetId(id);
+  }, []);
+
+  // Listen for cross-tab changes
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        setActivePresetId(e.newValue);
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  return {
+    activePresetId,
+    activePreset,
+    defaults,
+    setPreset,
+    presets: DEMO_WORKSPACE_PRESETS,
+  };
+}
