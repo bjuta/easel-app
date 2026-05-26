@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { X, Play, AlertTriangle, Layers, Sparkles, GitMerge, Info, CheckCircle2 } from "lucide-react";
+import { easelApi } from "@/lib/easelApi";
 
 const BATCH_DEFS: Record<string, { label: string; description: string; icon: typeof Layers; targetPerSchool: number }> = {
   A: { label: "Foundation Coverage", description: "5 strong specimens per school: type-led, image-led, corporate announcement, data/report, and experimental.", icon: Layers, targetPerSchool: 5 },
@@ -258,6 +259,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
   const [selectedSchool, setSelectedSchool] = useState<string>("");
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<{ created: number; rejected: number; weak: string[] } | null>(null);
 
   const preview = useMemo(() => {
@@ -272,38 +274,48 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
 
   const handleRun = async () => {
     setRunning(true);
-    setProgress(5);
     setReport(null);
-    const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+    setError(null);
+    setProgress(0);
 
-    const createRes = await fetch(`${base}/api/specimen-batches`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ organization_id: orgId, batch: selectedBatch, school: selectedSchool || undefined }),
-    });
-    const createdBatch = await createRes.json();
-    const batchId = createdBatch?.batch?.id;
-    if (!batchId) {
-      setRunning(false); return;
+    try {
+      const createdBatch = await easelApi.createSpecimenBatch({
+        organization_id: orgId,
+        batch: selectedBatch,
+        school: selectedSchool || undefined,
+      });
+      const batchId = createdBatch?.batch?.id;
+      if (!batchId) throw new Error("400 Batch ID missing in response");
+
+      await easelApi.runSpecimenBatch(batchId);
+
+      let jobStatus = "queued";
+      for (let i = 0; i < 120; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const jobs = await easelApi.getSpecimenBatchJobs(batchId);
+        const job = jobs?.items?.[jobs.items.length - 1];
+        if (job) {
+          setProgress(job.progress ?? progress);
+          jobStatus = job.status;
+        }
+        if (jobStatus === "completed") break;
+        if (jobStatus === "failed") throw new Error(job?.message || "500 batch job failed");
+      }
+
+      if (jobStatus !== "completed") throw new Error("504 Timed out waiting for specimen batch job");
+
+      const specimens = await easelApi.getSpecimens();
+      const created = (specimens?.items || []).filter((sp: any) => sp.generation_batch === selectedBatch).length;
+      setProgress(100);
+      setReport({ created, rejected: 0, weak: [] });
+      setRunning(false);
+      onSuccess({ batch: selectedBatch, created, rejected: 0 });
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      setRunning(false);
     }
-
-    let lastProgress = 10;
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      const jobsRes = await fetch(`${base}/api/specimen-batches/${batchId}/jobs`);
-      const jobs = await jobsRes.json();
-      const job = jobs?.items?.[jobs.items.length - 1];
-      if (job) { lastProgress = job.progress ?? lastProgress; setProgress(lastProgress); }
-      if (job?.status === 'completed') break;
-    }
-
-    const specimensRes = await fetch(`${base}/api/specimens`);
-    const specimens = await specimensRes.json();
-    const created = (specimens?.items || []).filter((s: any) => s.generation_batch === selectedBatch).length;
-    setProgress(100);
-    setReport({ created, rejected: 0, weak: [] });
-    setRunning(false);
-    onSuccess({ batch: selectedBatch, created, rejected: 0 });
-    onClose();
   };
 
   if (!open) return null;
@@ -405,6 +417,12 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
           </div>
 
           {/* Report */}
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5">
+              <p className="text-[11px] font-inter text-red-700">{error}</p>
+            </div>
+          )}
+
           {report && (
             <div className={`rounded-lg border px-3 py-2.5 ${report.weak.length > 0 ? "bg-amber-50 border-amber-100" : "bg-green-50 border-green-100"}`}>
               <div className="flex items-center gap-1.5 mb-1">

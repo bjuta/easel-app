@@ -38,6 +38,8 @@ import type {
   AtomAssignment,
   SpecimenFilters,
 } from "@/lib/easelAdminApi";
+import { easelApi } from "@/lib/easelApi";
+import { supabase } from "@/lib/supabase";
 import {
   listSpecimens,
   approveSpecimen,
@@ -45,8 +47,9 @@ import {
   updateSpecimenAtoms,
   batchReview,
 } from "@/lib/easelAdminApi";
-import { useLivePolling } from "@/hooks/useLivePolling";
+import { easelApi } from "@/lib/easelApi";
 import { supabase } from "@/lib/supabase";
+import { useLivePolling } from "@/hooks/useLivePolling";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { POLL_DESIGN_LIBRARY, DEFAULT_ATOM_CONFIDENCE } from "../config/adminConstants";
 import { computeMarketplacePrice } from "@/lib/marketplacePricing";
@@ -396,16 +399,17 @@ export default function SpecimenReviewPage() {
   } = useLivePolling<Specimen[]>({
     fetcher: async () => {
       if (!org) return [];
-      let q = supabase.from("admin_specimens").select("*").eq("organization_id", org.id);
-      if (statusFilter !== "all") q = q.eq("status", statusFilter);
-      if (search.trim()) q = q.or(`title.ilike.%${search.trim()}%,id.ilike.%${search.trim()}%`);
-      if (schoolFilter !== "all") q = q.eq("primary_discipline", schoolFilter);
-      if (formatFilter !== "all") q = q.eq("format", formatFilter);
-      if (industryFilter !== "all") q = q.eq("industry_context", industryFilter);
-      if (layoutFilter !== "all") q = q.eq("layout_family", layoutFilter);
-      if (batchFilter !== "all") q = q.eq("generation_batch", batchFilter);
-      const { data, error } = await q.order("updated_at", { ascending: false });
-      if (error) throw error;
+      const params = new URLSearchParams();
+      params.set("organization_id", String(org.id));
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (search.trim()) params.set("search", search.trim());
+      if (schoolFilter !== "all") params.set("primary_discipline", schoolFilter);
+      if (formatFilter !== "all") params.set("format", formatFilter);
+      if (industryFilter !== "all") params.set("industry_context", industryFilter);
+      if (layoutFilter !== "all") params.set("layout_family", layoutFilter);
+      if (batchFilter !== "all") params.set("generation_batch", batchFilter);
+      const res = await easelApi.getSpecimens(params.toString());
+      const data = res.items || [];
       return (data || []).map((row) => ({
         ...row,
         discipline_tags: row.discipline_tags || [],
@@ -423,19 +427,6 @@ export default function SpecimenReviewPage() {
     intervalMs: POLL_DESIGN_LIBRARY,
   });
 
-  useEffect(() => {
-    if (!org) return;
-    supabase
-      .from("admin_library_versions")
-      .select("name")
-      .eq("organization_id", org.id)
-      .eq("status", "active")
-      .order("published_at", { ascending: false })
-      .limit(1)
-      .then(({ data }) => {
-        setActiveLibraryVersion(data?.[0]?.name || "—");
-      });
-  }, [org?.id]);
 
   // Resolve optimistic overrides once real data confirms the change
   useEffect(() => {
@@ -468,20 +459,12 @@ export default function SpecimenReviewPage() {
   const handleSaveAtoms = async () => {
     if (!drawerSpecimen || !org) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        corrected_atoms: editAtoms,
-        curator_notes: curatorNote,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", drawerSpecimen.id)
-      .eq("organization_id", org.id);
-    if (!error) {
-      setFeedback({ msg: "Corrections saved to Supabase.", ok: true });
+    const res = await updateSpecimenAtoms(drawerSpecimen.id, editAtoms, curatorNote);
+    if (res.ok) {
+      setFeedback({ msg: "Corrections saved.", ok: true });
       refresh();
     } else {
-      setFeedback({ msg: "Save failed: " + error.message, ok: false });
+      setFeedback({ msg: "Save failed: " + (res.error?.message || "unknown error"), ok: false });
     }
     setSaving(false);
     setTimeout(() => setFeedback(null), 3000);
@@ -510,21 +493,12 @@ export default function SpecimenReviewPage() {
       }
     }
 
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        status: "approved",
-        founder_review_status: "approved",
-        curator_notes: note,
-        preview_url: previewUrl || undefined,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", approveModal.id)
-      .eq("organization_id", org.id);
-    if (!error) {
+    try {
+      await easelApi.approveSpecimen(approveModal.id, note);
       setFeedback({ msg: "Specimen approved.", ok: true });
-    } else {
-      setFeedback({ msg: "Approval failed: " + error.message, ok: false });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      setFeedback({ msg: "Approval failed: " + msg, ok: false });
     }
     setApproveModal(null);
     setDrawerSpecimen(null);
@@ -535,20 +509,12 @@ export default function SpecimenReviewPage() {
   const handleReject = async (reason: string) => {
     if (!rejectModal || !org) return;
     setStatus(rejectModal.id, "rejected");
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        status: "rejected",
-        founder_review_status: "rejected",
-        curator_notes: reason,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", rejectModal.id)
-      .eq("organization_id", org.id);
-    if (!error) {
-      setFeedback({ msg: "Specimen rejected.", ok: false });
-    } else {
-      setFeedback({ msg: "Rejection failed: " + error.message, ok: false });
+    try {
+      await easelApi.rejectSpecimen(rejectModal.id, reason);
+      setFeedback({ msg: "Specimen rejected.", ok: true });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      setFeedback({ msg: "Rejection failed: " + msg, ok: false });
     }
     setRejectModal(null);
     setDrawerSpecimen(null);
@@ -609,23 +575,19 @@ export default function SpecimenReviewPage() {
     if (!selected.length || !org) return;
     const newStatus = action === "archive" ? "archived" : action === "approve" ? "approved" : "rejected";
     setStatuses(selected, newStatus);
-    const updates = selected.map((id) =>
-      supabase
-        .from("admin_specimens")
-        .update({
-          status: newStatus,
-          founder_review_status: action === "approve" ? "approved" : action === "reject" ? "rejected" : undefined,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .eq("organization_id", org.id)
-    );
-    const results = await Promise.all(updates);
-    const errors = results.filter((r) => r.error);
-    if (errors.length === 0) {
+    try {
+      if (action === "approve") {
+        await Promise.all(selected.map((id) => easelApi.approveSpecimen(id)));
+      } else if (action === "reject") {
+        await Promise.all(selected.map((id) => easelApi.rejectSpecimen(id, "Batch rejection")));
+      } else {
+        const res = await batchReview({ ids: selected, action: "archive" });
+        if (!res.ok) throw new Error(res.error?.message || "archive failed");
+      }
       setFeedback({ msg: `${selected.length} specimens ${action}d.`, ok: true });
-    } else {
-      setFeedback({ msg: `${errors.length} of ${selected.length} updates failed.`, ok: false });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      setFeedback({ msg: `Batch ${action} failed: ${msg}`, ok: false });
     }
     setSelected([]);
     refresh();
