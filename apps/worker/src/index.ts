@@ -11,6 +11,12 @@ const dbPath = process.env.DEV_JOB_STORE_PATH ?? path.join(repoRoot, '.runtime-s
 const init = { specimens: [], batches: [], jobs: [], templates: [] as any[] };
 const read = () => (fs.existsSync(dbPath) ? JSON.parse(fs.readFileSync(dbPath, 'utf8')) : init);
 const write = (d: any) => fs.writeFileSync(dbPath, JSON.stringify(d, null, 2));
+const toDataSvg = (title: string, key: string) => {
+  const safeTitle = (title || 'Specimen').slice(0, 48);
+  const color = `#${Buffer.from(key).toString('hex').slice(0, 6).padEnd(6, '0')}`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'><rect width='100%' height='100%' fill='${color}'/><text x='60' y='110' font-family='Inter, Arial' font-size='44' fill='white'>${safeTitle}</text><text x='60' y='170' font-family='Inter, Arial' font-size='24' fill='white' opacity='0.85'>${key}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
 
 console.log(`Worker started: specimen.batch.run, specimen.preview.generate, template.reseed, jobStore=${dbPath}`);
 setInterval(() => {
@@ -41,7 +47,21 @@ setInterval(() => {
           weak.push(s.title);
           continue;
         }
-        db.specimens.push({ id: randomUUID(), ...s, preview_url: generatePreviewUrl(randomUUID()), created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+        const generatedKey = `${(s.title || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${s.format || 'na'}-${s.school || 'na'}`;
+        const existing = db.specimens.find((x: any) => x.generated_key === generatedKey && x.batch_id === job.batchId);
+        if (existing) continue;
+        const specimenId = randomUUID();
+        const preview = generatePreviewUrl(specimenId) || toDataSvg(s.title, generatedKey);
+        db.specimens.push({
+          id: specimenId,
+          ...s,
+          batch_id: job.batchId,
+          generation_run_id: job.id,
+          generated_key: generatedKey,
+          preview_url: preview,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
       }
       job.progress = Math.round(((i + part.length) / seeds.length) * 100);
       job.updatedAt = new Date().toISOString();
