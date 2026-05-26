@@ -47,8 +47,6 @@ import {
   updateSpecimenAtoms,
   batchReview,
 } from "@/lib/easelAdminApi";
-import { easelApi } from "@/lib/easelApi";
-import { supabase } from "@/lib/supabase";
 import { useLivePolling } from "@/hooks/useLivePolling";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { POLL_DESIGN_LIBRARY, DEFAULT_ATOM_CONFIDENCE } from "../config/adminConstants";
