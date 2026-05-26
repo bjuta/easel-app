@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Palette,
@@ -38,6 +38,53 @@ const DEFAULT_HEX = {
   border_light: "#eceae6",
   bg_accent: "#2a1810",
 };
+
+interface BrandConfigErrorBoundaryState {
+  hasError: boolean;
+}
+
+class BrandConfigErrorBoundary extends React.Component<
+  React.PropsWithChildren,
+  BrandConfigErrorBoundaryState
+> {
+  constructor(props: React.PropsWithChildren) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): BrandConfigErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error("Brand Config route crashed:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-paper font-inter flex items-center justify-center px-4">
+          <div className="max-w-md w-full rounded-xl border border-soft-grey bg-white p-6 text-center">
+            <h2 className="font-garamond text-2xl font-semibold text-ink-black mb-2">
+              Brand Config hit an error
+            </h2>
+            <p className="text-sm text-metadata-grey mb-4">
+              Something went wrong while rendering this page. Please refresh and try again.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-ink-black text-white rounded-lg text-sm font-inter font-medium hover:bg-soft-black transition-colors"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 function BrandConfigForm() {
   const {
@@ -1138,8 +1185,10 @@ function BrandConfigForm() {
 
 export default function BrandConfigPage() {
   return (
-    <BrandConfigProvider>
-      <BrandConfigForm />
-    </BrandConfigProvider>
+    <BrandConfigErrorBoundary>
+      <BrandConfigProvider>
+        <BrandConfigForm />
+      </BrandConfigProvider>
+    </BrandConfigErrorBoundary>
   );
 }
