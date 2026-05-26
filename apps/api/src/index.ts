@@ -105,11 +105,33 @@ app.get('/api/specimen-batches/:id', (req, res) => {
 app.get('/api/specimens', (_req, res) => {
   noCache(res);
   const db = read();
-  res.json({ items: db.specimens });
+  const status = String(_req.query.status ?? '').trim();
+  const generationRunId = String(_req.query.generation_run_id ?? '').trim();
+  const batchId = String(_req.query.batch_id ?? '').trim();
+  let items = db.specimens;
+  if (status) items = items.filter((s: any) => s.status === status);
+  if (generationRunId) items = items.filter((s: any) => s.generation_run_id === generationRunId);
+  if (batchId) items = items.filter((s: any) => s.batch_id === batchId);
+  const latestRunId = db.jobs.filter((j: JobRecord) => j.type === 'specimen.batch.run').slice(-1)[0]?.id;
+  const latestBatchCount = latestRunId ? items.filter((s: any) => s.generation_run_id === latestRunId).length : 0;
+  const totalPending = db.specimens.filter((s: any) => s.status === 'needs_review').length;
+  res.json({ items, total: items.length, latest_batch_count: latestBatchCount, total_pending: totalPending, latest_generation_run_id: latestRunId ?? null });
 });
 app.post('/api/specimens', (req, res) => { const db = read(); const item = { id: randomUUID(), ...req.body, created_at: nowIso(), updated_at: nowIso() }; db.specimens.push(item); write(db); res.json(item); });
 app.patch('/api/specimens/:id', (req, res) => { const db = read(); const i = db.specimens.findIndex((s: any) => s.id === req.params.id); if (i < 0) return res.status(404).end(); db.specimens[i] = { ...db.specimens[i], ...req.body, updated_at: nowIso() }; write(db); res.json(db.specimens[i]); });
-app.post('/api/specimens/:id/approve', (req, res) => { const db = read(); const s = db.specimens.find((x: any) => x.id === req.params.id); if (!s) return res.status(404).end(); s.status = 'approved'; db.templates.push({ id: randomUUID(), specimen_id: s.id, title: s.title }); write(db); res.json(s); });
+app.post('/api/specimens/:id/approve', (req, res) => {
+  const db = read();
+  const s = db.specimens.find((x: any) => x.id === req.params.id);
+  if (!s) return res.status(404).end();
+  s.status = 'approved';
+  s.updated_at = nowIso();
+  const existingTemplate = db.templates.find((t: any) => t.specimen_id === s.id);
+  if (!existingTemplate) {
+    db.templates.push({ id: randomUUID(), specimen_id: s.id, title: s.title, preview_url: s.preview_url, source: 'approved_specimen', batch_id: s.batch_id, generation_run_id: s.generation_run_id, created_at: nowIso() });
+  }
+  write(db);
+  res.json({ specimen: s, canonicalized_atoms: 0, template_created: !existingTemplate });
+});
 app.post('/api/specimens/:id/reject', (req, res) => { const db = read(); const s = db.specimens.find((x: any) => x.id === req.params.id); if (!s) return res.status(404).end(); s.status = 'rejected'; s.rejection_reason = req.body?.reason; write(db); res.json(s); });
 app.get('/api/templates', (_req, res) => { const db = read(); res.json({ items: db.templates }); });
 app.post('/api/templates/reseed', (_req, res) => { const db = read(); db.jobs.push({ id: randomUUID(), type: 'template.reseed', batchId: 'n/a', status: 'queued', progress: 0, createdAt: nowIso(), updatedAt: nowIso(), message: 'Queued' }); write(db); res.json({ queued: true }); });

@@ -615,7 +615,7 @@ export default function SpecimenReviewPage() {
   const pendingCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "needs_review").length;
   const approvedCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "approved").length;
   const warningCount = specimens.reduce((n, s) => n + s.coverage_warnings.length, 0);
-  const canonicalAtoms = specimens.reduce((n, s) => n + (s.extracted_atoms?.length || 0), 0);
+  const canonicalAtoms = specimens.reduce((n, s) => n + (s.corrected_atoms?.length || 0), 0);
 
   if (orgLoading) {
     return (
@@ -694,7 +694,7 @@ export default function SpecimenReviewPage() {
         <HealthCard label="Pending Review" value={pendingCount} status={pendingCount > 0 ? "warning" : "pass"} />
         <HealthCard label="Approved This Batch" value={approvedCount} />
         <HealthCard label="Rejected" value={specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "rejected").length} />
-        <HealthCard label="Canonical Atoms" value={canonicalAtoms} status="pass" />
+        <HealthCard label="Canonical Atoms (draft)" value={canonicalAtoms} status="pass" />
         <HealthCard label="Coverage Warnings" value={warningCount} status={warningCount > 0 ? "warning" : "pass"} />
         <HealthCard label="Active Draft Library" value={activeLibraryVersion} />
       </div>
@@ -1325,8 +1325,8 @@ export default function SpecimenReviewPage() {
       <ConfirmModal
         open={!!approveModal}
         title="Approve Specimen"
-        message={`Approving "${approveModal?.title}" will canonicalize its atoms into the pattern library draft. Counter-examples require a failure-mode note.`}
-        confirmLabel="Approve & Canonicalize"
+        message={`Approving "${approveModal?.title}" marks it as approved and publishes it to templates. Counter-examples require a failure-mode note.`}
+        confirmLabel="Approve"
         confirmVariant="primary"
         requireNote={approveModal?.role === "counter_example"}
         onConfirm={handleApprove}
