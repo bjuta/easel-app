@@ -122,7 +122,7 @@ function normalizePlan(plan: string | null | undefined): PlanTier {
   return "starter";
 }
 
-export function useSubscription(organizationId?: number | null) {
+export function useSubscription(organizationId?: string | number | null) {
   const [state, setState] = useState<SubscriptionState>({
     plan: "starter",
     effectivePlan: "starter",

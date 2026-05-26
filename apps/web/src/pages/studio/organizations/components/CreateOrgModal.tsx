@@ -45,7 +45,7 @@ function generateToken() {
 
 interface CreateOrgModalProps {
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (organizationId: string) => Promise<void> | void;
 }
 
 /* ─── Preview Card ─── */
@@ -556,7 +556,9 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
     setError(null);
 
     try {
+      console.info("[Org API] creating organization", { name: name.trim(), slug: slug || undefined });
       const { organization } = await organizationApi.create({ name: name.trim(), slug: slug || undefined });
+      console.info("[Org API] created organization", { id: organization.id, name: organization.name, slug: organization.slug });
       localStorage.setItem("easel_has_created_org", "true");
       localStorage.setItem("easel_latest_org_id", String(organization.id));
       localStorage.setItem("easel.activeOrganizationId", String(organization.id));
@@ -567,8 +569,8 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
         setupBrand: false,
         uploadAssets: false,
       }));
+      await onCreated(String(organization.id));
       setSaving(false);
-      onCreated();
       onClose();
     } catch (submitErr) {
       setError(submitErr instanceof Error ? submitErr.message : 'Failed to create organization');
