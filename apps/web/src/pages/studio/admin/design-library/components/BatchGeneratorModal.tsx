@@ -320,7 +320,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
             setError("Debug hint: job state unchanged across polls (possible cache/stale worker state). Check API and worker logs.");
           }
         }
-        if (stagnantSeconds >= 30) throw new Error("Batch job has not started. Check worker connection.");
+        if (stagnantSeconds >= 30) throw new Error("Batch job has not started. Worker may not be connected.");
         if (jobStatus === "completed") break;
         if (jobStatus === "failed") throw new Error(job?.message || "500 batch job failed");
       }
