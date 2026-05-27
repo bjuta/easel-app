@@ -134,7 +134,6 @@ export interface EditorState {
 
   // Plugins
   pluginInstances: PluginInstance[];
-  setPluginInstances: (v: PluginInstance[]) => void;
 
   // State
   locks: Record<string, boolean>;
@@ -461,7 +460,7 @@ function EditorPage() {
     loadAsset();
   }, [assetId, organizationId]);
 
-  const { instances: pluginInstances, setInstances: setPluginInstances, savePlugins } = usePlugins(assetId);
+  const { instances: pluginInstances, savePlugins } = usePlugins(assetId);
 
   const toggleLock = useCallback((field: string) => {
     setLocks((prev) => ({ ...prev, [field]: !prev[field] }));
@@ -549,7 +548,7 @@ function EditorPage() {
     compareVersion, setCompareVersion,
     density, setDensity, logoPosition, setLogoPosition,
     titleScale, setTitleScale, imageScale, setImageScale, spacing, setSpacing, greenUsage, setGreenUsage,
-    animation, setAnimation, pluginInstances, setPluginInstances,
+    animation, setAnimation, pluginInstances,
     locks, toggleLock, approvalStatus, setApprovalStatus,
     undo, redo, duplicate, compare, regenerate,
     setMyField, updateWorkingOn, activityLogOpen, setActivityLogOpen,

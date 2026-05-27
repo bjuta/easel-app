@@ -377,7 +377,7 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
   function getFilledSteps(path: BeliefPath): number {
     let count = 0;
     for (const step of CHAIN_STEPS) {
-      const val = (path as Record<string, unknown>)[step.key];
+      const val = (path as unknown as Record<string, unknown>)[step.key];
       if (val && String(val).trim()) count++;
     }
     return count;
@@ -637,7 +637,7 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {CHAIN_STEPS.map((step, i) => {
                               const StepIcon = step.icon;
-                              const val = String((path as Record<string, unknown>)[step.key] || "");
+                              const val = String((path as unknown as Record<string, unknown>)[step.key] || "");
                               const isEmpty = !val.trim();
                               return (
                                 <div

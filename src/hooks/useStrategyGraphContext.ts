@@ -106,8 +106,30 @@ export function useStrategyGraphContext(campaignId: number | null): StrategyGrap
 
       if (cancelled) return;
 
-      const nodes = (nodesData || []) as StrategyNode[];
-      const edges = (edgesData || []) as StrategyEdge[];
+      const asRecord = (value: unknown): Record<string, unknown> =>
+        value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+      const asString = (value: unknown, fallback = ""): string =>
+        typeof value === "string" ? value : fallback;
+
+      const nodes = (nodesData || []).map((row): StrategyNode => {
+        const rec = asRecord(row);
+        return {
+          id: Number(rec.id) || 0,
+          node_type: asString(rec.node_type),
+          label: asString(rec.label),
+          description: asString(rec.description),
+        };
+      });
+      const edges = (edgesData || []).map((row): StrategyEdge => {
+        const rec = asRecord(row);
+        return {
+          id: Number(rec.id) || 0,
+          source_node_id: Number(rec.source_node_id) || 0,
+          target_node_id: Number(rec.target_node_id) || 0,
+          relationship_type: asString(rec.relationship_type),
+          label: asString(rec.label),
+        };
+      });
       const contextString = formatStrategyContext(nodes, edges);
 
       setGraph({ nodes, edges, contextString });

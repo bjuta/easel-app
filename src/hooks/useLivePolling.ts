@@ -74,11 +74,11 @@ export function useLivePolling<T>(
     if (!mountedRef.current || paused) return;
 
     try {
-      let result = await fetcherRef.current();
+      let result: Awaited<T> = await fetcherRef.current();
 
       // If simulateDrift is provided and we have previous data, apply it
       if (simulateDriftRef.current && dataRef.current) {
-        result = simulateDriftRef.current(dataRef.current);
+        result = await Promise.resolve(simulateDriftRef.current(dataRef.current));
       }
 
       if (mountedRef.current) {

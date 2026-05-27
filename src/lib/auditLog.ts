@@ -161,6 +161,8 @@ export const audit = {
       logAudit({ organization_id: orgId, actor_role: role, action: "asset.approve", resource_type: "asset", resource_id: assetId, resource_name: assetName, details: { request_id: requestId }, severity: "info" }),
     reject: (orgId: number, role: string, assetId: string, assetName: string, reason?: string) =>
       logAudit({ organization_id: orgId, actor_role: role, action: "asset.reject", resource_type: "asset", resource_id: assetId, resource_name: assetName, details: { reason }, severity: "warning" }),
+    comment: (orgId: number, role: string, assetId: string, assetName: string, details?: Record<string, unknown>) =>
+      logAudit({ organization_id: orgId, actor_role: role, action: "asset.update", resource_type: "asset", resource_id: assetId, resource_name: assetName, details: { comment: details || {} }, severity: "info" }),
   },
   brand: {
     update: (orgId: number, role: string, configId: string, changes: Record<string, unknown>) =>

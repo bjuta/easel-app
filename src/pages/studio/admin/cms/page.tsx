@@ -384,7 +384,7 @@ function SettingsTab() {
               {f.label}
             </label>
             <input
-              type={f.type || "text"}
+              type={"type" in f ? f.type : "text"}
               defaultValue={settings[f.key] || ""}
               placeholder={f.placeholder}
               onChange={(e) => handleChange(f.key, e.target.value)}
@@ -474,9 +474,12 @@ function ArticlePreview({
   const title = draft.title || "Untitled";
   const excerpt = draft.excerpt || "";
   const author = draft.author_name || "Easel Team";
-  const cat =
-    (draft as Record<string, unknown>).category?.name ||
-    (type === "blog" ? "Article" : "Help");
+  const category = (draft as Record<string, unknown>).category;
+  const categoryName =
+    category && typeof category === "object" && "name" in category
+      ? String((category as Record<string, unknown>).name || "")
+      : "";
+  const cat = categoryName || (type === "blog" ? "Article" : "Help");
   const readTime = draft.read_time || "5 min read";
   const dateStr = new Date().toLocaleDateString("en-US", {
     month: "long",

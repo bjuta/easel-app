@@ -1,5 +1,3 @@
-import { type ProvenanceAtom, type ProvenanceSpecimen } from "@/hooks/useTemplateDirectory";
-
 // ─── Content type mapping ─────────────────────────────────────────────
 
 function entityTypeToContentTypes(entityType: string): string[] {
@@ -67,6 +65,28 @@ export function getTierLabel(tier: MatchTier): string {
     default:
       return "Generic Template";
   }
+}
+
+export interface ProvenanceAtom {
+  id?: string;
+  axis: string;
+  value: string;
+  label?: string;
+  confidence?: number;
+  disciplineTags?: string[];
+  role?: string;
+}
+
+export interface ProvenanceSpecimen {
+  id: string;
+  title?: string;
+  previewUrl?: string;
+  primary_discipline?: string;
+  primaryDiscipline?: string;
+  matchScore?: number;
+  format?: string;
+  score?: number;
+  atoms?: ProvenanceAtom[];
 }
 
 export interface DNAMatchResult {

@@ -155,7 +155,9 @@ function SpecimenCard({
         <div className="flex items-start gap-1.5">
           <p className="text-xs font-inter font-medium text-ink-black leading-snug">{specimen.title}</p>
           {specimen.is_hybrid && (
-            <GitMerge className="w-3 h-3 text-metadata-grey mt-0.5 shrink-0" title="Hybrid specimen" />
+            <span title="Hybrid specimen">
+              <GitMerge className="w-3 h-3 text-metadata-grey mt-0.5 shrink-0" />
+            </span>
           )}
           {specimen.duplicate_of && (
             <span className="inline-flex items-center px-1 rounded bg-red-50 text-[9px] text-red-600 font-inter" title={`Duplicate of ${specimen.duplicate_of}`}>
@@ -466,7 +468,7 @@ export default function SpecimenReviewPage() {
   };
 
   const handleSaveAtoms = async () => {
-    if (!drawerSpecimen || !org) return;
+    if (!drawerSpecimen || !org || !drawerSpecimen.primary_discipline) return;
     setSaving(true);
     const { error } = await supabase
       .from("admin_specimens")
@@ -569,7 +571,7 @@ export default function SpecimenReviewPage() {
         .eq("organization_id", org.id);
 
       const pricing = computeMarketplacePrice(
-        drawerSpecimen,
+        { ...drawerSpecimen, primary_discipline: drawerSpecimen.primary_discipline },
         (allApproved || []) as { id: string; primary_discipline: string; extracted_atoms?: { axis: string; value: string }[] }[],
       );
 

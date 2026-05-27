@@ -20,6 +20,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin";
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $generateHtmlFromNodes } from "@lexical/html";
 import {
@@ -414,7 +415,7 @@ export default function LexicalRichTextEditor({
       const json = editorState.toJSON();
       editorState.read(() => {
         const html = $generateHtmlFromNodes(editor, null);
-        onChange(json, html);
+        onChange(json as unknown as Record<string, unknown>, html);
       });
     },
     [onChange]
@@ -434,17 +435,13 @@ export default function LexicalRichTextEditor({
                 {placeholder}
               </div>
             }
-            ErrorBoundary={({ error }: { error: Error }) => (
-              <div className="px-3 py-3 text-sm text-red-600 font-inter">
-                Editor error: {error.message}
-              </div>
-            )}
+            ErrorBoundary={LexicalErrorBoundary}
           />
           <OnChangePlugin onChange={handleChange} />
           <HistoryPlugin />
           <ListPlugin />
           <LinkPlugin />
-          <AutoLinkPlugin />
+          <AutoLinkPlugin matchers={[]} />
         </div>
       </LexicalComposer>
     </div>
