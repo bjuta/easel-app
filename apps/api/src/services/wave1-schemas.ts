@@ -1,0 +1,6 @@
+import { z } from 'zod';
+export const listQuerySchema = z.object({ organizationId: z.string().optional(), limit: z.coerce.number().int().positive().optional(), offset: z.coerce.number().int().min(0).optional(), search: z.string().optional(), designSchoolId: z.string().optional(), templateFamilyId: z.string().optional(), status: z.string().optional() });
+export const idParamSchema = z.object({ id: z.string().min(1) });
+export const orgBodySchema = z.object({ id: z.string().optional(), name: z.string().min(1), slug: z.string().optional(), plan: z.string().optional(), status: z.enum(['active','inactive','archived']).optional(), metadata: z.record(z.unknown()).optional() });
+export const brandBodySchema = z.object({ id: z.string().optional(), organizationId: z.string().min(1), name: z.string().min(1), slug: z.string().optional(), description: z.string().optional(), logoUrl: z.string().optional(), colors: z.unknown().optional(), typography: z.unknown().optional(), voice: z.unknown().optional(), status: z.enum(['active','draft','archived']).optional(), metadata: z.record(z.unknown()).optional() });
+export const basicBodySchema = z.object({ id: z.string().optional(), organizationId: z.string().optional() }).catchall(z.unknown());
