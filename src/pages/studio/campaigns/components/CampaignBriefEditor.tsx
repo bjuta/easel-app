@@ -19,7 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-interface Campaign {
+export interface Campaign {
   id: number;
   name: string;
   description: string;
@@ -30,7 +30,7 @@ interface Campaign {
   brand_strictness: string;
   status: string;
   created_at: string;
-  organization_id?: number;
+  organization_id: number | null;
   objective?: string;
   target_audience?: string;
   positioning?: string;
