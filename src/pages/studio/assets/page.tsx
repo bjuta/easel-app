@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { apiFetch } from "@/lib/easel-api/http";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import AssetCard from "./components/AssetCard";
@@ -166,33 +167,72 @@ function AssetManagerContent() {
       return;
     }
 
-    const ext = file.name.split(".").pop() || "bin";
     const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
-    const fileName = `${organizationId}/${Date.now()}_${generateUploadId()}_${safeName}`;
 
-    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 20 } : f)));
+    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 10 } : f)));
 
-    const { data, error } = await supabase.storage
-      .from("studio-images")
-      .upload(fileName, file, { cacheControl: "3600", upsert: false });
+    let assetId = "";
+    let storageKey = "";
+    try {
+      const uploadUrlRes = await apiFetch<{ data: { assetId: string; uploadUrl: string; headers?: Record<string, string>; storageKey: string }; error: string | null }>("/v1/assets/upload-url", {
+        method: "POST",
+        body: {
+          organizationId: String(organizationId),
+          filename: safeName,
+          contentType: file.type,
+          sizeBytes: file.size,
+          folderId: selectedFolderId ? String(selectedFolderId) : undefined,
+        },
+      });
 
-    if (error) {
+      if (!uploadUrlRes?.data) throw new Error(uploadUrlRes?.error || "Failed to get upload URL");
+      assetId = uploadUrlRes.data.assetId;
+      storageKey = uploadUrlRes.data.storageKey;
+
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrlRes.data.uploadUrl);
+        Object.entries(uploadUrlRes.data.headers ?? {}).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+        xhr.upload.onprogress = (event) => {
+          if (!event.lengthComputable) return;
+          const putProgress = 10 + Math.round((event.loaded / event.total) * 60);
+          setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: putProgress } : f)));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`S3 upload failed (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(new Error("S3 upload failed due to a network error"));
+        xhr.send(file);
+      });
+    } catch (error) {
       setPageUploads((prev) =>
         prev.map((f) =>
-          f.id === id ? { ...f, status: "error", error: error.message, progress: 0 } : f
+          f.id === id ? { ...f, status: "error", error: error instanceof Error ? error.message : "Upload failed", progress: 0 } : f
         )
       );
       return;
     }
 
-    setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 60 } : f)));
-
-    const { data: urlData } = supabase.storage.from("studio-images").getPublicUrl(data.path);
-    const publicUrl = urlData.publicUrl;
+    const publicUrl = `https://api.easelmode.com/v1/assets/${assetId}`;
 
     const dimensions = await getImageDimensions(file);
 
     setPageUploads((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 80 } : f)));
+
+    const completeRes = await apiFetch<{ data: { status?: string }; error: string | null }>(`/v1/assets/${assetId}/complete`, {
+      method: "POST",
+      body: { width: dimensions?.width ?? undefined, height: dimensions?.height ?? undefined, metadata: { source: "browser_upload" } },
+    }).catch((err) => ({ data: null, error: err instanceof Error ? err.message : "Complete failed" }));
+
+    if (!completeRes?.data) {
+      setPageUploads((prev) =>
+        prev.map((f) =>
+          f.id === id ? { ...f, status: "error", error: completeRes?.error || "Failed to complete upload", progress: 0 } : f
+        )
+      );
+      return;
+    }
 
     const { error: dbError } = await supabase.from("studio_media_assets").insert({
       organization_id: organizationId,
@@ -207,6 +247,7 @@ function AssetManagerContent() {
       tags: [],
       usage_count: 0,
       folder_id: selectedFolderId,
+      storage_key: storageKey,
     });
 
     if (dbError) {

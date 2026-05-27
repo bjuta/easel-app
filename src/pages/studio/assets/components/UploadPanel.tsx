@@ -10,6 +10,7 @@ import {
   FileVideo,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { apiFetch } from "@/lib/easel-api/http";
 
 interface UploadingFile {
   id: string;
@@ -118,33 +119,53 @@ export default function UploadPanel({
       return;
     }
 
-    const ext = file.name.split(".").pop() || "bin";
     const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
-    const fileName = `${organizationId}/${Date.now()}_${generateId()}_${safeName}`;
 
-    setFiles((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, progress: 20 } : f))
-    );
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, progress: 10 } : f)));
 
-    const { data, error } = await supabase.storage
-      .from("studio-images")
-      .upload(fileName, file, { cacheControl: "3600", upsert: false });
+    let assetId = "";
+    let storageKey = "";
+    try {
+      const uploadUrlRes = await apiFetch<{ data: { assetId: string; uploadUrl: string; headers?: Record<string, string>; storageKey: string }; error: string | null }>("/v1/assets/upload-url", {
+        method: "POST",
+        body: {
+          organizationId: String(organizationId),
+          filename: safeName,
+          contentType: file.type,
+          sizeBytes: file.size,
+        },
+      });
 
-    if (error) {
+      if (!uploadUrlRes?.data) throw new Error(uploadUrlRes?.error || "Failed to get upload URL");
+      assetId = uploadUrlRes.data.assetId;
+      storageKey = uploadUrlRes.data.storageKey;
+
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrlRes.data.uploadUrl);
+        Object.entries(uploadUrlRes.data.headers ?? {}).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+        xhr.upload.onprogress = (event) => {
+          if (!event.lengthComputable) return;
+          const putProgress = 10 + Math.round((event.loaded / event.total) * 60);
+          setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, progress: putProgress } : f)));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`S3 upload failed (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(new Error("S3 upload failed due to a network error"));
+        xhr.send(file);
+      });
+    } catch (error) {
       setFiles((prev) =>
         prev.map((f) =>
-          f.id === id ? { ...f, status: "error", error: error.message, progress: 0 } : f
+          f.id === id ? { ...f, status: "error", error: error instanceof Error ? error.message : "Upload failed", progress: 0 } : f
         )
       );
       return;
     }
 
-    setFiles((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, progress: 60 } : f))
-    );
-
-    const { data: urlData } = supabase.storage.from("studio-images").getPublicUrl(data.path);
-    const publicUrl = urlData.publicUrl;
+    const publicUrl = `https://api.easelmode.com/v1/assets/${assetId}`;
 
     // Get dimensions for images
     const dimensions = await getImageDimensions(file);
@@ -153,12 +174,27 @@ export default function UploadPanel({
       prev.map((f) => (f.id === id ? { ...f, progress: 80, url: publicUrl } : f))
     );
 
+    const completeRes = await apiFetch<{ data: { status?: string }; error: string | null }>(`/v1/assets/${assetId}/complete`, {
+      method: "POST",
+      body: { width: dimensions?.width ?? undefined, height: dimensions?.height ?? undefined, metadata: { source: "browser_upload" } },
+    }).catch((err) => ({ data: null, error: err instanceof Error ? err.message : "Complete failed" }));
+
+    if (!completeRes?.data) {
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === id ? { ...f, status: "error", error: completeRes?.error || "Failed to complete upload", progress: 0 } : f
+        )
+      );
+      return;
+    }
+
     // Insert DB record
     const { error: dbError } = await supabase.from("studio_media_assets").insert({
       organization_id: organizationId,
       name: file.name.replace(/\.[^/.]+$/, ""),
       filename: safeName,
       original_url: publicUrl,
+      storage_key: storageKey,
       type: file.type.startsWith("video/") ? "video" : "image",
       mime_type: file.type,
       size_bytes: file.size,
