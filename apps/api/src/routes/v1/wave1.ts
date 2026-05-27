@@ -8,9 +8,18 @@ import { getStorageService } from '../../storage/client.js';
 
 
 const safeFilename = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 128);
+const PENDING_UPLOAD_TTL_MS = 60 * 60 * 1000;
 
 export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   const repos = await getWave1Repositories();
+  const cleanupPendingUploads = async () => {
+    const expiryThreshold = new Date(Date.now() - PENDING_UPLOAD_TTL_MS).toISOString();
+    await repos.assets.deleteWhere((asset) => {
+      if (asset.status !== 'pending_upload') return false;
+      if (typeof asset.createdAt !== 'string') return false;
+      return asset.createdAt < expiryThreshold;
+    });
+  };
   type CrudRepository<TRecord extends { id: string }, TCreateInput extends Record<string, unknown>> = {
     list(filters?: z.infer<typeof listQuerySchema>): Promise<{ data: TRecord[]; count: number }>;
     get(id: string): Promise<TRecord | null>;
@@ -60,6 +69,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   registerCrud('/v1/design-schools', repos.designSchools, basicBodySchema);
 
   app.post('/v1/assets/upload-url', async (req, reply) => {
+    await cleanupPendingUploads();
     const b = assetUploadUrlSchema.safeParse(req.body);
     if (!b.success) return singleFailure(reply, b.error.message, 400);
     const storage = getStorageService();
@@ -67,7 +77,19 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     const assetId = randomUUID();
     const storageKey = `organizations/${b.data.organizationId}/assets/${assetId}/${safeFilename(b.data.filename)}`;
     const signed = await storage.createPresignedUploadUrl({ key: storageKey, contentType: b.data.contentType, sizeBytes: b.data.sizeBytes, expiresInSeconds: 600 });
-    await repos.assets.create({ id: assetId, organizationId: b.data.organizationId, brandId: b.data.brandId ?? null, folderId: b.data.folderId ?? null, name: b.data.filename, type: 'image', mimeType: b.data.contentType, sizeBytes: b.data.sizeBytes, status: 'pending_upload', storageKey, metadata: {} });
+    await repos.assets.create({
+      id: assetId,
+      organizationId: b.data.organizationId,
+      brandId: b.data.brandId ?? null,
+      folderId: b.data.folderId ?? null,
+      name: b.data.filename,
+      type: 'image',
+      mimeType: b.data.contentType,
+      sizeBytes: b.data.sizeBytes,
+      status: 'pending_upload',
+      storageKey,
+      metadata: { uploadExpiresAt: signed.expiresAt, smokeTargetOrigin: 'https://app.easelmode.com' }
+    });
     return singleSuccess(reply, { assetId, uploadUrl: signed.url, method: signed.method, headers: signed.headers, storageKey, expiresAt: signed.expiresAt });
   });
 

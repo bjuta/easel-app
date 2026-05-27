@@ -8,6 +8,7 @@ export type Repo<T extends { id: string; createdAt: string; updatedAt: string; o
   create(input: Omit<T, 'id' | 'createdAt' | 'updatedAt'> & Partial<Pick<T, 'id'>>): Promise<T>;
   update(id: string, patch: Partial<Omit<T, 'id' | 'createdAt'>>): Promise<T | null>;
   delete(id: string): Promise<boolean>;
+  deleteWhere(predicate: (record: T) => boolean): Promise<number>;
 };
 
 export class MemoryRepository<T extends { id: string; createdAt: string; updatedAt: string; organizationId?: string }> implements Repo<T> {
@@ -34,4 +35,13 @@ export class MemoryRepository<T extends { id: string; createdAt: string; updated
     this.store.set(id, next); return next;
   }
   async delete(id: string): Promise<boolean> { return this.store.delete(id); }
+  async deleteWhere(predicate: (record: T) => boolean): Promise<number> {
+    let deleted = 0;
+    for (const [id, record] of this.store.entries()) {
+      if (!predicate(record)) continue;
+      this.store.delete(id);
+      deleted += 1;
+    }
+    return deleted;
+  }
 }
