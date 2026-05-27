@@ -3,6 +3,18 @@ import { z } from 'zod';
 
 dotenv.config();
 
+const parseEnvBoolean = (value: unknown, defaultValue = false): boolean => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return defaultValue;
+
+  const normalized = value.trim().toLowerCase();
+
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off', ''].includes(normalized)) return false;
+
+  return defaultValue;
+};
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(8787),
@@ -17,10 +29,7 @@ const envSchema = z.object({
   STORAGE_REGION: z.string().optional().default(''),
   STORAGE_ENDPOINT: z.string().optional().default(''),
   QUEUE_URL: z.string().optional().default(''),
-  AUTH_REQUIRED: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((value) => value === 'true'),
+  AUTH_REQUIRED: z.unknown().optional(),
   SUPABASE_URL: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
   SUPABASE_JWT_SECRET: z.string().optional().default('')
@@ -31,7 +40,10 @@ if (!parsed.success) {
   console.error('Invalid environment variables', parsed.error.flatten().fieldErrors);
   process.exit(1);
 }
-const env = parsed.data;
+const env = {
+  ...parsed.data,
+  AUTH_REQUIRED: parseEnvBoolean(parsed.data.AUTH_REQUIRED, true)
+};
 
 if (env.REPOSITORY_DRIVER === 'postgres' && !env.DATABASE_URL) {
   throw new Error('REPOSITORY_DRIVER=postgres requires DATABASE_URL');
