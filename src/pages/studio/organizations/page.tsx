@@ -20,6 +20,7 @@ import {
   Clock,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { OrganizationService } from "@/lib/easel-api";
 import {
   BrandConfigProvider,
   useBrandConfig,
@@ -43,24 +44,20 @@ function useOrgsData() {
     }
     setLoading(true);
 
-    const { data: memberships } = await supabase
-      .from("studio_organization_members")
-      .select("organization_id, role")
-      .eq("user_id", user.id)
-      .eq("status", "active");
-
-    const orgIds = (memberships || []).map((m) => m.organization_id);
+    const { data: organizations, error: orgError } = await OrganizationService.getOrganizations();
+    if (orgError) {
+      setOrgs([]);
+      setLoading(false);
+      return;
+    }
+    const orgIds = (organizations || []).map((o) => o.id);
     if (orgIds.length === 0) {
       setOrgs([]);
       setLoading(false);
       return;
     }
 
-    const { data: orgData } = await supabase
-      .from("studio_organizations")
-      .select("*")
-      .in("id", orgIds)
-      .eq("status", "active");
+    const orgData = organizations || [];
 
     const { data: allMembers } = await supabase
       .from("studio_organization_members")
@@ -100,7 +97,7 @@ function useOrgsData() {
 
     const orgList: OrgWithMeta[] = [];
     for (const o of orgData || []) {
-      const myRole = memberships?.find((m) => m.organization_id === o.id)?.role || "designer";
+      const myRole = (membersByOrg[o.id] || []).find((m) => m.user_id === user.id)?.role || "designer";
       const checklist = checklistByOrg[o.id];
       const completedFields = [
         checklist?.explore_templates,

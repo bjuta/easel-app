@@ -128,6 +128,25 @@ export const OrganizationService = {
       data as Record<string, unknown>
     );
   },
+  async deleteOrganization(orgId: number): Promise<ApiResult<{ success: boolean } | null>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<{ success: boolean } | null>>(
+          `/v1/organizations/${orgId}`,
+          { method: "DELETE" }
+        );
+      } catch (err) {
+        return { data: null, error: safeError(err) };
+      }
+    }
+
+    const result = await easelClient.update<EaselOrganization>(
+      "studio_organizations",
+      orgId,
+      { status: "deleted" }
+    );
+    return { data: result.error ? null : { success: true }, error: result.error };
+  },
 
   // ============================================================
   //  Members

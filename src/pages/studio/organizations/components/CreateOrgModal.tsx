@@ -24,6 +24,7 @@ import {
   Image,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { OrganizationService } from "@/lib/easel-api";
 import {
   useBrandConfig,
 } from "@/contexts/BrandConfigContext";
@@ -552,46 +553,26 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
     setSaving(true);
     setError(null);
 
-    const { data: org, error: orgErr } = await supabase
-      .from("studio_organizations")
-      .insert({
-        name: name.trim(),
-        slug: slug || null,
-        description: description.trim() || null,
-        website_url: websiteUrl.trim() || null,
-        team_size: teamSize || null,
-        creative_tone: tone,
-        created_by: user.id,
-        status: "active",
-        plan: "free",
-        industry,
-        art_direction_vibe: visualStyle,
-      })
-      .select("id")
-      .single();
+    const { data: org, error: orgErr } = await OrganizationService.createOrganization({
+      name: name.trim(),
+      slug: slug || "",
+      plan: "free",
+    });
 
     if (orgErr || !org) {
-      setError(orgErr?.message || "Failed to create organization");
+      setError(orgErr || "Failed to create organization");
       setSaving(false);
       return;
     }
 
-    const { error: memberErr } = await supabase
-      .from("studio_organization_members")
-      .insert({
-        organization_id: org.id,
-        user_id: user.id,
-        role: "admin",
-        status: "active",
-        email: user.email,
-        display_name: user.user_metadata?.display_name || user.email?.split("@")[0] || null,
-      });
-
-    if (memberErr) {
-      setError(memberErr.message);
-      setSaving(false);
-      return;
-    }
+    await OrganizationService.updateOrganization(org.id, {
+      description: description.trim() || null,
+      website_url: websiteUrl.trim() || null,
+      team_size: teamSize || null,
+      creative_tone: tone,
+      industry,
+      art_direction_vibe: visualStyle,
+    });
 
     // Create pending invites
     if (pendingInvites.length > 0) {

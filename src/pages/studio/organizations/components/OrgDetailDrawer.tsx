@@ -17,6 +17,7 @@ import {
   Globe,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { OrganizationService } from "@/lib/easel-api";
 import {
   useBrandConfig,
 } from "@/contexts/BrandConfigContext";
@@ -183,7 +184,7 @@ export default function OrgDetailDrawer({
   async function handleDeleteOrg() {
     if (!isAdmin) return;
     setDeleting(true);
-    await supabase.from("studio_organizations").update({ status: "deleted" }).eq("id", org.id);
+    await OrganizationService.deleteOrganization(org.id);
     setDeleting(false);
     onReload();
     onClose();
@@ -191,10 +192,10 @@ export default function OrgDetailDrawer({
 
   async function handleSaveSettings() {
     setSavingSettings(true);
-    await supabase
-      .from("studio_organizations")
-      .update({ name: saveName.trim(), description: saveDesc.trim() || null })
-      .eq("id", org.id);
+    await OrganizationService.updateOrganization(org.id, {
+      name: saveName.trim(),
+      description: saveDesc.trim() || null,
+    });
     setSavingSettings(false);
     onReload();
   }
