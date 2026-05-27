@@ -122,3 +122,65 @@ Never log auth tokens, private payloads, secrets, or file contents.
 - Campaign generation jobs remain legacy until concrete top-level methods exist.
 - Artwork generation jobs remain legacy until concrete top-level methods exist.
 - Supabase fallback removal is deferred.
+
+## Phase 4 staging API shell deployment (Wave 1 only)
+
+This section deploys only the API shell + Wave 1 list endpoints to `https://api.easelmode.com`.
+
+### Recommended first host: Render (Node 22 web service)
+1. Create a **Web Service** from this repo.
+2. Runtime: **Node 22**.
+3. Build command:
+   ```bash
+   pnpm install && pnpm --filter @easel/api build
+   ```
+4. Start command:
+   ```bash
+   pnpm --filter @easel/api start
+   ```
+5. Environment variables:
+   ```env
+   NODE_ENV=staging
+   API_PORT=8787
+   API_BASE_URL=https://api.easelmode.com
+   API_ALLOWED_ORIGINS=https://app.easelmode.com,<staging frontend URL>
+   AUTH_REQUIRED=false
+   DATABASE_URL=
+   STORAGE_BUCKET=
+   STORAGE_REGION=
+   STORAGE_ENDPOINT=
+   QUEUE_URL=
+   ```
+6. Domain mapping: attach `api.easelmode.com` to the service and point DNS CNAME to the Render target.
+
+### Required API validation
+Use the smoke script:
+```bash
+./scripts/staging-api-smoke.sh https://api.easelmode.com
+```
+
+Or run manually:
+```bash
+curl -i https://api.easelmode.com/health
+curl -i https://api.easelmode.com/v1/health
+curl -i https://api.easelmode.com/v1/diagnostics
+curl -i https://api.easelmode.com/v1/organizations
+curl -i "https://api.easelmode.com/v1/brands?organizationId=test-org"
+curl -i "https://api.easelmode.com/v1/assets?organizationId=test-org"
+curl -i "https://api.easelmode.com/v1/design-schools"
+curl -i "https://api.easelmode.com/v1/templates/families?organizationId=test-org"
+curl -i "https://api.easelmode.com/v1/specimens?organizationId=test-org"
+```
+
+### Frontend staging config for Wave 1
+```env
+VITE_EASEL_API_BASE_URL=https://api.easelmode.com
+VITE_EASEL_ORGANIZATIONS_TRANSPORT=http
+VITE_EASEL_BRANDS_TRANSPORT=http
+VITE_EASEL_BRAND_SOURCES_TRANSPORT=http
+VITE_EASEL_ASSETS_TRANSPORT=http
+VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT=http
+VITE_EASEL_TEMPLATES_TRANSPORT=http
+VITE_EASEL_SPECIMENS_TRANSPORT=http
+```
+Keep Wave 2/3 transports on fallback defaults.

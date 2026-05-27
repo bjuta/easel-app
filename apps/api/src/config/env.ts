@@ -30,7 +30,7 @@ if (!parsed.success) {
 
 const env = parsed.data;
 
-const requiredInNonDev = [
+const requiredInProduction = [
   'API_BASE_URL',
   'API_ALLOWED_ORIGINS',
   'DATABASE_URL',
@@ -40,8 +40,8 @@ const requiredInNonDev = [
   'QUEUE_URL'
 ] as const;
 
-if (env.NODE_ENV !== 'development') {
-  for (const key of requiredInNonDev) {
+if (env.NODE_ENV === 'production') {
+  for (const key of requiredInProduction) {
     if (!env[key]) {
       throw new Error(`Missing required environment variable for ${env.NODE_ENV}: ${key}`);
     }
