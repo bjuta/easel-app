@@ -40,7 +40,7 @@ export class S3StorageService implements StorageService {
     return {
       url,
       method: 'PUT',
-      headers: { 'Content-Type': input.contentType },
+      headers: { 'Content-Type': input.contentType, 'Content-Length': String(input.sizeBytes) },
       expiresAt
     };
   }

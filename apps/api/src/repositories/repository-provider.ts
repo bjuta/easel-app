@@ -42,6 +42,17 @@ class PostgresRepository<T extends { id: string; createdAt: string; updatedAt: s
     return r.rowCount ? (snakeToCamel(r.rows[0]) as T) : null;
   }
   async delete(id:string){ const r = await this.pool.query(`delete from ${this.table} where id=$1`, [id]); return (r.rowCount ?? 0) > 0; }
+  async deleteWhere(predicate: (record: T) => boolean) {
+    if (this.table !== 'assets') return 0;
+    const rows = await this.pool.query(`select * from ${this.table} where status = 'pending_upload'`);
+    const staleIds = rows.rows
+      .map((row) => snakeToCamel(row) as T)
+      .filter((row) => predicate(row))
+      .map((row) => row.id);
+    if (!staleIds.length) return 0;
+    const deleted = await this.pool.query(`delete from ${this.table} where id = any($1::uuid[])`, [staleIds]);
+    return deleted.rowCount ?? 0;
+  }
 }
 
 export async function ensureRepositoryDriver(): Promise<'postgres'|'memory'> {
