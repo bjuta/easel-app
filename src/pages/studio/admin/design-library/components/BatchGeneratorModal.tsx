@@ -82,6 +82,24 @@ interface SpecimenSeed {
     atom_usefulness: number;
     overall: number;
   };
+  plan_id: "batch_a" | "batch_b" | "batch_c" | "batch_d";
+  variant_index: number;
+  reference_school: string;
+  generated_key: string;
+}
+
+function stablePick<T>(arr: T[], key: string): T {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return arr[h % arr.length];
+}
+
+function planId(batch: "A" | "B" | "C" | "D"): SpecimenSeed["plan_id"] {
+  return `batch_${batch.toLowerCase()}` as SpecimenSeed["plan_id"];
+}
+
+function makeGeneratedKey(seed: Pick<SpecimenSeed, "plan_id" | "primary_discipline" | "reference_school" | "layout_family" | "format" | "industry_context" | "intended_use_case" | "role" | "variant_index">): string {
+  return [seed.plan_id, seed.primary_discipline, seed.reference_school, seed.layout_family, seed.format, seed.industry_context, seed.intended_use_case, seed.role, `v${seed.variant_index}`].join("|");
 }
 
 function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): SpecimenSeed[] {
@@ -90,6 +108,7 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
 
   const def = BATCH_DEFS[batch];
   const perSchool = def.targetPerSchool;
+  const pid = planId(batch);
 
   schools.forEach((s) => {
     if (batch === "D") {
@@ -97,19 +116,27 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
       const partners = DESIGN_SCHOOLS.filter((p) => p !== s);
       const partner = rand(partners);
       for (let i = 0; i < perSchool; i++) {
+        const format = stablePick(FORMATS, `${pid}:${s}:${partner}:${i}:format`);
+        const industry = stablePick(INDUSTRIES, `${pid}:${s}:${partner}:${i}:industry`);
+        const layout = stablePick(LAYOUT_FAMILIES, `${pid}:${s}:${partner}:${i}:layout`);
+        const useCase = stablePick(USE_CASES, `${pid}:${s}:${partner}:${i}:use_case`);
         seeds.push({
-          title: `Hybrid: ${s.replace(/_/g, " ")} × ${partner.replace(/_/g, " ")} — ${rand(USE_CASES).replace(/_/g, " ")}`,
+          title: `Hybrid: ${s.replace(/_/g, " ")} × ${partner.replace(/_/g, " ")} — ${useCase.replace(/_/g, " ")}`,
           primary_discipline: s,
-          format: rand(FORMATS),
-          industry_context: rand(INDUSTRIES),
-          layout_family: rand(LAYOUT_FAMILIES),
-          intended_use_case: rand(USE_CASES),
+          format,
+          industry_context: industry,
+          layout_family: layout,
+          intended_use_case: useCase,
           is_hybrid: true,
           hybrid_partner: partner,
           generation_batch: batch,
           source_type: "generated_specimen",
           status: "needs_review",
           role: "hybrid",
+          plan_id: pid,
+          variant_index: i,
+          reference_school: s,
+          generated_key: "",
           why_this_belongs: `Explores compositional intersection between ${s} and ${partner} for corporate-safe edge cases.`,
           preflight_scores: {
             discipline_fidelity: 0.7 + Math.random() * 0.25,
@@ -137,11 +164,14 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
         { role: "edge_case" as const, layout: "broken_grid", useCase: "thought_leadership" },
       ];
       foundations.forEach((f) => {
+        const variantIndex = foundations.indexOf(f);
+        const format = stablePick(FORMATS, `${pid}:${s}:${variantIndex}:format`);
+        const industry = stablePick(INDUSTRIES, `${pid}:${s}:${variantIndex}:industry`);
         seeds.push({
           title: `${s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} — ${f.useCase.replace(/_/g, " ")} (${f.layout.replace(/_/g, " ")})`,
           primary_discipline: s,
-          format: rand(FORMATS),
-          industry_context: rand(INDUSTRIES),
+          format,
+          industry_context: industry,
           layout_family: f.layout,
           intended_use_case: f.useCase,
           is_hybrid: false,
@@ -149,6 +179,10 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
           source_type: "generated_specimen",
           status: "needs_review",
           role: f.role,
+          plan_id: pid,
+          variant_index: variantIndex,
+          reference_school: s,
+          generated_key: "",
           why_this_belongs: `Foundation specimen demonstrating ${f.layout.replace(/_/g, " ")} composition for ${f.useCase.replace(/_/g, " ")} in ${s}.`,
           preflight_scores: {
             discipline_fidelity: 0.75 + Math.random() * 0.2,
@@ -170,18 +204,26 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
     if (batch === "B") {
       const targetFormats = shuffle(FORMATS).slice(0, perSchool);
       targetFormats.forEach((fmt) => {
+        const variantIndex = targetFormats.indexOf(fmt);
+        const layout = stablePick(LAYOUT_FAMILIES, `${pid}:${s}:${variantIndex}:layout`);
+        const useCase = stablePick(USE_CASES, `${pid}:${s}:${variantIndex}:use_case`);
+        const industry = stablePick(INDUSTRIES, `${pid}:${s}:${variantIndex}:industry`);
         seeds.push({
           title: `${s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} — ${fmt.replace(/_/g, " ")} format specimen`,
           primary_discipline: s,
           format: fmt,
-          industry_context: rand(INDUSTRIES),
-          layout_family: rand(LAYOUT_FAMILIES),
-          intended_use_case: rand(USE_CASES),
+          industry_context: industry,
+          layout_family: layout,
+          intended_use_case: useCase,
           is_hybrid: false,
           generation_batch: batch,
           source_type: "generated_specimen",
           status: "needs_review",
           role: "exemplar",
+          plan_id: pid,
+          variant_index: variantIndex,
+          reference_school: s,
+          generated_key: "",
           why_this_belongs: `Format expansion specimen for ${fmt} proving ${s} can scale to this canvas.`,
           preflight_scores: {
             discipline_fidelity: 0.72 + Math.random() * 0.23,
@@ -203,18 +245,26 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
     if (batch === "C") {
       const targetIndustries = shuffle(INDUSTRIES).slice(0, perSchool);
       targetIndustries.forEach((ind) => {
+        const variantIndex = targetIndustries.indexOf(ind);
+        const format = stablePick(FORMATS, `${pid}:${s}:${variantIndex}:format`);
+        const layout = stablePick(LAYOUT_FAMILIES, `${pid}:${s}:${variantIndex}:layout`);
+        const useCase = stablePick(USE_CASES, `${pid}:${s}:${variantIndex}:use_case`);
         seeds.push({
           title: `${s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} — ${ind.replace(/_/g, " ")} industry specimen`,
           primary_discipline: s,
-          format: rand(FORMATS),
+          format,
           industry_context: ind,
-          layout_family: rand(LAYOUT_FAMILIES),
-          intended_use_case: rand(USE_CASES),
+          layout_family: layout,
+          intended_use_case: useCase,
           is_hybrid: false,
           generation_batch: batch,
           source_type: "generated_specimen",
           status: "needs_review",
           role: "exemplar",
+          plan_id: pid,
+          variant_index: variantIndex,
+          reference_school: s,
+          generated_key: "",
           why_this_belongs: `Industry expansion specimen for ${ind} proving ${s} travels across verticals.`,
           preflight_scores: {
             discipline_fidelity: 0.7 + Math.random() * 0.25,
@@ -242,6 +292,7 @@ function generateBatchSeeds(batch: "A" | "B" | "C" | "D", school?: string): Spec
         8) *
         100
     ) / 100;
+    s.generated_key = makeGeneratedKey(s);
   });
 
   return seeds;
@@ -251,7 +302,7 @@ interface BatchGeneratorModalProps {
   open: boolean;
   orgId: number;
   onClose: () => void;
-  onSuccess: (report: { batch: string; created: number; rejected: number }) => void;
+  onSuccess: (report: { batch: string; created: number; rejected: number; skippedDuplicates: number }) => void;
 }
 
 export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }: BatchGeneratorModalProps) {
@@ -259,7 +310,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
   const [selectedSchool, setSelectedSchool] = useState<string>("");
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [report, setReport] = useState<{ created: number; rejected: number; weak: string[] } | null>(null);
+  const [report, setReport] = useState<{ created: number; rejected: number; skippedDuplicates: number; weak: string[] } | null>(null);
 
   const preview = useMemo(() => {
     const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
@@ -281,6 +332,20 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
     const rejected: string[] = [];
     const weak: string[] = [];
     const createdIds: string[] = [];
+    let skippedDuplicates = 0;
+    const pid = planId(selectedBatch);
+    const { data: existingRows } = await supabase
+      .from("admin_specimens")
+      .select("risk_notes")
+      .eq("organization_id", orgId)
+      .eq("source_type", "generated_specimen")
+      .eq("source_section", pid);
+    const existingKeys = new Set(
+      (existingRows || [])
+        .map((row: Record<string, unknown>) => String(row.risk_notes || ""))
+        .filter((n) => n.startsWith("generated_key:"))
+        .map((n) => n.replace("generated_key:", ""))
+    );
 
     // Insert in chunks of 25 to avoid huge payloads
     const chunkSize = 25;
@@ -293,6 +358,11 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
             if (s.preflight_scores.overall! < 0.55) weak.push(s.title);
             return null;
           }
+          if (existingKeys.has(s.generated_key)) {
+            skippedDuplicates += 1;
+            return null;
+          }
+          existingKeys.add(s.generated_key);
           return {
             organization_id: orgId,
             title: s.title,
@@ -304,9 +374,11 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
             is_hybrid: s.is_hybrid,
             generation_batch: s.generation_batch,
             source_type: s.source_type,
+            source_section: s.plan_id,
             status: s.status,
             role: s.role,
             why_this_belongs: s.why_this_belongs,
+            risk_notes: `generated_key:${s.generated_key}`,
             preflight_scores: s.preflight_scores,
             discipline_tags: [s.primary_discipline, ...(s.is_hybrid && s.hybrid_partner ? [s.hybrid_partner] : [])],
             use_case_affinity: [s.intended_use_case],
@@ -360,11 +432,11 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
       }
     }
 
-    setReport({ created: created.length, rejected: rejected.length, weak });
+    setReport({ created: created.length, rejected: rejected.length, skippedDuplicates, weak });
     setRunning(false);
 
     if (created.length > 0) {
-      onSuccess({ batch: selectedBatch, created: created.length, rejected: rejected.length });
+      onSuccess({ batch: selectedBatch, created: created.length, rejected: rejected.length, skippedDuplicates });
     }
   };
 
@@ -480,7 +552,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
                 </span>
               </div>
               <p className="text-[11px] font-inter text-ink-black">
-                {report.created} queued · {report.rejected} rejected by preflight · {report.weak.length} weak specimens flagged
+                {report.created} queued · {report.skippedDuplicates} skipped duplicates · {report.rejected} rejected by preflight · {report.weak.length} weak specimens flagged
               </p>
             </div>
           )}

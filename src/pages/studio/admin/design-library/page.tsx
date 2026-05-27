@@ -653,6 +653,13 @@ export default function SpecimenReviewPage() {
   }, [search, statusFilter, schoolFilter, formatFilter, industryFilter, layoutFilter, batchFilter]);
 
   const pendingCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "needs_review").length;
+  const latestPlan = specimens
+    .filter((s) => s.source_type === "generated_specimen" && !!s.source_section)
+    .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))[0]?.source_section;
+  const latestPlanSpecimens = latestPlan ? specimens.filter((s) => s.source_section === latestPlan) : [];
+  const pendingLatestBatch = latestPlanSpecimens.filter((s) => (optimisticStatus[s.id] || s.status) === "needs_review").length;
+  const approvedLatestBatch = latestPlanSpecimens.filter((s) => (optimisticStatus[s.id] || s.status) === "approved").length;
+  const rejectedLatestBatch = latestPlanSpecimens.filter((s) => (optimisticStatus[s.id] || s.status) === "rejected").length;
   const approvedCount = specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "approved").length;
   const warningCount = specimens.reduce((n, s) => n + s.coverage_warnings.length, 0);
   const canonicalAtoms = specimens.reduce((n, s) => n + (s.extracted_atoms?.length || 0), 0);
@@ -731,9 +738,10 @@ export default function SpecimenReviewPage() {
 
       {/* Health strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-        <HealthCard label="Pending Review" value={pendingCount} status={pendingCount > 0 ? "warning" : "pass"} />
-        <HealthCard label="Approved This Batch" value={approvedCount} />
-        <HealthCard label="Rejected" value={specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "rejected").length} />
+        <HealthCard label="Pending Review Total" value={pendingCount} status={pendingCount > 0 ? "warning" : "pass"} />
+        <HealthCard label="Pending Latest Batch" value={pendingLatestBatch} />
+        <HealthCard label="Approved This Batch" value={latestPlan ? approvedLatestBatch : approvedCount} />
+        <HealthCard label="Rejected This Batch" value={latestPlan ? rejectedLatestBatch : specimens.filter((s) => (optimisticStatus[s.id] || s.status) === "rejected").length} />
         <HealthCard label="Canonical Atoms" value={canonicalAtoms} status="pass" />
         <HealthCard label="Coverage Warnings" value={warningCount} status={warningCount > 0 ? "warning" : "pass"} />
         <HealthCard label="Active Draft Library" value={activeLibraryVersion} />
@@ -1422,9 +1430,9 @@ export default function SpecimenReviewPage() {
         open={batchModalOpen}
         orgId={org?.id ?? 0}
         onClose={() => setBatchModalOpen(false)}
-        onSuccess={({ batch, created, rejected }) => {
+        onSuccess={({ batch, created, rejected, skippedDuplicates }) => {
           setFeedback({
-            msg: `Batch ${batch} complete: ${created} queued, ${rejected} rejected by preflight.`,
+            msg: `Batch ${batch} complete: ${created} queued, ${skippedDuplicates} skipped duplicates, ${rejected} rejected by preflight.`,
             ok: true,
           });
           refresh();
