@@ -1,5 +1,7 @@
 import { easelClient } from "./client";
-import type { ExportOptions, ApiResult } from "./types";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
+import type { ExportOptions, ApiResult, CreateExportJobInput, ExportJob } from "./types";
 
 // === Safe zone defaults per format ===
 const SAFE_ZONE_DEFAULTS: Record<string, { top: number; bottom: number; left: number; right: number }> = {
@@ -47,6 +49,35 @@ export const ExportService = {
   },
 
   // === Export Operations ===
+  async createExportJob(input: CreateExportJobInput): Promise<ApiResult<ExportJob>> {
+    try {
+      const data = await apiFetch<ExportJob>("/v1/exports", {
+        method: "POST",
+        body: input,
+      });
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : "Could not create export job." };
+    }
+  },
+
+  async getExportJob(id: string): Promise<ApiResult<ExportJob>> {
+    try {
+      const data = await apiFetch<ExportJob>(`/v1/exports/${id}`);
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : "Could not load export status." };
+    }
+  },
+
+  async getExportDownloadUrl(id: string): Promise<ApiResult<{ url: string }>> {
+    try {
+      const data = await apiFetch<{ url: string }>(`/v1/exports/${id}/download`);
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : "Could not load download URL." };
+    }
+  },
 
   async exportArtwork(
     assetId: number,
@@ -131,6 +162,10 @@ export const ExportService = {
       data: { downloadUrls: results, format: options.format },
       error: errors.length > 0 ? errors.join("; ") : null,
     };
+  },
+
+  canUseHttpExportRendering(): boolean {
+    return easelApiConfig.isExportRenderingHttp;
   },
 
   // === Export Validation ===

@@ -66,4 +66,8 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_REVIEW_QUEUE_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
+  exportRenderingTransport:
+    import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local",
+  isExportRenderingHttp:
+    (import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local") === "http",
 };

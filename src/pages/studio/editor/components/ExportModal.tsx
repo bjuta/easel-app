@@ -15,6 +15,8 @@ import type { EditorState } from "../page";
 import { rasterizeAsset, triggerDownload } from "@/lib/assetExport";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSubscription } from "@/hooks/useSubscription";
+import { ExportService } from "@/lib/easel-api";
+import { easelApiConfig } from "@/lib/easel-api/config";
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -61,6 +63,14 @@ export default function ExportModal({
   const [includeJson, setIncludeJson] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
+  const [exportStatus, setExportStatus] = useState<"idle" | "queued" | "running" | "completed" | "failed" | "cancelled">("idle");
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [showLocalFallback, setShowLocalFallback] = useState(false);
+  const finishExportState = useCallback(() => {
+    setExporting(false);
+    setExported(true);
+    setTimeout(() => setExported(false), 2000);
+  }, []);
 
   const pixelRatio = resolution === "1x" ? 1 : resolution === "2x" ? 2 : 3;
 
@@ -73,12 +83,8 @@ export default function ExportModal({
     []
   );
 
-  async function handleExport() {
-    setExporting(true);
-
+  async function runLocalExport() {
     for (const fmt of selectedFormats) {
-      const ar = ASPECT_RATIOS[fmt] || ASPECT_RATIOS.feed;
-
       try {
         const mimeType = imageFormat === "jpg" ? "image/jpeg" : "image/png";
         const dataUrl = await rasterizeAsset({
@@ -147,9 +153,128 @@ export default function ExportModal({
       document.body.removeChild(link);
     }
 
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setExportMessage(null);
+    setShowLocalFallback(false);
+    setExportStatus("idle");
+
+    if (!easelApiConfig.isExportRenderingHttp) {
+      await runLocalExport();
+      finishExportState();
+      return;
+    }
+
+    const fmt = selectedFormats[0];
+    const createResult = await ExportService.createExportJob({
+      organizationId: organizationId || "unknown",
+      format: imageFormat,
+      options: {
+        scale: pixelRatio,
+        quality: imageFormat === "jpg" ? 0.92 : 1,
+        includeSafeZones: false,
+      },
+      metadata: {
+        requestedFormats: selectedFormats,
+        preferredFormat: fmt,
+        assetTitle: assetTitle || "easel-asset",
+      },
+    });
+
+    if (createResult.error || !createResult.data?.id) {
+      setExportStatus("failed");
+      setExportMessage("Could not create export job.");
+      setShowLocalFallback(true);
+      setExporting(false);
+      return;
+    }
+
+    const jobId = createResult.data.id;
+    const queuedAt = Date.now();
+    setExportStatus("queued");
+    setExportMessage("Export queued");
+
+    let attempts = 0;
+    while (attempts < 60) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      attempts += 1;
+
+      const jobResult = await ExportService.getExportJob(jobId);
+      if (jobResult.error || !jobResult.data) {
+        setExportStatus("failed");
+        setExportMessage("Could not load export status.");
+        setShowLocalFallback(true);
+        setExporting(false);
+        return;
+      }
+
+      const job = jobResult.data;
+      if (job.status === "queued") {
+        setExportStatus("queued");
+        setExportMessage("Export queued");
+        if ((job.progress ?? 0) === 0 && Date.now() - queuedAt >= 30_000) {
+          setExportStatus("failed");
+          setExportMessage("The export worker did not pick up this job. Try again or use local export.");
+          setShowLocalFallback(true);
+          setExporting(false);
+          return;
+        }
+        continue;
+      }
+
+      if (job.status === "running") {
+        setExportStatus("running");
+        setExportMessage("Preparing export");
+        continue;
+      }
+
+      if (job.status === "cancelled") {
+        setExportStatus("cancelled");
+        setExportMessage("Export failed. Try again or use local export.");
+        setShowLocalFallback(true);
+        setExporting(false);
+        return;
+      }
+
+      if (job.status === "failed") {
+        setExportStatus("failed");
+        setExportMessage("Export failed. Try again or use local export.");
+        setShowLocalFallback(true);
+        setExporting(false);
+        return;
+      }
+
+      if (job.status === "completed") {
+        const downloadResult = await ExportService.getExportDownloadUrl(jobId);
+        if (downloadResult.error || !downloadResult.data?.url) {
+          setExportStatus("failed");
+          setExportMessage("Could not load download URL.");
+          setShowLocalFallback(true);
+          setExporting(false);
+          return;
+        }
+
+        const anchor = document.createElement("a");
+        anchor.href = downloadResult.data.url;
+        anchor.rel = "noopener noreferrer";
+        anchor.target = "_blank";
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+
+        setExportStatus("completed");
+        setExportMessage("Export ready");
+        finishExportState();
+        return;
+      }
+    }
+
+    setExportStatus("failed");
+    setExportMessage("Could not load export status.");
+    setShowLocalFallback(true);
     setExporting(false);
-    setExported(true);
-    setTimeout(() => setExported(false), 2000);
   }
 
   if (!isOpen) return null;
@@ -341,6 +466,32 @@ export default function ExportModal({
                 <p className="text-[11px] text-amber-700">
                   <strong>Animation note:</strong> Export captures the current canvas frame. To export the full animation, scrub the timeline to your desired frame before exporting.
                 </p>
+              </div>
+            )}
+            {exportMessage && (
+              <p className="mt-2 text-[11px] text-metadata-grey font-inter">
+                {exportMessage}
+              </p>
+            )}
+            {showLocalFallback && (
+              <div className="mt-2 flex gap-2">
+                <button
+                  onClick={async () => {
+                    setExportMessage("Using local export");
+                    setExporting(true);
+                    await runLocalExport();
+                    finishExportState();
+                  }}
+                  className="px-2.5 py-1.5 rounded-md border border-soft-grey text-[11px] font-inter text-ink-black hover:bg-white"
+                >
+                  Use local export
+                </button>
+                <button
+                  onClick={handleExport}
+                  className="px-2.5 py-1.5 rounded-md border border-soft-grey text-[11px] font-inter text-metadata-grey hover:text-ink-black hover:bg-white"
+                >
+                  Retry
+                </button>
               </div>
             )}
           </div>

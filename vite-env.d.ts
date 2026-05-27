@@ -19,6 +19,7 @@ interface ImportMetaEnv {
   readonly VITE_EASEL_CAMPAIGNS_TRANSPORT?: string;
   readonly VITE_EASEL_GENERATION_JOBS_TRANSPORT?: string;
   readonly VITE_EASEL_REVIEW_QUEUE_TRANSPORT?: string;
+  readonly VITE_EASEL_EXPORT_RENDERING_TRANSPORT?: string;
 }
 
 interface ImportMeta {

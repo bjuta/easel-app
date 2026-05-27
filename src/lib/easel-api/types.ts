@@ -228,6 +228,37 @@ export interface ExportOptions {
   dimensions: { width: number; height: number };
 }
 
+export type ExportJobFormat = "png" | "jpg" | "pdf" | "zip";
+
+export interface CreateExportJobInput {
+  organizationId: string | number;
+  assetId?: string | number;
+  sourceId?: string | number;
+  sourceType?: string;
+  format: ExportJobFormat;
+  options?: {
+    width?: number;
+    height?: number;
+    quality?: number;
+    scale?: number;
+    includeBleed?: boolean;
+    includeSafeZones?: false;
+    transparentBackground?: boolean;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+export interface ExportJob {
+  id: string;
+  status: GenerationJobStatus;
+  progress: number;
+  message?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  completedAt?: string;
+  error?: string | null;
+}
+
 // === Notification Types ===
 
 export interface EaselNotification {

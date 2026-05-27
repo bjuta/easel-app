@@ -69,6 +69,7 @@ npm run dev
 |----------|----------|-------------|
 | `VITE_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
 | `VITE_PUBLIC_SUPABASE_ANON_KEY` | Yes | Your Supabase anonymous key |
+| `VITE_EASEL_EXPORT_RENDERING_TRANSPORT` | No | Export rendering mode: `local` (default) or `http` |
 
 ## Project Structure
 
