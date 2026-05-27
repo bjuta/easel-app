@@ -1,4 +1,6 @@
 import { easelClient } from "./client";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 import {
   computeMarketplacePrice,
@@ -7,6 +9,12 @@ import {
 } from "../marketplacePricing";
 
 export type { PricingFactors, MarketplaceListing };
+
+const HTTP_ENABLED = easelApiConfig.isSpecimensHttp;
+
+function safeError(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export type SpecimenStatus = "needs_review" | "approved" | "rejected" | "archived";
 export type SpecimenRole = "exemplar" | "counter_example" | "edge_case" | "hybrid" | "reference";
@@ -91,6 +99,25 @@ export const SpecimenService = {
   async listSpecimens(
     filters: SpecimenFilters = {}
   ): Promise<ApiListResult<EaselSpecimen>> {
+    if (HTTP_ENABLED) {
+      const params = new URLSearchParams();
+      if (filters.status && filters.status !== "all") params.set("status", filters.status);
+      if (filters.discipline) params.set("designSchoolId", filters.discipline);
+      if (filters.perPage) params.set("limit", String(filters.perPage));
+      if (filters.page && filters.perPage) {
+        params.set("offset", String((filters.page - 1) * filters.perPage));
+      }
+
+      const query = params.toString();
+      try {
+        return await apiFetch<ApiListResult<EaselSpecimen>>(
+          `/v1/specimens${query ? `?${query}` : ""}`
+        );
+      } catch (error) {
+        return { data: [], error: safeError(error, "Could not load specimens."), count: 0 };
+      }
+    }
+
     const eq: Record<string, string | number | boolean | null> = {};
     if (filters.status && filters.status !== "all") eq.status = filters.status;
     if (filters.discipline) eq.primary_discipline = filters.discipline;
@@ -131,6 +158,14 @@ export const SpecimenService = {
   },
 
   async getSpecimen(id: number): Promise<ApiResult<EaselSpecimen>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<EaselSpecimen>>(`/v1/specimens/${id}`);
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not load specimen.") };
+      }
+    }
+
     return easelClient.get<EaselSpecimen>("admin_specimens", id);
   },
 
