@@ -74,6 +74,8 @@ export const OrganizationService = {
     name: string;
     slug: string;
     plan?: string;
+    status?: string;
+    metadata?: Record<string, unknown>;
   }): Promise<ApiResult<EaselOrganization>> {
     if (HTTP_ENABLED) {
       try {

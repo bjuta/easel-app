@@ -23,7 +23,6 @@ import {
   FileText,
   Image,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { OrganizationService } from "@/lib/easel-api";
 import {
   useBrandConfig,
@@ -39,10 +38,6 @@ import {
   getPreviewFamilyNames,
 } from "@/lib/artDirectionGenerator";
 import type { Industry, ArtDirectionVibe, CreativeTone } from "@/lib/artDirectionGenerator";
-
-function generateToken() {
-  return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-}
 
 interface CreateOrgModalProps {
   onClose: () => void;
@@ -476,7 +471,7 @@ function ExpandedPreviewModal({
 
 /* ─── Main Modal ─── */
 export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalProps) {
-  const { user } = useBrandConfig();
+  const { user, setActiveOrganization } = useBrandConfig();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [showExpandedPreview, setShowExpandedPreview] = useState(false);
@@ -490,7 +485,6 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
   const [tone, setTone] = useState<CreativeTone>("authoritative");
   const [industryQuery, setIndustryQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Inline invite state
@@ -547,61 +541,81 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
     setPendingInvites((prev) => prev.filter((i) => i.email !== email));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => reject(new Error(message)), timeoutMs);
+    });
+    try {
+      return await Promise.race([promise, timeoutPromise]);
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+    }
+  }
+
+  async function handleCreateOrganizationSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !user || saving) return;
     setSaving(true);
-    setGenerating(false);
     setError(null);
 
     try {
-      const { data: org, error: orgErr } = await OrganizationService.createOrganization({
+      console.info("[create-org]", "create_org_clicked", { step, hasInvites: pendingInvites.length > 0 });
+      console.info("[create-org]", "create_org_request_started");
+      const { data: org, error: orgErr } = await withTimeout(OrganizationService.createOrganization({
         name: name.trim(),
         slug: slug || "",
-        plan: "free",
-      });
+        status: "active",
+        metadata: {
+          industry,
+          visualStyle,
+          tone,
+          teamSize: teamSize || null,
+          source: "create-organization-modal",
+        },
+      }), 20_000, "Organization creation timed out after 20 seconds.");
 
       if (orgErr || !org) {
         throw new Error(orgErr || "Failed to create organization");
       }
 
-      const { error: updateErr } = await OrganizationService.updateOrganization(org.id, {
+      console.info("[create-org]", "create_org_request_succeeded", { organizationId: org.id });
+      const { error: updateErr } = await withTimeout(OrganizationService.updateOrganization(org.id, {
         description: description.trim() || null,
         website_url: websiteUrl.trim() || null,
         team_size: teamSize || null,
         creative_tone: tone,
         industry,
         art_direction_vibe: visualStyle,
-      });
+      }), 20_000, "Organization profile update timed out after 20 seconds.");
 
       if (updateErr) {
         throw new Error(updateErr);
       }
 
-      // Create pending invites
+      // Optional invite dispatch; invite errors should not roll back successful org creation.
       if (pendingInvites.length > 0) {
-        const inviteRows = pendingInvites.map((i) => ({
-          organization_id: org.id,
-          email: i.email,
-          role: i.role,
-          token: generateToken(),
-          invited_by: user.id,
-          status: "pending",
-        }));
-        const { error: inviteErr } = await supabase.from("studio_organization_invites").insert(inviteRows);
-        if (inviteErr) {
-          throw new Error(inviteErr.message || "Failed to create team invitations");
+        for (const invite of pendingInvites) {
+          const { error: inviteErr } = await OrganizationService.inviteMember(org.id, invite.email, invite.role);
+          if (inviteErr) {
+            console.warn("[create-org]", "invite_request_failed", { organizationId: org.id, email: invite.email, inviteErr });
+            setInviteError("Organization created. Some invites were not sent and may need to be retried.");
+          }
         }
       }
 
-      setGenerating(true);
-      try {
-        await generateBrandArtDirection(org.id, industry, visualStyle);
-      } catch (genErr) {
-        console.error("Art direction generation failed:", genErr);
-      } finally {
-        setGenerating(false);
-      }
+      console.info("[create-org]", "org_list_refetch_started");
+      const { data: refetchedOrgs, error: refetchError } = await withTimeout(
+        OrganizationService.getOrganizations(),
+        20_000,
+        "Organization list refresh timed out after 20 seconds."
+      );
+      if (refetchError) throw new Error(refetchError);
+      console.info("[create-org]", "org_list_refetch_succeeded", { count: refetchedOrgs?.length || 0 });
+
+      void generateBrandArtDirection(org.id, industry, visualStyle).catch((genErr) => {
+        console.warn("[create-org]", "art_direction_generation_queued_failed", genErr);
+      });
 
       // Mark that user has created at least one org (for onboarding checklist)
       localStorage.setItem("easel_has_created_org", "true");
@@ -615,9 +629,11 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
         uploadAssets: false,
       }));
 
+      setActiveOrganization?.(org.id);
       await onCreated();
       onClose();
     } catch (submitErr) {
+      console.info("[create-org]", "create_org_request_failed", submitErr);
       const message = submitErr instanceof Error ? submitErr.message : "Failed to create organization";
       setError(message);
     } finally {
@@ -670,7 +686,7 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="px-6 md:px-8 py-6">
+          <form onSubmit={handleCreateOrganizationSubmit} className="px-6 md:px-8 py-6">
             {/* ─── STEP 1: Identity ─── */}
             {step === 1 && (
               <div key="step1" className={`max-w-xl space-y-5 ${stepAnimationClass}`}>
@@ -1092,16 +1108,12 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
                     disabled={saving || !name.trim()}
                     className="px-5 py-2.5 bg-ink-black text-white rounded-lg text-sm font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                   >
-                    {saving || generating ? (
+                    {saving ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Lightbulb className="w-4 h-4" />
                     )}
-                    {generating
-                      ? "Generating Templates..."
-                      : saving
-                        ? "Creating..."
-                        : "Create Organization"}
+                    {saving ? "Creating..." : "Create Organization"}
                   </button>
                 )}
               </div>
