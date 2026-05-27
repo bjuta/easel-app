@@ -1,5 +1,6 @@
-import { createHmac } from 'node:crypto';
-import type { StorageService, PresignedUploadInput, PresignedUploadResult, StorageStatus } from './storage-service.js';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { PresignedUploadInput, PresignedUploadResult, StorageService, StorageStatus } from './storage-service.js';
 
 type S3Config = {
   bucket: string;
@@ -11,20 +12,36 @@ type S3Config = {
 };
 
 export class S3StorageService implements StorageService {
-  constructor(private readonly config: S3Config) {}
+  private readonly s3Client: S3Client;
+
+  constructor(private readonly config: S3Config) {
+    this.s3Client = new S3Client({
+      region: config.region,
+      endpoint: config.endpoint,
+      forcePathStyle: config.forcePathStyle,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey
+      }
+    });
+  }
 
   async createPresignedUploadUrl(input: PresignedUploadInput): Promise<PresignedUploadResult> {
-    const base = this.config.endpoint || `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com`;
-    const exp = Math.floor(Date.now() / 1000) + input.expiresInSeconds;
-    const sig = createHmac('sha256', this.config.secretAccessKey)
-      .update(`${input.key}:${input.contentType}:${input.sizeBytes}:${exp}`)
-      .digest('hex');
-    const sep = base.includes('?') ? '&' : '?';
+    const expiresAt = new Date(Date.now() + input.expiresInSeconds * 1000).toISOString();
+    const command = new PutObjectCommand({
+      Bucket: this.config.bucket,
+      Key: input.key,
+      ContentType: input.contentType,
+      ContentLength: input.sizeBytes
+    });
+
+    const url = await getSignedUrl(this.s3Client, command, { expiresIn: input.expiresInSeconds });
+
     return {
-      url: `${base.replace(/\/$/, '')}/${encodeURIComponent(input.key)}${sep}X-Amz-Algorithm=EMULATED&X-Amz-Credential=${encodeURIComponent(this.config.accessKeyId)}&X-Amz-Expires=${input.expiresInSeconds}&X-Amz-Signature=${sig}`,
+      url,
       method: 'PUT',
       headers: { 'Content-Type': input.contentType },
-      expiresAt: new Date(exp * 1000).toISOString()
+      expiresAt
     };
   }
 
