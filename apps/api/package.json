@@ -18,11 +18,13 @@
     "db:reset:dev": "tsx -e \"if (process.env.NODE_ENV && process.env.NODE_ENV !== 'development') throw new Error('dev only')\""
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1054.0",
+    "@aws-sdk/s3-request-presigner": "^3.1054.0",
     "@fastify/cors": "^11.1.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.5.0",
-    "pino": "^9.7.0",
     "pg": "^8.16.3",
+    "pino": "^9.7.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
