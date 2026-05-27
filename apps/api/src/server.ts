@@ -7,7 +7,7 @@ import { requestIdMiddleware } from './middleware/request-id.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerV1Routes } from './routes/v1/index.js';
 
-export function createServer() {
+export async function createServer() {
   const app = Fastify({ logger: { level: appEnv.NODE_ENV === 'development' ? 'debug' : 'info' } });
 
   app.addHook('onRequest', requestIdMiddleware);
@@ -27,9 +27,17 @@ export function createServer() {
   });
 
   registerErrorHandler(app);
-  void registerCors(app);
-  void registerHealthRoutes(app);
-  void registerV1Routes(app);
+
+  app.log.info('registering_cors');
+  await registerCors(app);
+
+  app.log.info('registering_health_routes');
+  await registerHealthRoutes(app);
+
+  app.log.info('registering_v1_routes');
+  await registerV1Routes(app);
+
+  app.log.info('routes_registered');
 
   return app;
 }
