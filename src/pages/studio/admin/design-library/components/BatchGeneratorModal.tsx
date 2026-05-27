@@ -1,6 +1,5 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Play, AlertTriangle, Layers, Sparkles, GitMerge, Info, CheckCircle2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 
 const BATCH_DEFS: Record<string, { label: string; description: string; icon: typeof Layers; targetPerSchool: number }> = {
   A: { label: "Foundation Coverage", description: "5 strong specimens per school: type-led, image-led, corporate announcement, data/report, and experimental.", icon: Layers, targetPerSchool: 5 },
@@ -309,8 +308,16 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
   const [selectedBatch, setSelectedBatch] = useState<"A" | "B" | "C" | "D">("A");
   const [selectedSchool, setSelectedSchool] = useState<string>("");
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [jobState, setJobState] = useState<{
+    jobId: string;
+    batchId: string;
+    status: string;
+    progress: number;
+    message?: string;
+  } | null>(null);
   const [report, setReport] = useState<{ created: number; rejected: number; skippedDuplicates: number; weak: string[] } | null>(null);
+  const queuedAtRef = useRef<number | null>(null);
 
   const preview = useMemo(() => {
     const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
@@ -324,121 +331,65 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
 
   const handleRun = async () => {
     setRunning(true);
-    setProgress(0);
+    setRunError(null);
     setReport(null);
-
-    const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
-    const created: string[] = [];
-    const rejected: string[] = [];
-    const weak: string[] = [];
-    const createdIds: string[] = [];
-    let skippedDuplicates = 0;
-    const pid = planId(selectedBatch);
-    const { data: existingRows } = await supabase
-      .from("admin_specimens")
-      .select("risk_notes")
-      .eq("organization_id", orgId)
-      .eq("source_type", "generated_specimen")
-      .eq("source_section", pid);
-    const existingKeys = new Set(
-      (existingRows || [])
-        .map((row: Record<string, unknown>) => String(row.risk_notes || ""))
-        .filter((n) => n.startsWith("generated_key:"))
-        .map((n) => n.replace("generated_key:", ""))
-    );
-
-    // Insert in chunks of 25 to avoid huge payloads
-    const chunkSize = 25;
-    for (let i = 0; i < seeds.length; i += chunkSize) {
-      const chunk = seeds.slice(i, i + chunkSize);
-      const rows = chunk
-        .map((s) => {
-          if (s.preflight_scores.overall! < 0.65) {
-            rejected.push(s.title);
-            if (s.preflight_scores.overall! < 0.55) weak.push(s.title);
-            return null;
-          }
-          if (existingKeys.has(s.generated_key)) {
-            skippedDuplicates += 1;
-            return null;
-          }
-          existingKeys.add(s.generated_key);
-          return {
-            organization_id: orgId,
-            title: s.title,
-            primary_discipline: s.primary_discipline,
-            format: s.format,
-            industry_context: s.industry_context,
-            layout_family: s.layout_family,
-            intended_use_case: s.intended_use_case,
-            is_hybrid: s.is_hybrid,
-            generation_batch: s.generation_batch,
-            source_type: s.source_type,
-            source_section: s.plan_id,
-            status: s.status,
-            role: s.role,
-            why_this_belongs: s.why_this_belongs,
-            risk_notes: `generated_key:${s.generated_key}`,
-            preflight_scores: s.preflight_scores,
-            discipline_tags: [s.primary_discipline, ...(s.is_hybrid && s.hybrid_partner ? [s.hybrid_partner] : [])],
-            use_case_affinity: [s.intended_use_case],
-            extracted_atoms: [],
-            corrected_atoms: [],
-            coverage_warnings: [],
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          };
-        })
-        .filter(Boolean);
-
-      if (rows.length > 0) {
-        const { data, error } = await supabase.from("admin_specimens").insert(rows).select("id");
-        if (!error && data) {
-          created.push(...rows.map((r: Record<string, unknown>) => r.title as string));
-          createdIds.push(...data.map((d: Record<string, unknown>) => String(d.id)));
-        }
-      }
-
-      setProgress(Math.min(100, Math.round(((i + chunk.length) / seeds.length) * 100)));
-      // Small delay to allow UI update
-      await new Promise((r) => setTimeout(r, 80));
-    }
-
-    // Generate persistent SVG previews for all created specimens
-    if (createdIds.length > 0) {
-      setProgress(100);
-      try {
-        const { generateSpecimenPreviewDataURL } = await import("@/lib/specimenSVG");
-        const updates = createdIds.map((id, idx) => {
-          const seed = seeds.find((s) => s.title === created[idx]);
-          if (!seed) return null;
-          const previewUrl = generateSpecimenPreviewDataURL({
-            school: seed.primary_discipline || "swiss",
-            format: seed.format || "feed",
-            headline: seed.title || "Untitled",
-            subline: seed.why_this_belongs || "",
-            cta: "Explore",
-            entity_type: seed.source_type || "content",
-          }, 1);
-          return supabase
-            .from("admin_specimens")
-            .update({ preview_url: previewUrl, updated_at: new Date().toISOString() })
-            .eq("id", id)
-            .eq("organization_id", orgId);
-        }).filter(Boolean);
-        await Promise.all(updates);
-      } catch {
-        // Preview generation is best-effort; don't block batch completion
-      }
-    }
-
-    setReport({ created: created.length, rejected: rejected.length, skippedDuplicates, weak });
-    setRunning(false);
-
-    if (created.length > 0) {
-      onSuccess({ batch: selectedBatch, created: created.length, rejected: rejected.length, skippedDuplicates });
+    queuedAtRef.current = Date.now();
+    try {
+      const response = await fetch(`/api/specimen-batches/${selectedBatch}/run`, {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("run_failed");
+      const payload = await response.json();
+      setJobState({
+        jobId: String(payload.jobId || ""),
+        batchId: String(payload.batchId || selectedBatch),
+        status: String(payload.status || "queued"),
+        progress: Number(payload.progress || 0),
+        message: payload.message ? String(payload.message) : undefined,
+      });
+    } catch {
+      setRunning(false);
+      setRunError("Specimen batch API is unavailable. Start the local API and try again.");
     }
   };
+
+  useEffect(() => {
+    if (!running || !jobState) return;
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`/api/specimen-batches/${jobState.batchId}/jobs`, { cache: "no-store" });
+        if (!response.ok) throw new Error("jobs_failed");
+        const payload = await response.json();
+        const latest = Array.isArray(payload?.jobs) ? payload.jobs[0] : payload?.job;
+        if (!latest) return;
+        const nextStatus = String(latest.status || "queued");
+        const nextProgress = Number(latest.progress || 0);
+        setJobState((prev) => prev ? ({
+          ...prev,
+          status: nextStatus,
+          progress: nextProgress,
+          message: latest.message ? String(latest.message) : prev.message,
+        }) : prev);
+
+        if (nextProgress > 0) queuedAtRef.current = null;
+        if ((nextStatus === "queued" || nextStatus === "running") && nextProgress === 0 && queuedAtRef.current && Date.now() - queuedAtRef.current >= 30000) {
+          setRunError("The worker did not pick up this job. Start the local worker and try again.");
+          setRunning(false);
+          return;
+        }
+        if (nextStatus === "completed" || nextStatus === "failed") {
+          setRunning(false);
+          if (nextStatus === "completed") onSuccess({ batch: selectedBatch, created: 0, rejected: 0, skippedDuplicates: 0 });
+          if (nextStatus === "failed" && !runError) setRunError(String(latest.message || "Specimen batch run failed."));
+        }
+      } catch {
+        setRunError("Specimen batch API is unavailable. Start the local API and try again.");
+        setRunning(false);
+      }
+    }, 1500);
+    return () => clearInterval(interval);
+  }, [running, jobState, onSuccess, runError, selectedBatch]);
 
   if (!open) return null;
 
@@ -558,18 +509,27 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
           )}
 
           {/* Progress */}
-          {running && (
+          {(running || jobState) && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-inter text-metadata-grey">Generating specimens...</span>
-                <span className="text-[10px] font-inter text-metadata-grey">{progress}%</span>
+                <span className="text-[10px] font-inter text-metadata-grey">
+                  {jobState?.status === "queued" ? "Queued…" : jobState?.status === "running" ? "Running…" : jobState?.status === "completed" ? "Completed" : jobState?.status === "failed" ? "Failed" : "Starting…"}
+                </span>
+                <span className="text-[10px] font-inter text-metadata-grey">{jobState?.progress ?? 0}%</span>
               </div>
               <div className="w-full h-1.5 bg-paper rounded-full overflow-hidden">
                 <div
                   className="h-full bg-ink-black rounded-full transition-all duration-300"
-                  style={{ width: `${progress}%` }}
+                  style={{ width: `${jobState?.progress ?? 0}%` }}
                 />
               </div>
+              {jobState?.message && <p className="text-[10px] font-inter text-metadata-grey">{jobState.message}</p>}
+              {jobState && jobState.progress > 0 && <p className="text-[10px] font-inter text-green-700">Worker is processing this job.</p>}
+            </div>
+          )}
+          {runError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-inter text-red-700">
+              {runError}
             </div>
           )}
         </div>
@@ -588,8 +548,16 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ink-black text-white text-xs font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 whitespace-nowrap"
           >
             <Play className="w-3 h-3" />
-            {running ? "Generating..." : `Run Batch ${selectedBatch}`}
+            {running ? "Running..." : `Run Batch ${selectedBatch}`}
           </button>
+          {!running && (
+            <button
+              onClick={handleRun}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-soft-grey text-xs font-inter font-medium hover:border-metadata-grey/40 transition-colors whitespace-nowrap"
+            >
+              Retry
+            </button>
+          )}
         </div>
       </div>
     </div>
