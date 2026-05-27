@@ -188,6 +188,7 @@ A dedicated `/studio/templates` page where users browse all templates with rich 
 - **Audit logging** — every workflow execution is logged to `studio_audit_log` with rule name, trigger, and result
 - **Real-time execution feed** — Supabase Realtime subscription on `studio_workflow_executions` updates the history tab instantly
 - **Campaign Mode** — Strategic brief engine with 13 structured fields (objective, audience, positioning, proof points, tone, CTA, offers, required formats, design schools, brand rules, source material, brief approval, output families), Brief tab editor with completeness meter, output family management, and 'Generate Campaign Assets' for coordinated batch output
+- **Hook Migration (Phase 25)** — All 6 core hooks now use easel-api services instead of raw Supabase calls. Each hook keeps its exact same public interface — zero UI changes.
 
 ## In Progress
 - Workspace preset loading from `studio_workspaces` table
@@ -195,13 +196,6 @@ A dedicated `/studio/templates` page where users browse all templates with rich 
 - Generic asset pack configuration per workspace
 - Stripe payment integration for plan upgrades and billing
 - Email digest delivery scheduling
-
-## Next Steps
-1. Connect workspace presets to `studio_workspaces` database table
-2. Build intent-driven template recommendation engine
-3. Connect Stripe for automated plan upgrades and billing
-4. Add blog content and seed articles
-5. Add public studio asset marketplace
 
 ## 15. Publish Connectors
 **Status:** Complete. Publish connectors that push approved assets to external channels.
@@ -292,21 +286,6 @@ CMS admin access uses existing `view_system_readiness` capability check (same as
 - Route: `/studio/admin/cms`
 - Nav item added to admin sidebar between Overview and Training
 
-### Next
-Wire public pages (home, about, blog, help) to read from CMS tables with graceful fallback to existing hardcoded content when no CMS data exists. This ensures zero breaking changes and a smooth migration path.
-
-## Phase 3: Remaining infrastructure
-### Content Intake / Brief System
-- Public/internal brief submission form
-- Brief auto-creates draft asset in right workspace preset
-- Shareable tracking link for requesters
-
-### Performance Analytics Loop
-- Engagement per asset per channel (impressions, CTR, shares)
-- Campaign ROI view
-- Top performing creative recommendations
-- A/B test results between format variants
-
 ## Phase 18 — Brand Autopilot & Atomic Commerce
 
 **Status:** COMPLETE
@@ -314,304 +293,91 @@ Wire public pages (home, about, blog, help) to read from CMS tables with gracefu
 ### Brand Autopilot — Closed-Loop Brand Intelligence
 Performance analytics data feeds back into brand rulebook refinements automatically.
 
-**How It Works:**
-- `useBrandAutopilot` hook analyzes `studio_performance_metrics` against the current `studio_brand_rulebooks`
-- Detects actionable patterns: which channels outperform, which tonal styles drive engagement, which design densities convert
-- Generates structured `AutopilotInsight` objects with evidence, confidence scores, current vs suggested values, and rulebook paths
-- UI panel on `/studio/brand-config` shows insights with expandable evidence, metric breakdowns, and one-click "Apply Suggestion"
-- When applied, the rulebook field is updated directly in Supabase
-- Insights auto-refresh on page load; "Re-analyze" button for manual refresh
-
-**Files Created:**
-- `src/hooks/useBrandAutopilot.ts` — analysis engine + hook
-- `src/pages/studio/brand-config/components/BrandAutopilotPanel.tsx` — UI panel
-
-**Modified:**
-- `src/pages/studio/brand-config/page.tsx` — integrated AutopilotPanel below RulebookEditor
-
 ### Atomic Commerce — Specimen-to-Marketplace Pipeline
 Approved design specimens become purchasable premium templates with dynamic pricing.
-
-**Database:**
-- Added marketplace columns to `admin_specimens`: `marketplace_status`, `marketplace_price`, `marketplace_pricing_factors`, `marketplace_listed_at`, `marketplace_purchaser_org_id`
-
-**Pricing Engine (`src/lib/marketplacePricing.ts`):**
-- Dynamic pricing formula: BASE_PRICE × school multiplier × composite score
-- Composite score weights: rarity (30%) + atom uniqueness (35%) + curator reputation (20%) + school demand (15%)
-- Price tiers: Standard (≤$49), Premium (≤$79), Rare (≤$129), Collector (≤$199), Museum Grade ($200+)
-- Factors display: rarity score, uniqueness, curator reputation, school demand, specimen count
-
-**Admin — Publish Action:**
-- "Publish to Marketplace" button in the speciment review drawer (admin design library)
-- Only available for approved specimens not yet listed
-- Computes price on publish, stores pricing factors, shows "Listed — $X" badge after publishing
-- Button hidden for already-listed specimens
-
-**Marketplace Page (`/studio/marketplace`):**
-- Browse all listed specimens as purchasable templates
-- Filter by design school, search by title/industry
-- Sort by newest, price (asc/desc), curator score
-- Cards show: preview image, "Verified Specimen" badge, price tag, school tag, format, price tier, pricing factors, curated atoms (expandable)
-- Purchase button triggers checkout flow (Stripe integration ready)
-- Route added to `src/router/config.tsx`
-- Sidebar nav link added with ShoppingBag icon
-
-**Files Created:**
-- `src/lib/marketplacePricing.ts` — pricing engine
-- `src/pages/studio/marketplace/page.tsx` — marketplace browsing page
-
-**Modified:**
-- `src/lib/easelAdminApi.ts` — added marketplace fields to Specimen interface
-- `src/pages/studio/admin/design-library/page.tsx` — publish button + handler
-- `src/router/config.tsx` — marketplace route
-- `src/components/feature/StudioSidebar.tsx` — marketplace nav link
 
 ## Phase 19 — Imagery Atom Expansion
 
 **Status:** COMPLETE
 
-### What Changed
-Expanded the imagery atom category from 6 treatment-based atoms to 12 atoms that include both treatment and subject type. This enables the specimen generation system to distinguish *what kind* of image is being used, not just how it's treated visually.
-
-### Before (6 atoms)
-`editorial_crop`, `full_bleed_background`, `duotone_image`, `illustration_system`, `abstract_shapes`, `no_imagery`
-
-### After (12 atoms)
-Added: `product_cutout`, `lifestyle_context`, `flat_lay_composition`, `model_photography`, `macro_detail`, `multi_product_group`
-
-### Distribution Philosophy
-New atoms were weighted across all 20 design schools based on each school's aesthetic identity:
-
-- **Photography-heavy schools** (Luxury Fashion Editorial, Editorial Magazine, Streetwear Graphic) got `model_photography` and `lifestyle_context` as primary — these schools live on human-centered visual storytelling
-- **Product-focused schools** (Minimal Product, Craft Artisan, Tactical Utility) got `product_cutout` and `flat_lay_composition` as primary — built for e-comm and DTC brands
-- **Abstract/illustration schools** (Bauhaus, Memphis Postmodern, Y2K Futurist) got new atoms as rare/refused — they correctly stay in their lane
-- **Mid-tier schools** got moderate weights — `lifestyle_context` as common on Modernist Poster, `product_cutout` as common on Swiss International
-
-### Design Profiles Updated
-Added `imageryStyle: string[]` to `SchoolDesignProfile` — declares which imagery atom types each school actually favors. This feeds the Brand DNA affinity scoring so brands with specific photography preferences get matched to schools that excel at those image types.
-
-### Downstream Impact
-- **`sampleAtom()`** — automatically includes new atoms in its weighted pool per school
-- **`specimenSVG.ts`** — new atoms gracefully fall through the rendering switch (no special SVG treatment yet; compositions built in Phase 20+ will handle these)
-- **`DesignSchoolPicker.tsx`** — no changes needed; atom taxonomy is transparent to the picker UI
-- **`SpecimenCanvas.tsx`** — no changes needed; atoms flow through to compositions
-
-### Files Changed
-- `src/pages/studio/admin/design-library/lib/schoolAtoms.ts` — ALL_ATOMS imagery expansion, all 20 school imagery distributions, SchoolDesignProfile interface + 20 profile objects
-
-### Next: Phase 20 — Image-Native Composition Types
-New compositions designed around specific imagery atoms: Floating Product, Lookbook Spread, Before & After, Product + Detail Callouts, Layered Depth, Campaign Hero.
+Expanded the imagery atom category from 6 to 12 atoms including both treatment type and subject type.
 
 ## Phase 20 — Campaign Mode: Strategic Brief Engine
 
 **Status:** COMPLETE
 
-### The Problem
-Before Campaign Mode, `studio_campaigns` was just a name + style defaults — a loose folder for assets. Creating a campaign meant manually generating assets one at a time, and the output looked like disconnected posters, not a coordinated brand system.
-
-### The Solution
-Campaign Mode transforms `studio_campaigns` into a **persistent strategic container** — a full creative brief that drives coordinated multi-format output.
-
-### Campaign Brief Object (13 new fields on `studio_campaigns`)
-
-| Field | Type | Purpose |
-|---|---|---|
-| `objective` | TEXT | What are we trying to accomplish? |
-| `target_audience` | TEXT | Who are we speaking to? Demographics, psychographics, behaviors |
-| `positioning` | TEXT | How should the brand/product be perceived? |
-| `proof_points` | TEXT | Evidence — features, specs, testimonials, awards |
-| `tone` | TEXT | Emotional register for all campaign copy |
-| `campaign_cta` | TEXT | Primary action for the audience |
-| `offers` | TEXT | Discounts, bundles, limited editions, events |
-| `required_formats` | JSONB | Deliverable formats (Feed Post, Story, Banner, Carousel, etc.) |
-| `design_schools` | JSONB | Design directions to explore (from 20-school taxonomy) |
-| `brand_rules` | TEXT | Mandatory guidelines and constraints |
-| `source_material` | TEXT | Reference links, mood boards, competitor examples |
-| `brief_approval_status` | TEXT | Brief-level approval: draft / in_review / approved / needs_revision |
-| `output_families` | JSONB | Grouped asset families (e.g., Launch Day Pack: Hero + 3 social posts) |
-
-### Campaign Brief Editor
-A dedicated **Brief** tab in `/studio/campaigns/:id` with:
-- **Strategy section** — Objective, Target Audience, Positioning, Proof Points
-- **Voice & execution section** — Tone (chip selector + custom input), CTA, Offers
-- **Format selection** — Multi-select from 10 output formats
-- **Design school picker** — Multi-select from all 20 design schools
-- **Brand rules + Source material** — Text areas for guidelines and references
-- **Output families** — Define named groupings of coordinated assets with description and count
-- **Brief approval workflow** — Draft → In Review → Approved → Needs Revision
-- **Completeness meter** — Visual progress bar showing how filled-in the brief is
-- **Generate Campaign Assets** button — Kicks off batch generation from the brief
-
-### Key Files
-- `src/pages/studio/campaigns/components/CampaignBriefEditor.tsx` — Full brief editor component
-- `src/pages/studio/campaigns/detail/page.tsx` — Added Brief tab with editor integration
-
-### Why This Matters
-Without this, the self-launch becomes a manual workaround — using Easel asset-by-asset instead of proving that Easel understands campaigns. Campaign Mode ensures one brief generates many coordinated outputs that feel like a system, not disconnected posters.
+Transforms `studio_campaigns` into a persistent strategic container with 13 structured brief fields driving coordinated multi-format output.
 
 ## Phase 21 — Belief-Path Model: Campaign Intelligence Core
 
 **Status:** COMPLETE
 
-### The Problem
-The strategic brief (Phase 20) is a flat container — it holds the campaign's strategic intent but doesn't model the reasoning that connects audience to action. Without a reasoning model, campaign generation is surface-level: it knows *what* to say but not *why* it works.
-
-### The Solution
-The Belief-Path Model is a directed reasoning subsystem that models the psychological journey from current audience belief to desired action. Each campaign can have multiple belief paths — one per audience segment — each containing the full reasoning chain.
-
-### The Belief-Path Reasoning Chain
-Each path models eight linked steps:
-
-| Step | Question | Example |
-|------|----------|---------|
-| **Audience** | Who is this path for? | Urban professionals 25-40, design-conscious |
-| **Current Belief** | What do they believe right now? | "Sustainable products are expensive and compromise on quality" |
-| **Barrier** | What's stopping the belief shift? | Past experience with eco-products that fell apart |
-| **Desired Belief** | What must they believe instead? | "Premium sustainability exists — it costs more upfront but outperforms" |
-| **Proof Strategy** | What evidence bridges the gap? | Lifetime warranty + 4.8★ reviews + carbon-neutral cert |
-| **Message Strategy** | How do we deliver the proof? | "Built to last a lifetime. Backed by science. Proven by thousands." |
-| **Emotional Shift** | From what emotion → to what? | Skepticism/doubt → confidence/inspired |
-| **CTA Intent** | What action follows naturally? | "Shop the Collection" — low-friction browse, not hard-sell |
-
-### CTA Logic Subsystem
-Each belief path owns its own CTAs, each with:
-- **Label & copy text** — What the user sees
-- **Action type** — Shop Now, Pre-Order, Sign Up, Learn More, Book Demo, etc. (14 preset types)
-- **Funnel stage** — Awareness / Consideration / Decision / Retention
-- **Required pre-click belief** — What the audience must believe before this CTA makes sense
-- **Risk level** — Low / Medium / High friction (rules like "high-friction CTAs should not appear in cold-awareness assets")
-- **Supporting proof** — What evidence backs this specific CTA
-- **Primary designation** — One primary CTA per path, others are alternatives
-
-### UI — Belief Paths Tab
-A new **Belief Paths** tab in `/studio/campaigns/:id` (between Brief and Settings):
-- Visual reasoning chain displayed as connected pipeline cards (Audience → Current Belief → Barrier → Desired Belief → Proof → Message → Emotional Shift → CTA Intent)
-- Expandable path cards with completeness tracking per step
-- Inline editing for each reasoning step
-- CTA sub-panel per path with primary star, funnel stage badges, risk level badges
-- Add/delete CTAs inline
-
-### Key Files
-- `src/pages/studio/campaigns/components/BeliefPathEditor.tsx` — Full belief path editor + CTA manager
-- `src/pages/studio/campaigns/detail/page.tsx` — Added Belief Paths tab integration
-
-### Database Tables
-- `studio_campaign_belief_paths` — 16 columns: id, campaign_id, organization_id, label, audience_description, current_belief, desired_belief, barrier, message_strategy, proof_strategy, emotional_shift, cta_intent, status, sort_order, created_at, updated_at
-- `studio_campaign_ctas` — 15 columns: id, campaign_id, belief_path_id, organization_id, label, copy_text, action_type, funnel_stage, required_pre_click_belief, risk_level, alternatives (JSONB), supporting_proof, is_primary, created_at, updated_at
-
-### Why This Matters
-Before the Belief-Path Model, the campaign knew *what* to produce but not *why* any asset should work. Now every generated asset can trace its rationale through the chain: "This asset targets the Skeptical Professional path — they currently believe X, we need them to believe Y, so we're using proof Z delivered through message W, leading to CTA V." This is the intelligence sentence the entire system builds around.
+Directed reasoning subsystem modeling the psychological journey from audience belief to desired action with 8-step chains and CTA logic subsystem.
 
 ## Phase 22 — Strategy Graph: Directed Visualization of Campaign Reasoning
 
 **Status:** COMPLETE
 
-### The Problem
-The Belief-Path Model (Phase 21) models the reasoning chain linearly — one path, one audience segment, one sequential flow. But real strategy is a network: multiple audience nodes feed into shared positioning, USPs connect to multiple proof points, and proof points rebut multiple barriers. The linear model can't capture cross-connections.
-
-### The Solution
-The Strategy Graph is a visual directed graph (nodes + edges) that maps how audience needs connect to positioning, USPs, proof points, and message angles as interconnected reasoning. Think of it as the "strategy visualization" that reveals the full campaign intelligence architecture.
-
-### Node Types (7)
-| Node Type | Purpose | Example |
-|-----------|---------|---------|
-| `audience_node` | Who we're speaking to | Urban Professionals 25-40 |
-| `problem_node` | What problem they face | Can't find quality sustainable products |
-| `positioning_node` | How we position against it | Premium sustainability that outperforms |
-| `usp_node` | What makes us unique | Lifetime warranty + carbon-neutral + 4.8★ |
-| `proof_point_node` | Evidence supporting the USP | 10,000+ verified reviews, B-Corp certified |
-| `message_angle_node` | How we deliver the message | "Built to last. Proven by thousands." |
-| `cta_node` | What action follows | "Shop the Collection" — browse, not hard-sell |
-
-### Edge Relationship Types (7)
-| Relationship | Direction Meaning |
-|-------------|-------------------|
-| `leads_to` | A naturally flows into B |
-| `motivates` | A creates the need for B |
-| `proves` | A provides evidence for B |
-| `supports` | A reinforces B |
-| `requires` | A is a prerequisite for B |
-| `rebuts` | A counters B |
-| `contradicts` | A conflicts with B (dashed line) |
-
-### UI — Strategy Map Page (`/studio/campaigns/:id/strategy-map`)
-- **Full-canvas directed graph visualization** with draggable, color-coded node cards and SVG curved arrows
-- **Right-side inspector panel** — edit node type/label/description, edit edge relationship type, see connected edges, delete node/edge
-- **Add Node modal** — 7-type grid selector, label, description fields
-- **Add Edge modal** — source/target dropdown selectors, relationship type picker, optional label
-- **Canvas panning** — click and drag empty canvas to pan
-- **Node drag-to-reposition** — drag handle on each node; position saved to database
-- **Empty state** — prompts to add first node with CTA button
-- **Grid dot background** for spatial reference
-- **Connection counts** on nodes show inbound/outbound edge totals
-
-### Database Tables
-- `studio_campaign_strategy_nodes` — id, campaign_id, organization_id, belief_path_id, node_type, label, description, position_x, position_y, status, sort_order, created_at, updated_at
-- `studio_campaign_strategy_edges` — id, campaign_id, organization_id, source_node_id, target_node_id (with different_nodes constraint), relationship_type, label, description, created_at, updated_at
-
-### Key Files
-- `src/pages/studio/campaigns/strategy-map/page.tsx` — Full strategy graph page with canvas, panels, modals
-- `src/pages/studio/campaigns/detail/page.tsx` — Added Strategy Map tab linking to graph page
-- `src/router/config.tsx` — Added route `/studio/campaigns/:id/strategy-map`
-
-### Why This Matters
-The Belief-Path Model gave us the reasoning skeleton. The Strategy Graph makes it visible, explorable, and connected. An audience node can feed into multiple positioning nodes; a USP can be supported by multiple proof points and rebut multiple barriers. This graph becomes the visual "why this campaign works" that strategists, clients, and AI generators can all reference.
+Visual directed graph mapping audience needs to positioning, USPs, proof points, and message angles as interconnected reasoning nodes.
 
 ## Phase 23 — Message Architecture Layer: Channel-Aware Brand Voice Rules
 
 **Status:** COMPLETE
 
-### The Problem
-The Strategy Graph (Phase 22) defines *what* to say — the nodes and edges that connect audience needs to message angles and CTAs. The Belief Paths (Phase 21) model *why* the reasoning works. But neither defines *how* to say it — the channel-specific tone adjustments, mandatory phrases, banned words, and style constraints that ensure brand voice stays consistent whether the copy appears on Instagram, LinkedIn, email, or a landing page.
+Per-pillar, per-channel tone adjustments, mandatory phrases, banned words, and style rules ensuring consistent brand voice across all channels.
 
-Without the Message Architecture, every generated asset across every channel sounds identical — same tone on TikTok as on a corporate landing page. The Strategy Graph gives you the message, but the Message Architecture gives you the voice.
+## Phase 24 — Internal API Abstraction Layer (easel-api)
+
+**Status:** COMPLETE
+
+### The Problem
+Before the API layer, components and hooks called Supabase directly. Every piece of UI code knew about database tables, query patterns, and backend implementation details. This meant:
+- Switching backends would require touching every component
+- No single source of truth for product actions
+- Business logic scattered across hooks and components
+- Hard to add observability, error handling, or retry logic consistently
 
 ### The Solution
-The Message Architecture Layer sits between the Strategy Graph (what to say) and creative output (the actual copy). It provides two constructs:
+`src/lib/easel-api/` — an internal API abstraction layer that sits between components and the data layer. Components call product-action functions (e.g., `BrandService.getBrandRulebook(orgId)`) instead of raw Supabase queries.
 
-**Message Pillars** — Core message themes organized by hierarchy (Primary, Secondary, Tertiary). Each pillar can be linked to a specific belief path (segment) or remain global. Pillars define what the campaign communicates at each priority level.
+### All 11 Services (Complete)
+- `src/lib/easel-api/types.ts` — Shared domain types for all services
+- `src/lib/easel-api/client.ts` — Base API client wrapping Supabase with CRUD, auth, edge functions
+- `src/lib/easel-api/organizations.ts` — **OrganizationService** — org CRUD, members, invites, roles
+- `src/lib/easel-api/brands.ts` — **BrandService** — rulebook CRUD, config, performance insights
+- `src/lib/easel-api/brand-sources.ts` — **BrandSourceService** — connectors, source packs, DNA suggestions, sync runs, website scraping
+- `src/lib/easel-api/campaigns.ts` — **CampaignService** — campaigns, briefs, belief paths, CTAs, strategy graph, message pillars/rules
+- `src/lib/easel-api/templates.ts` — **TemplateService** — template families, DNA-matched directory with provenance specimens
+- `src/lib/easel-api/design-schools.ts` — **DesignSchoolService** — 20 design schools, atom taxonomy, brand affinity scoring, palette/font queries
+- `src/lib/easel-api/specimens.ts` — **SpecimenService** — specimens CRUD, atom management, review workflow, marketplace, batch ops, stats
+- `src/lib/easel-api/assets.ts` — **AssetService** — asset CRUD, pipeline stages, approval workflow, folders, notifications
+- `src/lib/easel-api/generation.ts` — **GenerationService** — AI copy generation with async job model, analyze copy
+- `src/lib/easel-api/review-queue.ts` — **ReviewQueueService** — review queue, approve/reject/revise, comments, stats, 12 rejection reasons
+- `src/lib/easel-api/exports.ts` — **ExportService** — export artwork, publish to channels, format dimensions, safe zones for all 9 formats
+- `src/lib/easel-api/observability.ts` — **Observability** — Tracks 10 failure categories with batched buffer + auto-flush
+- `src/lib/easel-api/index.ts` — Barrel export — single import surface for all 11 services and domain types
 
-**Channel Rules** — Per-pillar, per-channel rules in four categories:
-- **Tone Adjustments** — How the voice shifts for each channel (e.g., LinkedIn: "Thoughtful, authoritative, data-backed")
-- **Mandatory Phrases** — Words or phrases that MUST appear in copy for a given pillar+channel combination (tag-style input)
-- **Banned Words** — Words or phrases that must NEVER appear (hard_block severity enforced)
-- **Style Rules** — Constraints like "Numbers under 10 spelled out" or "Product names always Capitalized"
+### Production Safety Layer
 
-### Supported Channels
-Instagram, LinkedIn, Email, Facebook, TikTok, Twitter/X, Web/Landing, plus an "All Channels" global override. Channel rules cascade: rules on "All Channels" apply to every channel unless overridden by a channel-specific rule.
+**Error Boundaries & Fallbacks** — `src/components/base/ErrorBoundary.tsx`:
+- `ErrorBoundary` — Class component with reset support, error details expandable
+- `InlineErrorFallback` — Lightweight retry-able error for small sections
+- `FullPageErrorScreen` — Page-level error with retry + go-home
+- `NotFoundScreen` — 404 with go-home
+- `EmptyStateScreen` — Configurable icon, message, CTA
+- `LoadingScreen` — Spinner with configurable message
 
-### UI — Messages Tab
-A new **Messages** tab in `/studio/campaigns/:id` (between Belief Paths and Settings):
+**Feature Flags** — `src/lib/featureFlags.ts`:
+- 14 flags across alpha/beta/ga stages
+- `useFeatureFlag(key)` hook with real-time localStorage sync
+- `useAllFeatureFlags()` for admin dashboards
+- `isFeatureEnabled(key)` for imperative checks
+- `enableAllAlphaFlags()` for demo mode
 
-- **Left panel** — Pillar list with hierarchy-level badges (Primary/Secondary/Tertiary), linked belief path indicators, inline rename on double-click, quick delete
-- **Right panel** — Channel rule editor with horizontal channel tabs:
-  - Each channel tab shows four rule sections: Tone Adjustment (textarea), Mandatory Phrases (tag input), Banned Words (tag input), Style Rules (textarea)
-  - Tag inputs support Enter/comma to add, X to remove
-  - Rule count badges on channel tabs show at a glance which channels have rules
-  - "All Channels" tab shows global rules that cascade to every channel
-
-### AI Context Injection
-The `useMessageArchitecture` hook formats the message architecture into a structured text context block, which is injected into the `ai-proxy` edge function's system prompt alongside strategy graph context. When the user toggles "Brand Voice" in the editor, AI generation receives:
-1. Strategy Graph context (what to say)
-2. Message Architecture context (how to say it per channel)
-3. Brand Rulebook context (overall brand DNA)
-
-### Database Tables
-- `studio_campaign_message_pillars` — id, campaign_id, organization_id, belief_path_id (nullable), name, description, hierarchy_level (1-3), sort_order, created_at, updated_at
-- `studio_campaign_message_rules` — id, campaign_id, organization_id, pillar_id (nullable = global), channel, rule_type (mandatory_phrase/banned_word/tone_adjustment/style_rule), content, severity (warning/hard_block), created_at, updated_at
-
-### Key Files
-- `src/pages/studio/campaigns/components/MessageArchitectureEditor.tsx` — Full message architecture editor with pillar management and channel rule tabs
-- `src/hooks/useMessageArchitecture.ts` — Hook that formats message architecture context for AI injection
-- `src/hooks/useAIGeneration.ts` — Updated to accept `message_architecture_context` and merge into system prompt
-- `src/pages/studio/campaigns/detail/page.tsx` — Added Messages tab with MessageArchitectureEditor integration
-- `src/pages/studio/campaigns/page.tsx` — Added `seedDemoMessageArchitecture` with 3 demo pillars and 17 demo rules
-
-### Why This Matters
-Without the Message Architecture, AI-generated copy is generic — it knows the strategy but not the voice. With it, every generated asset carries channel-appropriate tone, includes mandatory brand phrases, avoids banned language, and follows style constraints. The Strategy Graph says *what to say*. The Message Architecture says *how to say it across every channel*.
+### Design Principle
+Components → easel-api → data layer. Individual hooks can be migrated to use services incrementally — no breaking changes required.
 
 ## Next Steps
 1. Wire marketplace purchase button to Stripe checkout for real transactions
 2. Add "Purchased Templates" section to Template Directory for buyers
 3. Build image-native composition types (Floating Product, Lookbook Spread, Campaign Hero, etc.)
-4. Build Multi-Brand Intelligence Fabric (cross-organization anonymous benchmarking)

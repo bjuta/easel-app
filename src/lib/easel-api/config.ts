@@ -1,0 +1,23 @@
+export const easelApiConfig = {
+  appUrl: import.meta.env.VITE_EASEL_APP_URL || "http://localhost:3000",
+  apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || "http://localhost:4000",
+  transport: import.meta.env.VITE_EASEL_API_TRANSPORT || "supabase",
+  isHttpTransport: import.meta.env.VITE_EASEL_API_TRANSPORT === "http",
+  isSupabaseTransport:
+    !import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT === "supabase",
+
+  // Per-service transport flags — "http" to route to external API, default "supabase"
+  organizationsTransport:
+    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT || "supabase",
+  isOrganizationsHttp:
+    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT === "http",
+  brandsTransport:
+    import.meta.env.VITE_EASEL_BRANDS_TRANSPORT || "supabase",
+  isBrandsHttp:
+    import.meta.env.VITE_EASEL_BRANDS_TRANSPORT === "http",
+  brandSourcesTransport:
+    import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT || "supabase",
+  isBrandSourcesHttp:
+    import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT === "http",
+};

@@ -1,0 +1,148 @@
+import { useState, useEffect, useCallback } from "react";
+import { Activity, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { easelApiConfig } from "@/lib/easel-api/config";
+import { checkApiHealth } from "@/lib/easel-api/health";
+
+export default function ApiStatusDiagnostic() {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<"idle" | "checking" | "connected" | "unavailable">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+
+  const check = useCallback(async () => {
+    setStatus("checking");
+    setError(null);
+    try {
+      const result = await checkApiHealth();
+      if (result?.ok) {
+        setStatus("connected");
+      } else {
+        setStatus("unavailable");
+        setError("Health check returned non-OK");
+      }
+    } catch (err) {
+      setStatus("unavailable");
+      setError(err instanceof Error ? err.message : "Unknown error");
+    }
+    setCheckedAt(new Date());
+  }, []);
+
+  useEffect(() => {
+    check();
+  }, [check]);
+
+  const statusLabel =
+    status === "connected"
+      ? "Connected"
+      : status === "unavailable"
+      ? "Unavailable"
+      : status === "checking"
+      ? "Checking..."
+      : "Idle";
+
+  const statusColor =
+    status === "connected"
+      ? "text-green-700 bg-green-50 border-green-200"
+      : status === "unavailable"
+      ? "text-red-700 bg-red-50 border-red-200"
+      : "text-metadata-grey bg-paper border-soft-grey";
+
+  return (
+    <div className="border border-dashed border-soft-grey rounded-lg overflow-hidden">
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-paper/50 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Activity className="w-3.5 h-3.5 text-metadata-grey" />
+          <span className="text-[10px] font-inter font-medium uppercase tracking-wider text-metadata-grey">
+            API Status
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-inter font-medium border ${statusColor}`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                status === "connected"
+                  ? "bg-green-600"
+                  : status === "unavailable"
+                  ? "bg-red-600"
+                  : status === "checking"
+                  ? "bg-amber-500 animate-pulse"
+                  : "bg-metadata-grey"
+              }`}
+            />
+            {statusLabel}
+          </span>
+        </div>
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5 text-metadata-grey" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 text-metadata-grey" />
+        )}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-3 space-y-2 border-t border-dashed border-soft-grey pt-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <span className="text-[10px] font-inter text-metadata-grey">Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.transport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">API URL</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right truncate">
+              {easelApiConfig.apiBaseUrl}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">App URL</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right truncate">
+              {easelApiConfig.appUrl}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Mode</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.isHttpTransport ? "HTTP" : "Supabase"}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Org Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.organizationsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Brands Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.brandsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Brand Sources Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.brandSourcesTransport}
+            </span>
+          </div>
+
+          {checkedAt && (
+            <p className="text-[9px] font-inter text-metadata-grey">
+              Last checked: {checkedAt.toLocaleTimeString()}
+            </p>
+          )}
+
+          {error && (
+            <p className="text-[9px] font-inter text-red-600 bg-red-50 rounded px-2 py-1">
+              {error}
+            </p>
+          )}
+
+          <button
+            onClick={check}
+            disabled={status === "checking"}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[9px] font-inter font-medium border border-soft-grey text-metadata-grey hover:text-ink-black hover:bg-paper transition-colors disabled:opacity-50"
+          >
+            {status === "checking" && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
+            Re-check
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
