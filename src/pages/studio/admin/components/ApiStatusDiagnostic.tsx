@@ -119,6 +119,11 @@ export default function ApiStatusDiagnostic() {
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.brandSourcesTransport}
             </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Assets Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.assetsTransport}
+            </span>
           </div>
 
           {checkedAt && (

@@ -20,4 +20,6 @@ export const easelApiConfig = {
     import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT || "supabase",
   isBrandSourcesHttp:
     import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT === "http",
+  assetsTransport: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT || "supabase",
+  isAssetsHttp: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT === "http",
 };

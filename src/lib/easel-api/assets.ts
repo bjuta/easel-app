@@ -1,4 +1,6 @@
 import { easelClient } from "./client";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
 import type {
   EaselAsset,
   EaselAssetVersion,
@@ -8,6 +10,8 @@ import type {
   PipelineStage,
   ApprovalStatus,
 } from "./types";
+
+const HTTP_ENABLED = easelApiConfig.isAssetsHttp;
 
 export const AssetService = {
   // === Assets ===
@@ -21,6 +25,10 @@ export const AssetService = {
       folderId?: number;
     } = {}
   ): Promise<ApiListResult<EaselAsset>> {
+    if (HTTP_ENABLED) {
+      return getAssetsHttp(orgId);
+    }
+
     const eq: Record<string, string | number | boolean | null> = {
       organization_id: orgId,
     };
@@ -37,6 +45,9 @@ export const AssetService = {
   },
 
   async getAsset(assetId: number): Promise<ApiResult<EaselAsset>> {
+    if (HTTP_ENABLED) {
+      return getAssetHttp(assetId);
+    }
     return easelClient.get<EaselAsset>("studio_assets", assetId);
   },
 
@@ -48,6 +59,10 @@ export const AssetService = {
     template_family?: string;
     pipeline_stage?: PipelineStage;
   }): Promise<ApiResult<EaselAsset>> {
+    if (HTTP_ENABLED) {
+      return createAssetHttp(data);
+    }
+
     return easelClient.create<EaselAsset>("studio_assets", {
       ...data,
       format: data.format || "feed",
@@ -67,6 +82,10 @@ export const AssetService = {
     assetId: number,
     data: Partial<EaselAsset>
   ): Promise<ApiResult<EaselAsset>> {
+    if (HTTP_ENABLED) {
+      return updateAssetHttp(assetId, data);
+    }
+
     return easelClient.update<EaselAsset>(
       "studio_assets",
       assetId,
@@ -75,6 +94,9 @@ export const AssetService = {
   },
 
   async deleteAsset(assetId: number): Promise<ApiResult<null>> {
+    if (HTTP_ENABLED) {
+      return deleteAssetHttp(assetId);
+    }
     return easelClient.delete("studio_assets", assetId);
   },
 
@@ -129,6 +151,10 @@ export const AssetService = {
   async getFolders(
     orgId: number
   ): Promise<ApiListResult<Record<string, unknown>>> {
+    if (HTTP_ENABLED) {
+      return getAssetFoldersHttp(orgId);
+    }
+
     return easelClient.list("studio_folders", {
       eq: { organization_id: orgId },
       orderColumn: "name",
@@ -141,7 +167,80 @@ export const AssetService = {
     name: string;
     parent_id?: number;
   }): Promise<ApiResult<Record<string, unknown>>> {
+    if (HTTP_ENABLED) {
+      return createAssetFolderHttp(data);
+    }
+
     return easelClient.create("studio_folders", data as Record<string, unknown>);
+  },
+
+  async updateFolder(
+    folderId: number,
+    data: Record<string, unknown>
+  ): Promise<ApiResult<Record<string, unknown>>> {
+    if (HTTP_ENABLED) {
+      return updateAssetFolderHttp(folderId, data);
+    }
+
+    return easelClient.update("studio_folders", folderId, data);
+  },
+
+  async deleteFolder(folderId: number): Promise<ApiResult<null>> {
+    if (HTTP_ENABLED) {
+      return deleteAssetFolderHttp(folderId);
+    }
+
+    return easelClient.delete("studio_folders", folderId);
+  },
+
+  async createUploadUrl(data: {
+    organizationId: number;
+    fileName: string;
+    contentType: string;
+    folderId?: number | null;
+  }): Promise<
+    ApiResult<{
+      uploadUrl: string;
+      assetKey: string;
+      publicUrl?: string;
+      expiresAt?: string;
+    }>
+  > {
+    if (HTTP_ENABLED) {
+      return createUploadUrlHttp(data);
+    }
+
+    return {
+      data: null,
+      error:
+        "Upload URL generation is only available via HTTP transport in this phase.",
+    };
+  },
+
+  // Alias safe names for API-transport migration parity.
+  async getAssetFolders(orgId: number) {
+    return this.getFolders(orgId);
+  },
+  async createAssetFolder(data: {
+    organization_id: number;
+    name: string;
+    parent_id?: number;
+  }) {
+    return this.createFolder(data);
+  },
+  async updateAssetFolder(folderId: number, data: Record<string, unknown>) {
+    return this.updateFolder(folderId, data);
+  },
+  async deleteAssetFolder(folderId: number) {
+    return this.deleteFolder(folderId);
+  },
+  async getUploadUrl(data: {
+    organizationId: number;
+    fileName: string;
+    contentType: string;
+    folderId?: number | null;
+  }) {
+    return this.createUploadUrl(data);
   },
 
   // === Approval Requests ===
@@ -236,3 +335,137 @@ export const AssetService = {
     });
   },
 };
+
+async function getAssetsHttp(orgId: number): Promise<ApiListResult<EaselAsset>> {
+  try {
+    return await apiFetch<ApiListResult<EaselAsset>>(
+      `/v1/assets?organizationId=${orgId}`
+    );
+  } catch (err) {
+    return { data: [], error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function getAssetHttp(assetId: number): Promise<ApiResult<EaselAsset>> {
+  try {
+    return await apiFetch<ApiResult<EaselAsset>>(`/v1/assets/${assetId}`);
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function createAssetHttp(data: {
+  organization_id: number;
+  title: string;
+  format?: string;
+  campaign_id?: number;
+  template_family?: string;
+  pipeline_stage?: PipelineStage;
+}): Promise<ApiResult<EaselAsset>> {
+  try {
+    return await apiFetch<ApiResult<EaselAsset>>("/v1/assets", { method: "POST", body: data });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function updateAssetHttp(
+  assetId: number,
+  data: Partial<EaselAsset>
+): Promise<ApiResult<EaselAsset>> {
+  try {
+    return await apiFetch<ApiResult<EaselAsset>>(`/v1/assets/${assetId}`, {
+      method: "PATCH",
+      body: data,
+    });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function deleteAssetHttp(assetId: number): Promise<ApiResult<null>> {
+  try {
+    return await apiFetch<ApiResult<null>>(`/v1/assets/${assetId}`, { method: "DELETE" });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function getAssetFoldersHttp(
+  orgId: number
+): Promise<ApiListResult<Record<string, unknown>>> {
+  try {
+    return await apiFetch<ApiListResult<Record<string, unknown>>>(
+      `/v1/assets/folders?organizationId=${orgId}`
+    );
+  } catch (err) {
+    return { data: [], error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function createAssetFolderHttp(
+  data: Record<string, unknown>
+): Promise<ApiResult<Record<string, unknown>>> {
+  try {
+    return await apiFetch<ApiResult<Record<string, unknown>>>("/v1/assets/folders", {
+      method: "POST",
+      body: data,
+    });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function updateAssetFolderHttp(
+  folderId: number,
+  data: Record<string, unknown>
+): Promise<ApiResult<Record<string, unknown>>> {
+  try {
+    return await apiFetch<ApiResult<Record<string, unknown>>>(`/v1/assets/folders/${folderId}`, {
+      method: "PATCH",
+      body: data,
+    });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function deleteAssetFolderHttp(folderId: number): Promise<ApiResult<null>> {
+  try {
+    return await apiFetch<ApiResult<null>>(`/v1/assets/folders/${folderId}`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}
+
+async function createUploadUrlHttp(data: {
+  organizationId: number;
+  fileName: string;
+  contentType: string;
+  folderId?: number | null;
+}): Promise<
+  ApiResult<{
+    uploadUrl: string;
+    assetKey: string;
+    publicUrl?: string;
+    expiresAt?: string;
+  }>
+> {
+  try {
+    return await apiFetch<
+      ApiResult<{
+        uploadUrl: string;
+        assetKey: string;
+        publicUrl?: string;
+        expiresAt?: string;
+      }>
+    >("/v1/assets/upload-url", {
+      method: "POST",
+      body: data,
+    });
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Network request failed" };
+  }
+}

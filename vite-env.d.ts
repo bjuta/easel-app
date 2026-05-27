@@ -13,6 +13,7 @@ interface ImportMetaEnv {
   readonly VITE_EASEL_ORGANIZATIONS_TRANSPORT?: string;
   readonly VITE_EASEL_BRANDS_TRANSPORT?: string;
   readonly VITE_EASEL_BRAND_SOURCES_TRANSPORT?: string;
+  readonly VITE_EASEL_ASSETS_TRANSPORT?: string;
 }
 
 interface ImportMeta {
