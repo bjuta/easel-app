@@ -262,7 +262,7 @@ function EditorPage() {
       saveDraft({
         id: draftId,
         title: headline || "Untitled Asset",
-        organizationId,
+        organizationId: organizationId !== null ? String(organizationId) : null,
         snapshot: {
           headline, subline, cta, metadata, templateFamily, colorMode,
           typographyMode, imageUrl, imageRole, entityType, primaryIntent,
@@ -571,8 +571,8 @@ function EditorPage() {
 
     if (!isOnline) {
       const draftId = assetId || `draft-${Date.now()}`;
-      await saveDraft({ id: draftId, title: headline || "Untitled Asset", organizationId, snapshot: { ...assetData, id: assetId ? parseInt(assetId) : undefined }, updatedAt: Date.now() });
-      await pushSyncQueue({ type: assetId ? "update" : "save", payload: assetId ? { id: parseInt(assetId), ...assetData } : { ...assetData, organization_id: organizationId }, organizationId, createdAt: Date.now(), attempts: 0, lastError: null });
+      await saveDraft({ id: draftId, title: headline || "Untitled Asset", organizationId: organizationId !== null ? String(organizationId) : null, snapshot: { ...assetData, id: assetId ? parseInt(assetId) : undefined }, updatedAt: Date.now() });
+      await pushSyncQueue({ type: assetId ? "update" : "save", payload: assetId ? { id: parseInt(assetId), ...assetData } : { ...assetData, organization_id: organizationId }, organizationId: organizationId !== null ? String(organizationId) : null, createdAt: Date.now(), attempts: 0, lastError: null });
       setOfflineNotice("Asset saved locally. Will sync when back online.");
       return;
     }

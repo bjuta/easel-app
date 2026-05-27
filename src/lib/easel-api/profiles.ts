@@ -64,6 +64,7 @@ export const ProfileService = {
         full_name: m.profiles?.full_name || null,
         avatar_url: m.profiles?.avatar_url || null,
       })),
+      error: null,
     };
   },
 };

@@ -73,7 +73,7 @@ export const TemplateService = {
       (f) => !f.organization_id || f.organization_id === orgId
     );
 
-    return { data: filtered };
+    return { data: filtered, error: null };
   },
 
   async getTemplateFamily(
@@ -148,7 +148,7 @@ export const TemplateService = {
         return a.sortOrder - b.sortOrder;
       });
 
-      return { data: cards };
+      return { data: cards, error: null };
     } catch (err) {
       return { data: [], error: err instanceof Error ? err.message : "Failed to load templates" };
     }
