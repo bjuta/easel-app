@@ -22,7 +22,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   const registerCrud = <TRecord extends { id: string }, TSchema extends z.ZodObject<z.ZodRawShape>>(
     base: string,
     repo: CrudRepository<TRecord, z.infer<TSchema>>,
-    bodySchema: TSchema = basicBodySchema as TSchema,
+    bodySchema: TSchema,
   ) => {
     const patchBodySchema = bodySchema.partial();
     app.get(base, async (req, reply) => { const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message); const { data, count } = repo.list(q.data); return listSuccess(reply, data, count); });
@@ -34,14 +34,14 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
 
   registerCrud('/v1/organizations', organizationsRepository, orgBodySchema);
   registerCrud('/v1/brands', brandsRepository, brandBodySchema);
-  registerCrud('/v1/assets', assetsRepository);
-  registerCrud('/v1/design-schools', designSchoolsRepository);
+  registerCrud('/v1/assets', assetsRepository, basicBodySchema);
+  registerCrud('/v1/design-schools', designSchoolsRepository, basicBodySchema);
 
   app.post('/v1/assets/upload-url', async (_req, reply) => singleFailure(reply, 'Asset upload signing is not configured.', 501));
-  registerCrud('/v1/assets/folders', assetFoldersRepository);
+  registerCrud('/v1/assets/folders', assetFoldersRepository, basicBodySchema);
 
-  registerCrud('/v1/brand-sources/connectors', connectorsRepository);
-  registerCrud('/v1/brand-sources/source-packs', sourcePacksRepository);
+  registerCrud('/v1/brand-sources/connectors', connectorsRepository, basicBodySchema);
+  registerCrud('/v1/brand-sources/source-packs', sourcePacksRepository, basicBodySchema);
   app.post('/v1/brand-sources/source-packs/:id/duplicate', async (req, reply) => {
     const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
     const source = sourcePacksRepository.get(p.data.id); if (!source) return singleFailure(reply, 'Source pack not found.');
