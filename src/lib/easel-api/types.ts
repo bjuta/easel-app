@@ -152,16 +152,45 @@ export type GenerationJobStatus =
   | "queued"
   | "running"
   | "completed"
-  | "failed";
+  | "failed"
+  | "cancelled";
+
+export type GenerationJobType =
+  | "campaign"
+  | "artwork"
+  | "specimen"
+  | "template"
+  | "export"
+  | "source_sync"
+  | "unknown";
 
 export interface GenerationJob {
   id: string;
+  type: GenerationJobType;
   status: GenerationJobStatus;
-  progress?: number;
+  progress: number;
+  message?: string;
   createdAt: string;
+  updatedAt: string;
   completedAt?: string;
-  resultIds?: string[];
-  error?: string;
+  result?: unknown;
+  error?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface CreateGenerationJobInput {
+  organizationId: string | number;
+  type: GenerationJobType;
+  payload: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ListGenerationJobsInput {
+  organizationId?: string | number;
+  type?: GenerationJobType;
+  status?: GenerationJobStatus;
+  limit?: number;
+  offset?: number;
 }
 
 export interface GenerationMetadata {
