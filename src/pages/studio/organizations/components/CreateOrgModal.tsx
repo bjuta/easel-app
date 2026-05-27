@@ -46,7 +46,7 @@ function generateToken() {
 
 interface CreateOrgModalProps {
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: () => void | Promise<void>;
 }
 
 /* ─── Preview Card ─── */
@@ -549,67 +549,80 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !user) return;
+    if (!name.trim() || !user || saving) return;
     setSaving(true);
+    setGenerating(false);
     setError(null);
 
-    const { data: org, error: orgErr } = await OrganizationService.createOrganization({
-      name: name.trim(),
-      slug: slug || "",
-      plan: "free",
-    });
-
-    if (orgErr || !org) {
-      setError(orgErr || "Failed to create organization");
-      setSaving(false);
-      return;
-    }
-
-    await OrganizationService.updateOrganization(org.id, {
-      description: description.trim() || null,
-      website_url: websiteUrl.trim() || null,
-      team_size: teamSize || null,
-      creative_tone: tone,
-      industry,
-      art_direction_vibe: visualStyle,
-    });
-
-    // Create pending invites
-    if (pendingInvites.length > 0) {
-      const inviteRows = pendingInvites.map((i) => ({
-        organization_id: org.id,
-        email: i.email,
-        role: i.role,
-        token: generateToken(),
-        invited_by: user.id,
-        status: "pending",
-      }));
-      await supabase.from("studio_organization_invites").insert(inviteRows);
-    }
-
-    setGenerating(true);
     try {
-      await generateBrandArtDirection(org.id, industry, visualStyle);
-    } catch (genErr) {
-      console.error("Art direction generation failed:", genErr);
+      const { data: org, error: orgErr } = await OrganizationService.createOrganization({
+        name: name.trim(),
+        slug: slug || "",
+        plan: "free",
+      });
+
+      if (orgErr || !org) {
+        throw new Error(orgErr || "Failed to create organization");
+      }
+
+      const { error: updateErr } = await OrganizationService.updateOrganization(org.id, {
+        description: description.trim() || null,
+        website_url: websiteUrl.trim() || null,
+        team_size: teamSize || null,
+        creative_tone: tone,
+        industry,
+        art_direction_vibe: visualStyle,
+      });
+
+      if (updateErr) {
+        throw new Error(updateErr);
+      }
+
+      // Create pending invites
+      if (pendingInvites.length > 0) {
+        const inviteRows = pendingInvites.map((i) => ({
+          organization_id: org.id,
+          email: i.email,
+          role: i.role,
+          token: generateToken(),
+          invited_by: user.id,
+          status: "pending",
+        }));
+        const { error: inviteErr } = await supabase.from("studio_organization_invites").insert(inviteRows);
+        if (inviteErr) {
+          throw new Error(inviteErr.message || "Failed to create team invitations");
+        }
+      }
+
+      setGenerating(true);
+      try {
+        await generateBrandArtDirection(org.id, industry, visualStyle);
+      } catch (genErr) {
+        console.error("Art direction generation failed:", genErr);
+      } finally {
+        setGenerating(false);
+      }
+
+      // Mark that user has created at least one org (for onboarding checklist)
+      localStorage.setItem("easel_has_created_org", "true");
+      localStorage.setItem("easel_latest_org_id", String(org.id));
+      // Initialize checklist for this org
+      localStorage.setItem(`easel_org_checklist_${org.id}`, JSON.stringify({
+        exploreTemplates: false,
+        inviteMember: pendingInvites.length > 0,
+        createCampaign: false,
+        setupBrand: false,
+        uploadAssets: false,
+      }));
+
+      await onCreated();
+      onClose();
+    } catch (submitErr) {
+      const message = submitErr instanceof Error ? submitErr.message : "Failed to create organization";
+      setError(message);
+    } finally {
+      setSaving(false);
     }
-    setGenerating(false);
-
-    // Mark that user has created at least one org (for onboarding checklist)
-    localStorage.setItem("easel_has_created_org", "true");
-    localStorage.setItem("easel_latest_org_id", String(org.id));
-    // Initialize checklist for this org
-    localStorage.setItem(`easel_org_checklist_${org.id}`, JSON.stringify({
-      exploreTemplates: false,
-      inviteMember: pendingInvites.length > 0,
-      createCampaign: false,
-      setupBrand: false,
-      uploadAssets: false,
-    }));
-
-    setSaving(false);
-    onCreated();
-    onClose();
   }
 
   const canProceedToStep2 = name.trim().length > 0;
