@@ -5,7 +5,7 @@ import { checkApiHealth, getLastApiHealthCheck } from "@/lib/easel-api/health";
 import { getLastFailedApiRequest } from "@/lib/easel-api/http";
 
 export default function ApiStatusDiagnostic() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [status, setStatus] = useState<"idle" | "checking" | "connected" | "unavailable">("idle");
   const [error, setError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
