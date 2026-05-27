@@ -22,4 +22,12 @@ export const easelApiConfig = {
     import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT === "http",
   assetsTransport: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT || "supabase",
   isAssetsHttp: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT === "http",
+  designSchoolsTransport:
+    import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isDesignSchoolsHttp:
+    (import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
 };
