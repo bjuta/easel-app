@@ -3,16 +3,10 @@ import { Pool } from 'pg';
 import { appEnv } from '../config/env.js';
 import { getDbClient, healthCheck } from '../db/client.js';
 import { MemoryRepository } from './base-repository.js';
+import type { Repo } from './base-repository.js';
 import { memoryStore } from './memory-store.js';
 
 type Filters = { organizationId?: string; search?: string; limit?: number; offset?: number };
-type Repo<T extends { id: string; createdAt: string; updatedAt: string; organizationId?: string }> = {
-  list(filters?: Filters): Promise<{ data: T[]; count: number }>;
-  get(id: string): Promise<T | null>;
-  create(input: Omit<T, 'id' | 'createdAt' | 'updatedAt'> & Partial<Pick<T, 'id'>>): Promise<T>;
-  update(id: string, patch: Partial<Omit<T, 'id' | 'createdAt'>>): Promise<T | null>;
-  delete(id: string): Promise<boolean>;
-};
 
 const snakeToCamel = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
 const camelToSnake = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), v]));
@@ -62,7 +56,7 @@ export async function ensureRepositoryDriver(): Promise<'postgres'|'memory'> {
 export async function createRepository<T extends { id: string; createdAt: string; updatedAt: string; organizationId?: string }>(table:string, memoryMap: Map<string, Record<string, unknown>>): Promise<Repo<T>> {
   const driver = await ensureRepositoryDriver();
   if (driver === 'postgres') return new PostgresRepository<T>(getDbClient()!, table);
-  return new MemoryRepository(memoryMap as Map<string, T>) as Repo<T>;
+  return new MemoryRepository<T>(memoryMap as Map<string, T>);
 }
 
 export { memoryStore };
