@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Activity, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { easelApiConfig } from "@/lib/easel-api/config";
-import { checkApiHealth } from "@/lib/easel-api/health";
+import { checkApiHealth, getLastApiHealthCheck } from "@/lib/easel-api/health";
+import { getLastFailedApiRequest } from "@/lib/easel-api/http";
 
 export default function ApiStatusDiagnostic() {
   const [open, setOpen] = useState(false);
@@ -47,6 +48,9 @@ export default function ApiStatusDiagnostic() {
       ? "text-red-700 bg-red-50 border-red-200"
       : "text-metadata-grey bg-paper border-soft-grey";
 
+  const lastHealthCheck = getLastApiHealthCheck();
+  const lastFailedRequest = getLastFailedApiRequest();
+
   return (
     <div className="border border-dashed border-soft-grey rounded-lg overflow-hidden">
       <button
@@ -85,6 +89,11 @@ export default function ApiStatusDiagnostic() {
       {open && (
         <div className="px-4 pb-3 space-y-2 border-t border-dashed border-soft-grey pt-3">
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <span className="text-[10px] font-inter text-metadata-grey">Current Environment</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {import.meta.env.MODE}
+            </span>
+
             <span className="text-[10px] font-inter text-metadata-grey">Transport</span>
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.transport}
@@ -188,6 +197,32 @@ export default function ApiStatusDiagnostic() {
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.artworkGenerationJobsTransport}
             </span>
+          </div>
+
+          <div className="border-t border-dashed border-soft-grey pt-2 space-y-1">
+            <p className="text-[10px] font-inter uppercase tracking-wider text-metadata-grey">Staging Checklist</p>
+            <p className="text-[10px] font-inter text-ink-black">
+              API Base URL: <span className="font-medium">{easelApiConfig.apiBaseUrl}</span>
+            </p>
+            <p className="text-[10px] font-inter text-ink-black">
+              Transport flags: <span className="font-medium">configured per service</span>
+            </p>
+            <p className="text-[10px] font-inter text-ink-black">
+              Last API health check:{" "}
+              <span className="font-medium">
+                {lastHealthCheck
+                  ? `${lastHealthCheck.checkedAt} (${lastHealthCheck.ok ? "ok" : `failed: ${lastHealthCheck.error || "unknown"}`})`
+                  : "not checked yet"}
+              </span>
+            </p>
+            <p className="text-[10px] font-inter text-ink-black break-all">
+              Last failed request:{" "}
+              <span className="font-medium">
+                {lastFailedRequest
+                  ? `${lastFailedRequest.endpoint} [${lastFailedRequest.statusCode ?? "no-status"}] ${lastFailedRequest.errorMessage || "unknown error"}`
+                  : "none recorded"}
+              </span>
+            </p>
           </div>
 
           {checkedAt && (
