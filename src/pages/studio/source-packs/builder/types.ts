@@ -1,4 +1,5 @@
 import type { SourceEntity, SourceAsset, SourceClaim } from "../../brand-sources/types";
+export type { SourceEntity, SourceAsset, SourceClaim } from "../../brand-sources/types";
 
 export interface SelectedEntity extends SourceEntity {
   selected: boolean;

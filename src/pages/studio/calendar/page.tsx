@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
-import { useSubscription } from "@/hooks/useSubscription";
+import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { useContentCalendar } from "@/hooks/useContentCalendar";
 import { useTeamCapacity } from "@/hooks/useTeamCapacity";
 import ContentCalendarView from "./components/ContentCalendarView";
@@ -21,7 +21,7 @@ function CalendarPageContent() {
   const navigate = useNavigate();
   const { organizationId } = useBrandConfig();
   const { effectivePlan } = useSubscription(organizationId);
-  const isTeamPlan = effectivePlan === "Team" || effectivePlan === "Enterprise";
+  const isTeamPlan = hasPlanAtLeast(effectivePlan, "team");
 
   const [calendarView, setCalendarView] = useState<CalendarViewMode>("events");
 

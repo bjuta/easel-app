@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useBriefRequests } from "@/hooks/useBriefRequests";
-import { useSubscription } from "@/hooks/useSubscription";
+import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { supabase } from "@/lib/supabase";
 import BriefList from "./components/BriefList";
 import BriefIntakeForm from "./components/BriefIntakeForm";
@@ -21,7 +21,7 @@ function BriefsPageContent() {
   const { id } = useParams();
   const { organizationId } = useBrandConfig();
   const { effectivePlan } = useSubscription(organizationId);
-  const isTeamPlan = effectivePlan === "Team" || effectivePlan === "Enterprise";
+  const isTeamPlan = hasPlanAtLeast(effectivePlan, "team");
 
   const {
     briefs,
@@ -196,7 +196,7 @@ function BriefsPageContent() {
                 statusFilter={statusFilter}
                 onStatusFilterChange={setStatusFilter}
                 onApprove={handleApprove}
-                onReject={handleReject}
+                onReject={(id) => handleReject(id, "")}
                 onDelete={deleteBrief}
                 approvingId={approvingId}
                 rejectingId={rejectingId}
