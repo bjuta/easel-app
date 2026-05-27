@@ -32,7 +32,7 @@ export interface SourceAsset {
   quality_score: number;
   rights_status: "approved" | "needs_review" | "restricted";
   freshness: string;
-  approval_state: "approved" | "restricted" | "excluded";
+  approval_state: "approved" | "needs_review" | "restricted" | "excluded";
   source?: string;
   file_url?: string;
 }
@@ -43,7 +43,7 @@ export interface SourceClaim {
   evidence: string;
   confidence: number;
   freshness: string;
-  status: "active" | "needs_review" | "expired" | "rejected";
+  status: "pending" | "active" | "needs_review" | "expired" | "rejected";
   source?: string;
 }
 

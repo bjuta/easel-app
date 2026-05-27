@@ -306,6 +306,7 @@ function BrandSourcesContent() {
             .update({
               status: "healthy",
               last_synced_at: new Date().toISOString(),
+              last_health_checked_at: null,
               items_found: data?.assets_created || 0,
             })
             .eq("id", connectorId);
@@ -318,6 +319,7 @@ function BrandSourcesContent() {
             display_name: url.replace(/^https?:\/\//, ""),
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: data?.assets_created || 0,
             settings: config,
           };
@@ -347,6 +349,7 @@ function BrandSourcesContent() {
             .update({
               status: "healthy",
               last_synced_at: new Date().toISOString(),
+              last_health_checked_at: null,
               items_found: data?.total_created || 0,
             })
             .eq("id", connectorId);
@@ -359,6 +362,7 @@ function BrandSourcesContent() {
             display_name: wpUrl.replace(/^https?:\/\//, ""),
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: data?.total_created || 0,
             settings: config,
           };
@@ -394,6 +398,7 @@ function BrandSourcesContent() {
             .update({
               status: "healthy",
               last_synced_at: new Date().toISOString(),
+              last_health_checked_at: null,
               items_found: data?.assets_created || 0,
             })
             .eq("id", connectorId);
@@ -406,6 +411,7 @@ function BrandSourcesContent() {
             display_name: fileName,
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: data?.assets_created || 0,
             settings: config,
           };
@@ -438,6 +444,7 @@ function BrandSourcesContent() {
             .update({
               status: "healthy",
               last_synced_at: new Date().toISOString(),
+              last_health_checked_at: null,
               items_found: data?.total_created || 0,
             })
             .eq("id", connectorId);
@@ -450,6 +457,7 @@ function BrandSourcesContent() {
             display_name: fileName,
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: data?.total_created || 0,
             settings: config,
           };
@@ -479,6 +487,7 @@ function BrandSourcesContent() {
             .update({
               status: "healthy",
               last_synced_at: new Date().toISOString(),
+              last_health_checked_at: null,
               items_found: data?.assets_created || 0,
             })
             .eq("id", connectorId);
@@ -491,6 +500,7 @@ function BrandSourcesContent() {
             display_name: wakilishaUrl.replace(/^https?:\/\//, ""),
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: data?.assets_created || 0,
             settings: config,
           };
@@ -523,6 +533,7 @@ function BrandSourcesContent() {
             display_name: key,
             status: "healthy",
             last_synced_at: new Date().toISOString(),
+            last_health_checked_at: null,
             items_found: 0,
             settings: config,
           };

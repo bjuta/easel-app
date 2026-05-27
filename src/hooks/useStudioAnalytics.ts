@@ -12,7 +12,7 @@ export interface AnalyticsEvent {
   created_at: string;
 }
 
-interface DailyBucket {
+export interface DailyBucket {
   date: string;
   label: string;
   assets_created: number;
@@ -24,7 +24,7 @@ interface DailyBucket {
   sessions: number;
 }
 
-interface MemberStats {
+export interface MemberStats {
   user_id: string;
   assets_created: number;
   assets_approved: number;
@@ -32,17 +32,17 @@ interface MemberStats {
   last_active: string;
 }
 
-interface FormatBreakdown {
+export interface FormatBreakdown {
   format: string;
   count: number;
 }
 
-interface TemplateUsage {
+export interface TemplateUsage {
   template_family: string;
   count: number;
 }
 
-interface QualityTrend {
+export interface QualityTrend {
   date: string;
   label: string;
   avg_score: number | null;

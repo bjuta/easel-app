@@ -24,6 +24,16 @@ import AssetPicker from "./components/AssetPicker";
 import ClaimPicker from "./components/ClaimPicker";
 import PackReview from "./components/PackReview";
 
+const asNumber = (value: unknown, fallback = 0): number =>
+  typeof value === "number" ? value : typeof value === "string" ? Number(value) || fallback : fallback;
+
+const asString = (value: unknown, fallback = ""): string =>
+  typeof value === "string" ? value : fallback;
+
+const asBoolean = (value: unknown, fallback = false): boolean =>
+  typeof value === "boolean" ? value : fallback;
+
+
 const STEPS: { key: BuilderStep; label: string; icon: typeof Layers }[] = [
   { key: "entities", label: "Entities", icon: Layers },
   { key: "assets", label: "Assets", icon: Image },
@@ -77,42 +87,42 @@ export default function SourcePackBuilderPage() {
   });
 
   const rawEntities = (rawEntityRows || []).map((row) => ({
-    id: row.id ?? 0,
-    title: row.title || "Untitled",
-    entity_type: row.entity_type || "article",
+    id: asNumber(row.id),
+    title: asString(row.title, "Untitled"),
+    entity_type: asString(row.entity_type, "article"),
     freshness: (row.freshness as "current" | "stale" | "expired") || "current",
-    confidence: row.confidence ?? 75,
-    source: row.source || "brand source",
-    usable: row.usable ?? true,
-    needs_review: row.needs_review ?? false,
-    content_preview: row.content_preview || undefined,
+    confidence: asNumber(row.confidence, 75),
+    source: asString(row.source, "brand source"),
+    usable: asBoolean(row.usable, true),
+    needs_review: asBoolean(row.needs_review, false),
+    content_preview: asString(row.content_preview) || undefined,
     selected: false,
     order: 0,
   }));
 
   const rawAssets = (rawAssetRows || []).map((row) => ({
-    id: row.id ?? 0,
-    thumbnail: row.thumbnail || row.file_url || "",
-    asset_type: row.asset_type || "image",
-    dimensions: row.dimensions || "",
-    quality_score: row.quality_score ?? 75,
+    id: asNumber(row.id),
+    thumbnail: asString(row.thumbnail) || asString(row.file_url),
+    asset_type: asString(row.asset_type, "image"),
+    dimensions: asString(row.dimensions),
+    quality_score: asNumber(row.quality_score, 75),
     rights_status: (row.rights_status as "approved" | "needs_review" | "restricted") || "needs_review",
-    freshness: row.freshness || "current",
+    freshness: asString(row.freshness, "current"),
     approval_state: (row.approval_state as "approved" | "restricted" | "excluded") || "needs_review",
-    source: row.source || undefined,
-    file_url: row.file_url || undefined,
+    source: asString(row.source) || undefined,
+    file_url: asString(row.file_url) || undefined,
     selected: false,
     order: 0,
   }));
 
   const rawClaims = (rawClaimRows || []).map((row) => ({
-    id: row.id ?? 0,
-    claim_text: row.claim_text || "",
-    evidence: row.evidence || "",
-    confidence: row.confidence ?? 75,
-    freshness: row.freshness || "current",
+    id: asNumber(row.id),
+    claim_text: asString(row.claim_text),
+    evidence: asString(row.evidence),
+    confidence: asNumber(row.confidence, 75),
+    freshness: asString(row.freshness, "current"),
     status: (row.status as "active" | "needs_review" | "expired" | "rejected") || "pending",
-    source: row.source || undefined,
+    source: asString(row.source) || undefined,
     selected: false,
     order: 0,
   }));
