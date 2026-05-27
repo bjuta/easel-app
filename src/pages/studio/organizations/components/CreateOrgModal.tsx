@@ -553,16 +553,28 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
     }
   }
 
-  async function handleCreateOrganizationSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!name.trim() || !user || saving) return;
+  async function handleCreateOrganizationSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
+    console.info("[create-org] clicked");
+
+    if (saving) {
+      setError("Organization creation is already in progress.");
+      return;
+    }
+    if (!user) {
+      setError("You must be signed in to create an organization.");
+      return;
+    }
+    if (!name.trim()) {
+      setError("Organization name is required.");
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
     try {
-      console.info("[create-org]", "create_org_clicked", { step, hasInvites: pendingInvites.length > 0 });
-      console.info("[create-org]", "create_org_request_started");
-      const { data: org, error: orgErr } = await withTimeout(OrganizationService.createOrganization({
+      const payload = {
         name: name.trim(),
         slug: slug || "",
         status: "active",
@@ -573,13 +585,15 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
           teamSize: teamSize || null,
           source: "create-organization-modal",
         },
-      }), 20_000, "Organization creation timed out after 20 seconds.");
+      };
+      console.info("[create-org] submitting payload", payload);
+      const { data: org, error: orgErr } = await withTimeout(OrganizationService.createOrganization(payload), 20_000, "Organization creation timed out after 20 seconds.");
 
       if (orgErr || !org) {
         throw new Error(orgErr || "Failed to create organization");
       }
 
-      console.info("[create-org]", "create_org_request_succeeded", { organizationId: org.id });
+      console.info("[create-org] success", org.id);
       const { error: updateErr } = await withTimeout(OrganizationService.updateOrganization(org.id, {
         description: description.trim() || null,
         website_url: websiteUrl.trim() || null,
@@ -633,7 +647,7 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
       await onCreated();
       onClose();
     } catch (submitErr) {
-      console.info("[create-org]", "create_org_request_failed", submitErr);
+      console.error("[create-org] failed", submitErr);
       const message = submitErr instanceof Error ? submitErr.message : "Failed to create organization";
       setError(message);
     } finally {
@@ -1104,7 +1118,8 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
                 )}
                 {step === 3 && (
                   <button
-                    type="submit"
+                    type="button"
+                    onClick={() => void handleCreateOrganizationSubmit()}
                     disabled={saving || !name.trim()}
                     className="px-5 py-2.5 bg-ink-black text-white rounded-lg text-sm font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                   >
