@@ -6,11 +6,24 @@ import { designSchoolsRepository } from '../../repositories/design-schools.repos
 import { organizationsRepository } from '../../repositories/organizations.repository.js';
 import { specimensRepository } from '../../repositories/specimens.repository.js';
 import { templateFamiliesRepository } from '../../repositories/templates.repository.js';
+import { z, type ZodTypeAny } from 'zod';
 import { basicBodySchema, brandBodySchema, idParamSchema, listQuerySchema, orgBodySchema } from '../../services/wave1-schemas.js';
 import { listFailure, listSuccess, mutationSuccess, singleFailure, singleSuccess } from '../../utils/api-response.js';
 
 export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
-  const registerCrud = (base: string, repo: { list: Function; get: Function; create: Function; update: Function; delete: Function }, bodySchema = basicBodySchema) => {
+  type CrudRepository<TRecord extends { id: string }, TCreateInput extends Record<string, unknown>> = {
+    list(filters?: z.infer<typeof listQuerySchema>): { data: TRecord[]; count: number };
+    get(id: string): TRecord | null;
+    create(input: TCreateInput): TRecord;
+    update(id: string, patch: Partial<TCreateInput>): TRecord | null;
+    delete(id: string): boolean;
+  };
+
+  const registerCrud = <TRecord extends { id: string }, TSchema extends ZodTypeAny>(
+    base: string,
+    repo: CrudRepository<TRecord, z.infer<TSchema>>,
+    bodySchema: TSchema = basicBodySchema as unknown as TSchema,
+  ) => {
     app.get(base, async (req, reply) => { const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message); const { data, count } = repo.list(q.data); return listSuccess(reply, data, count); });
     app.get(`${base}/:id`, async (req, reply) => { const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400); const item = repo.get(p.data.id); return item ? singleSuccess(reply, item) : singleFailure(reply, `${base} record not found.`); });
     app.post(base, async (req, reply) => { const b = bodySchema.safeParse(req.body); if (!b.success) return singleFailure(reply, b.error.message, 400); return singleSuccess(reply, repo.create(b.data)); });
