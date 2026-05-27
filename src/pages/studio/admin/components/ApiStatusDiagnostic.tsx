@@ -164,6 +164,30 @@ export default function ApiStatusDiagnostic() {
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.exportRenderingTransport}
             </span>
+            <span className="text-[10px] font-inter text-metadata-grey">Source Sync Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.sourceSyncJobsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">DNA Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.dnaJobsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Specimen Batch Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.specimenBatchJobsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Campaign Generation Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.campaignGenerationJobsTransport}
+            </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Artwork Generation Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.artworkGenerationJobsTransport}
+            </span>
           </div>
 
           {checkedAt && (

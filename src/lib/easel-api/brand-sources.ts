@@ -1,7 +1,7 @@
 import { easelApiConfig } from "./config";
 import { apiFetch } from "./http";
 import { easelClient } from "./client";
-import type { ApiResult, ApiListResult } from "./types";
+import type { ApiResult, ApiListResult, GenerationJob, GenerationJobType, GenerationJobStatus } from "./types";
 
 export interface EaselConnector {
   id: number;
@@ -116,6 +116,54 @@ async function deleteConnectorHttp(
   }
 }
 
+
+
+function normalizeGenerationJob(raw: unknown, fallbackType: GenerationJobType): GenerationJob {
+  const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const now = new Date().toISOString();
+  const allowedStatuses: GenerationJobStatus[] = ["queued", "running", "completed", "failed", "cancelled"];
+  const status = typeof row.status === "string" && allowedStatuses.includes(row.status as GenerationJobStatus)
+    ? (row.status as GenerationJobStatus)
+    : "queued";
+
+  return {
+    id: typeof row.id === "string" ? row.id : String(row.id || `job_${Date.now()}`),
+    type: typeof row.type === "string" ? (row.type as GenerationJobType) : fallbackType,
+    status,
+    progress: typeof row.progress === "number" ? row.progress : 0,
+    message: typeof row.message === "string" ? row.message : undefined,
+    createdAt: typeof row.createdAt === "string" ? row.createdAt : now,
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : now,
+    completedAt: typeof row.completedAt === "string" ? row.completedAt : undefined,
+    result: row.result,
+    error: typeof row.error === "string" ? row.error : null,
+    metadata: row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : undefined,
+  };
+}
+
+async function createSourceSyncJobHttp(payload: Record<string, unknown>): Promise<ApiResult<GenerationJob>> {
+  try {
+    const response = await apiFetch<ApiResult<unknown>>("/v1/jobs/source-sync", {
+      method: "POST",
+      body: payload,
+    });
+    return { data: normalizeGenerationJob(response.data, "source_sync"), error: response.error || null };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to create source sync job" };
+  }
+}
+
+async function createDnaSuggestionsJobHttp(payload: Record<string, unknown>): Promise<ApiResult<GenerationJob>> {
+  try {
+    const response = await apiFetch<ApiResult<unknown>>("/v1/jobs/dna-suggestions", {
+      method: "POST",
+      body: payload,
+    });
+    return { data: normalizeGenerationJob(response.data, "template"), error: response.error || null };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to create DNA suggestions job" };
+  }
+}
 // === Supabase helpers ===
 
 async function getConnectorsSupabase(
@@ -197,10 +245,13 @@ export const BrandSourceService = {
     return deleteConnectorSupabase(id);
   },
 
-  // Heavy — stays on Supabase only
   async checkConnectorHealth(
     connectorId: number
-  ): Promise<ApiResult<{ healthy: boolean; message: string }>> {
+  ): Promise<ApiResult<{ healthy: boolean; message: string } | GenerationJob>> {
+    if (easelApiConfig.isSourceSyncJobsHttp) {
+      return createSourceSyncJobHttp({ action: "check_connector_health", connectorId });
+    }
+
     return easelClient.invokeFunction("check-connector-health", {
       connector_id: connectorId,
     });
@@ -445,10 +496,13 @@ export const BrandSourceService = {
     });
   },
 
-  // Heavy — stays on Supabase only
   async generateDNASuggestions(
     orgId: number
-  ): Promise<ApiResult<{ count: number }>> {
+  ): Promise<ApiResult<{ count: number } | GenerationJob>> {
+    if (easelApiConfig.isDnaJobsHttp) {
+      return createDnaSuggestionsJobHttp({ organizationId: orgId, task: "generate_dna_suggestions" });
+    }
+
     return easelClient.invokeFunction("process-brand-files", {
       organization_id: orgId,
       task: "generate_dna_suggestions",
@@ -484,10 +538,13 @@ export const BrandSourceService = {
     });
   },
 
-  // Heavy — stays on Supabase only
   async triggerSync(
     connectorId: number
-  ): Promise<ApiResult<{ sync_run_id: number }>> {
+  ): Promise<ApiResult<{ sync_run_id: number } | GenerationJob>> {
+    if (easelApiConfig.isSourceSyncJobsHttp) {
+      return createSourceSyncJobHttp({ action: "trigger_sync", connectorId });
+    }
+
     return easelClient.invokeFunction("check-connector-health", {
       connector_id: connectorId,
       trigger_sync: true,
@@ -520,11 +577,14 @@ export const BrandSourceService = {
     });
   },
 
-  // Heavy — stays on Supabase only
   async scrapeWebsite(
     url: string,
     orgId: number
-  ): Promise<ApiResult<{ content: string; title: string }>> {
+  ): Promise<ApiResult<{ content: string; title: string } | GenerationJob>> {
+    if (easelApiConfig.isSourceSyncJobsHttp) {
+      return createSourceSyncJobHttp({ action: "scrape_website", organizationId: orgId, url });
+    }
+
     return easelClient.invokeFunction("scrape-website", {
       url,
       organization_id: orgId,
@@ -534,7 +594,11 @@ export const BrandSourceService = {
   async scrapeWordPress(
     url: string,
     orgId: number
-  ): Promise<ApiResult<{ posts: unknown[]; pages: unknown[] }>> {
+  ): Promise<ApiResult<{ posts: unknown[]; pages: unknown[] } | GenerationJob>> {
+    if (easelApiConfig.isSourceSyncJobsHttp) {
+      return createSourceSyncJobHttp({ action: "scrape_wordpress", organizationId: orgId, url });
+    }
+
     return easelClient.invokeFunction("scrape-wordpress", {
       url,
       organization_id: orgId,
