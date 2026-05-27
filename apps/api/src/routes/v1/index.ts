@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { appEnv } from '../../config/env.js';
-import { healthCheck } from '../../db/client.js';
+import { getLastDbCheckAt, healthCheck } from '../../db/client.js';
 import { queueStatus } from '../../jobs/queue.js';
 import { storageStatus } from '../../storage/client.js';
 import { registerWave1Routes } from './wave1.js';
@@ -15,13 +15,17 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
   }));
 
   app.get('/v1/diagnostics', async (request) => {
-    const database = await healthCheck();
+    const dbReachability = await healthCheck();
+    const database = dbReachability === 'missing' ? 'missing' : dbReachability;
     return {
       data: {
         service: appEnv.SERVICE_NAME,
         environment: appEnv.NODE_ENV,
         apiVersion: 'v1',
         database,
+        repositoryDriver: appEnv.REPOSITORY_DRIVER,
+        migrationStatus: 'unknown',
+        lastDbCheckAt: getLastDbCheckAt(),
         storage: storageStatus(),
         queue: queueStatus(),
         cors: appEnv.allowedOrigins.length > 0 ? 'configured' : 'missing'
@@ -33,4 +37,3 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
 
   await registerWave1Routes(app);
 }
-
