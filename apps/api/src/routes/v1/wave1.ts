@@ -23,18 +23,40 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     base: string,
     repo: CrudRepository<TRecord, z.infer<TSchema>>,
     bodySchema: TSchema,
+    handlers?: {
+      delete?: (id: string, reply: Parameters<typeof singleFailure>[0]) => Promise<unknown>;
+    },
   ) => {
     const patchBodySchema = bodySchema.partial();
     app.get(base, async (req, reply) => { const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message); const { data, count } = await repo.list(q.data); return listSuccess(reply, data, count); });
     app.get(`${base}/:id`, async (req, reply) => { const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400); const item = await repo.get(p.data.id); return item ? singleSuccess(reply, item) : singleFailure(reply, `${base} record not found.`); });
     app.post(base, async (req, reply) => { const b = bodySchema.safeParse(req.body); if (!b.success) return singleFailure(reply, b.error.message, 400); return singleSuccess(reply, await repo.create(b.data)); });
     app.patch(`${base}/:id`, async (req, reply) => { const p = idParamSchema.safeParse(req.params); const b = patchBodySchema.safeParse(req.body); if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400); const item = await repo.update(p.data.id, b.data); return item ? singleSuccess(reply, item) : singleFailure(reply, `${base} record not found.`); });
-    app.delete(`${base}/:id`, async (req, reply) => { const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400); const deleted = await repo.delete(p.data.id); return deleted ? mutationSuccess(reply) : singleFailure(reply, `${base} record not found.`); });
+    app.delete(`${base}/:id`, async (req, reply) => {
+      const p = idParamSchema.safeParse(req.params);
+      if (!p.success) return singleFailure(reply, p.error.message, 400);
+      if (handlers?.delete) return handlers.delete(p.data.id, reply);
+      const deleted = await repo.delete(p.data.id);
+      return deleted ? mutationSuccess(reply) : singleFailure(reply, `${base} record not found.`);
+    });
   };
 
   registerCrud('/v1/organizations', repos.organizations, orgBodySchema);
   registerCrud('/v1/brands', repos.brands, brandBodySchema);
-  registerCrud('/v1/assets', repos.assets, basicBodySchema);
+  registerCrud('/v1/assets', repos.assets, basicBodySchema, {
+    delete: async (id, reply) => {
+      const asset = await repos.assets.get(id);
+      if (!asset) return singleFailure(reply, 'Asset not found.');
+
+      if (asset.storageKey) {
+        const storage = getStorageService();
+        if (storage) await storage.deleteObject(String(asset.storageKey)).catch(() => undefined);
+      }
+
+      const updated = await repos.assets.update(id, { status: 'deleted', deletedAt: new Date().toISOString() });
+      return updated ? mutationSuccess(reply) : singleFailure(reply, 'Asset not found.');
+    },
+  });
   registerCrud('/v1/design-schools', repos.designSchools, basicBodySchema);
 
   app.post('/v1/assets/upload-url', async (req, reply) => {
@@ -56,13 +78,6 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     return asset ? singleSuccess(reply, asset) : singleFailure(reply, 'Asset not found.');
   });
   registerCrud('/v1/assets/folders', repos.assetFolders, basicBodySchema);
-  app.delete('/v1/assets/:id', async (req, reply) => {
-    const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
-    const asset = await repos.assets.get(p.data.id); if (!asset) return singleFailure(reply, 'Asset not found.');
-    if (asset.storageKey) { const storage = getStorageService(); if (storage) await storage.deleteObject(String(asset.storageKey)).catch(() => undefined); }
-    const updated = await repos.assets.update(p.data.id, { status: 'deleted', deletedAt: new Date().toISOString() });
-    return updated ? mutationSuccess(reply) : singleFailure(reply, 'Asset not found.');
-  });
 
   registerCrud('/v1/brand-sources/connectors', repos.connectors, basicBodySchema);
   registerCrud('/v1/brand-sources/source-packs', repos.sourcePacks, basicBodySchema);
