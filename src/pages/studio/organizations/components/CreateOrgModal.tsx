@@ -39,7 +39,7 @@ import type { Industry, ArtDirectionVibe, CreativeTone } from "@/lib/artDirectio
 
 interface CreateOrgModalProps {
   onClose: () => void;
-  onCreated: (createdOrg?: { id: string | number }) => void | Promise<void>;
+  onCreated: (payload?: { createdOrg?: { id: string | number }; organizations?: Array<{ id: string | number; name: string; slug?: string | null; description?: string | null; plan?: string | null; status?: string; created_at?: string; created_by?: string | null; industry?: string | null; art_direction_vibe?: string | null; website_url?: string | null; team_size?: string | null; creative_tone?: string | null }> }) => void | Promise<void>;
 }
 
 /* ─── Preview Card ─── */
@@ -617,7 +617,7 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
       console.info("[create-org]", "org_list_refetch_succeeded", { count: refetchedOrgs?.length || 0 });
 
       setActiveOrganization?.(org.id);
-      await onCreated(org);
+      await onCreated({ createdOrg: org, organizations: refetchedOrgs || [] });
       onClose();
     } catch (submitErr) {
       console.error("[create-org] request:failed", submitErr);
