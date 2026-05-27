@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import type { EditorState } from "../page";
 import { rasterizeAsset, triggerDownload } from "@/lib/assetExport";
+import { ExportService } from "@/lib/easel-api/exports";
+import { easelApiConfig } from "@/lib/easel-api/config";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSubscription } from "@/hooks/useSubscription";
 
@@ -61,6 +63,8 @@ export default function ExportModal({
   const [includeJson, setIncludeJson] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const pixelRatio = resolution === "1x" ? 1 : resolution === "2x" ? 2 : 3;
 
@@ -73,12 +77,8 @@ export default function ExportModal({
     []
   );
 
-  async function handleExport() {
-    setExporting(true);
-
+  async function doLocalExport() {
     for (const fmt of selectedFormats) {
-      const ar = ASPECT_RATIOS[fmt] || ASPECT_RATIOS.feed;
-
       try {
         const mimeType = imageFormat === "jpg" ? "image/jpeg" : "image/png";
         const dataUrl = await rasterizeAsset({
@@ -110,6 +110,85 @@ export default function ExportModal({
       } catch (e) {
         console.error("Export failed:", e);
       }
+    }
+  }
+
+  async function handleHttpExport() {
+    const format = imageFormat === "pdf" ? "pdf" : imageFormat;
+    setExportStatus("Export queued");
+    const createRes = await ExportService.createExportJob({
+      organizationId: organizationId || "unknown",
+      sourceType: "editor",
+      format,
+      options: {
+        scale: pixelRatio,
+        includeSafeZones: false,
+        quality: imageFormat === "jpg" ? 0.92 : 1,
+      },
+      metadata: {
+        selectedFormats,
+        templateFamily: editorState.templateFamily,
+      },
+    });
+
+    if (!createRes.data) {
+      setExportError(createRes.error || "Could not create export job.");
+      throw new Error(createRes.error || "Could not create export job.");
+    }
+
+    const jobId = createRes.data.id;
+    const startedAt = Date.now();
+
+    while (true) {
+      const jobRes = await ExportService.getExportJob(jobId);
+      if (!jobRes.data) {
+        throw new Error(jobRes.error || "Could not load export status.");
+      }
+
+      if (jobRes.data.status === "queued") {
+        setExportStatus("Export queued");
+        if (jobRes.data.progress === 0 && Date.now() - startedAt > 30_000) {
+          throw new Error("Export worker did not pick up this job. Try again or use local export.");
+        }
+      }
+
+      if (jobRes.data.status === "running") {
+        setExportStatus("Preparing export");
+      }
+
+      if (jobRes.data.status === "failed" || jobRes.data.status === "cancelled") {
+        throw new Error("Export failed. Try again or use local export.");
+      }
+
+      if (jobRes.data.status === "completed") {
+        const dlRes = await ExportService.getExportDownloadUrl(jobId);
+        if (!dlRes.data?.downloadUrl) {
+          throw new Error(dlRes.error || "Could not load download URL.");
+        }
+        setExportStatus("Export ready");
+        window.open(dlRes.data.downloadUrl, "_blank", "noopener,noreferrer");
+        break;
+      }
+
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError(null);
+    setExportStatus(null);
+
+    try {
+      if (easelApiConfig.isExportRenderingHttp) {
+        await handleHttpExport();
+      } else {
+        await doLocalExport();
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "HTTP export unavailable";
+      setExportError(message);
+      setExportStatus("Export failed");
     }
 
     if (includeJson) {
@@ -323,6 +402,24 @@ export default function ExportModal({
               Include JSON snapshot
             </label>
           </div>
+
+          {/* Export status */}
+          {exportStatus && (
+            <div className="p-3 bg-paper rounded-lg border border-soft-grey">
+              <p className="text-[11px] text-ink-black font-inter">{exportStatus}</p>
+              {exportError && (
+                <>
+                  <p className="text-[11px] text-red-600 font-inter mt-1">{exportError}</p>
+                  {easelApiConfig.isExportRenderingHttp && (
+                    <div className="mt-2 flex gap-2">
+                      <button onClick={() => void doLocalExport()} className="px-2 py-1 rounded border border-soft-grey text-[11px]">Use local export</button>
+                      <button onClick={() => void handleExport()} className="px-2 py-1 rounded border border-soft-grey text-[11px]">Retry</button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {/* Preview note */}
           <div className="p-3 bg-paper rounded-lg border border-soft-grey">

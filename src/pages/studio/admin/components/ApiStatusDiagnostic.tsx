@@ -159,6 +159,11 @@ export default function ApiStatusDiagnostic() {
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.exportsTransport}
             </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Export Rendering Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.exportRenderingTransport}
+            </span>
           </div>
 
           {checkedAt && (

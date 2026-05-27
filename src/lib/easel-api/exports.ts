@@ -217,7 +217,7 @@ export const ExportService = {
   },
 
   async createExportJob(input: CreateExportJobInput): Promise<ApiResult<ExportJob>> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       try {
         const response = await apiFetch<{ data: ExportJobWire | null; error: string | null }>("/v1/exports", {
           method: "POST",
@@ -232,7 +232,7 @@ export const ExportService = {
   },
 
   async getExportJob(id: string): Promise<ApiResult<ExportJob>> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       try {
         const response = await apiFetch<{ data: ExportJobWire | null; error: string | null }>(`/v1/exports/${id}`);
         return response.data ? { data: mapExportJob(response.data), error: response.error } : { data: null, error: response.error || "Could not load export job." };
@@ -244,7 +244,7 @@ export const ExportService = {
   },
 
   async listExportJobs(input: ListExportJobsInput = {}): Promise<ListExportJobsResult> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       const params = new URLSearchParams();
       if (input.organizationId !== undefined) params.set("organizationId", String(input.organizationId));
       if (input.assetId !== undefined) params.set("assetId", String(input.assetId));
@@ -271,7 +271,7 @@ export const ExportService = {
   },
 
   async cancelExportJob(id: string): Promise<ApiResult<{ success: boolean }>> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       try {
         return await apiFetch<{ data: { success: boolean } | null; error: string | null }>(`/v1/exports/${id}/cancel`, {
           method: "POST",
@@ -284,7 +284,7 @@ export const ExportService = {
   },
 
   async retryExportJob(id: string): Promise<ApiResult<{ success: boolean }>> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       try {
         return await apiFetch<{ data: { success: boolean } | null; error: string | null }>(`/v1/exports/${id}/retry`, {
           method: "POST",
@@ -297,7 +297,7 @@ export const ExportService = {
   },
 
   async getExportDownloadUrl(id: string): Promise<ApiResult<DownloadUrlPayload>> {
-    if (easelApiConfig.isExportsHttp) {
+    if (easelApiConfig.isExportRenderingHttp) {
       try {
         return await apiFetch<{ data: DownloadUrlPayload | null; error: string | null }>(`/v1/exports/${id}/download`);
       } catch {
