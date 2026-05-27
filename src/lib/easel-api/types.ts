@@ -5,6 +5,14 @@ export interface EaselOrganization {
   name: string;
   slug: string;
   plan: "starter" | "creator" | "team";
+  description?: string | null;
+  status?: string;
+  created_by?: string | null;
+  industry?: string | null;
+  art_direction_vibe?: string | null;
+  website_url?: string | null;
+  team_size?: string | null;
+  creative_tone?: string | null;
   logo_url: string | null;
   settings: Record<string, unknown>;
   created_at: string;
