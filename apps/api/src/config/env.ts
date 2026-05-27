@@ -9,6 +9,10 @@ const envSchema = z.object({
   API_BASE_URL: z.string().url(),
   API_ALLOWED_ORIGINS: z.string().min(1),
   DATABASE_URL: z.string().optional().default(''),
+  DATABASE_SSL_MODE: z.enum(['disable', 'require', 'verify-full']).default('disable'),
+  DB_POOL_MAX: z.coerce.number().int().positive().default(10),
+  DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+  REPOSITORY_DRIVER: z.enum(['postgres', 'memory']).default('memory'),
   STORAGE_BUCKET: z.string().optional().default(''),
   STORAGE_REGION: z.string().optional().default(''),
   STORAGE_ENDPOINT: z.string().optional().default(''),
@@ -27,25 +31,13 @@ if (!parsed.success) {
   console.error('Invalid environment variables', parsed.error.flatten().fieldErrors);
   process.exit(1);
 }
-
 const env = parsed.data;
 
-const requiredInNonDev = [
-  'API_BASE_URL',
-  'API_ALLOWED_ORIGINS',
-  'DATABASE_URL',
-  'STORAGE_BUCKET',
-  'STORAGE_REGION',
-  'STORAGE_ENDPOINT',
-  'QUEUE_URL'
-] as const;
-
-if (env.NODE_ENV !== 'development') {
-  for (const key of requiredInNonDev) {
-    if (!env[key]) {
-      throw new Error(`Missing required environment variable for ${env.NODE_ENV}: ${key}`);
-    }
-  }
+if (env.REPOSITORY_DRIVER === 'postgres' && !env.DATABASE_URL) {
+  throw new Error('REPOSITORY_DRIVER=postgres requires DATABASE_URL');
+}
+if ((env.NODE_ENV === 'staging' || env.NODE_ENV === 'production') && env.REPOSITORY_DRIVER !== 'postgres') {
+  throw new Error(`${env.NODE_ENV} requires REPOSITORY_DRIVER=postgres`);
 }
 
 export const appEnv = {
