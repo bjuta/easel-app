@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { appEnv } from '../../config/env.js';
 import { getLastDbCheckAt, healthCheck } from '../../db/client.js';
 import { queueStatus } from '../../jobs/queue.js';
-import { storageStatus } from '../../storage/client.js';
+import { getStorageDriverStatus, getStorageStatus } from '../../storage/client.js';
 import { registerWave1Routes } from './wave1.js';
 
 export async function registerV1Routes(app: FastifyInstance): Promise<void> {
@@ -26,7 +26,9 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
         repositoryDriver: appEnv.REPOSITORY_DRIVER,
         migrationStatus: 'unknown',
         lastDbCheckAt: getLastDbCheckAt(),
-        storage: storageStatus(),
+        storage: await getStorageStatus(),
+        storageDriver: getStorageDriverStatus(),
+        storageBucket: appEnv.STORAGE_BUCKET ? 'configured' : 'missing',
         queue: queueStatus(),
         cors: appEnv.allowedOrigins.length > 0 ? 'configured' : 'missing'
       },
