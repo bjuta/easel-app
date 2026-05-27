@@ -36,6 +36,7 @@ import UpgradeBanner from "@/components/feature/UpgradeBanner";
 import ConfettiCelebration from "@/components/feature/ConfettiCelebration";
 import PresenceWidget from "./components/PresenceWidget";
 import DraftManagerPanel from "./components/DraftManagerPanel";
+import { OrganizationService } from "@/lib/easel-api";
 
 interface StudioAsset {
   id: number;
@@ -223,15 +224,19 @@ function DashboardContent() {
         if (!profile?.welcome_email_sent && user.email) {
           const { data: orgData } = await supabase
             .from("studio_organization_members")
-            .select("organization_id, studio_organizations(name)")
+            .select("organization_id")
             .eq("user_id", user.id)
             .limit(1)
             .maybeSingle();
 
-          const orgName = (orgData as unknown as { studio_organizations?: { name?: string } })?.studio_organizations?.name || "your workspace";
+          const orgId = (orgData as unknown as { organization_id?: number })?.organization_id;
+          let orgName = "your workspace";
+          if (orgId) {
+            const { data: fetchedOrg } = await OrganizationService.getOrganization(orgId);
+            if (fetchedOrg) orgName = fetchedOrg.name;
+          }
 
           // Fetch most recent asset for deep-link
-          const orgId = (orgData as unknown as { organization_id?: number })?.organization_id;
           let recentAssetId: number | undefined;
           let recentAssetTitle: string | undefined;
           if (orgId) {

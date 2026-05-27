@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { easelClient } from "@/lib/easel-api";
+import { easelClient, OrganizationService } from "@/lib/easel-api";
 
 export interface AdminOrg {
   id: number;
@@ -16,7 +16,6 @@ export function useAdminOrg() {
     setLoading(true);
     setError(null);
 
-    // ── QA bypass mode: return a synthetic org so admin pages load ──
     const bypass = localStorage.getItem("easel_demo_bypass") === "true";
     if (bypass) {
       setOrg({ id: 1, name: "Easel Demo Studio", slug: "demo-studio" });
@@ -33,22 +32,36 @@ export function useAdminOrg() {
       return;
     }
 
+    // Get memberships to find admin roles (membership lookup via Supabase is still needed for role checking)
     const { data: memberships } = await easelClient.list<{
       organization_id: number;
       role: string;
       status: string;
-      studio_organizations: { id: number; name: string; slug: string };
     }>("studio_organization_members", {
       eq: { user_id: userId, status: "active" },
       limit: 1,
     });
 
     const membership = memberships?.[0];
-    if (membership?.role && ["admin", "owner"].includes(membership.role) && membership.studio_organizations) {
-      setOrg(membership.studio_organizations);
-    } else {
+    if (!membership?.role || !["admin", "owner"].includes(membership.role)) {
       setOrg(null);
+      setLoading(false);
+      return;
     }
+
+    // Organizations are HTTP-only — fetch org data from API, not Supabase nested join
+    const { data: orgData, error: orgErr } = await OrganizationService.getOrganization(membership.organization_id);
+    if (orgErr || !orgData) {
+      setOrg(null);
+      setLoading(false);
+      return;
+    }
+
+    setOrg({
+      id: orgData.id,
+      name: orgData.name,
+      slug: orgData.slug,
+    });
 
     setLoading(false);
   }, []);

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { supabase } from "@/lib/supabase";
 import { easelClient } from "@/lib/easel-api";
+import { OrganizationService } from "@/lib/easel-api";
 
 export interface BrandConfig {
   brand_name: string;
@@ -99,23 +100,32 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
         return;
       }
 
+      // Organizations are HTTP-only — use OrganizationService, not Supabase
+      const { data: orgsData, error: orgsError } = await OrganizationService.getOrganizations();
+      if (orgsError || !orgsData) {
+        setOrganizations([]);
+        setActiveOrgId(null);
+        return;
+      }
+
+      const orgs: Organization[] = orgsData.map((org) => ({
+        id: org.id,
+        name: org.name,
+        role: "designer", // Default role; updated below via membership if needed
+      }));
+
+      // For role info, still check membership via Supabase (member data isn't on /v1/organizations yet)
       const { data: memberships } = await easelClient.list<{
         organization_id: number;
         role: string;
-        studio_organizations: { id: number; name: string } | null;
       }>("studio_organization_members", {
         eq: { user_id: currentUser.id },
       });
 
-      const orgs: Organization[] = [];
-      for (const m of memberships || []) {
-        const org = m.studio_organizations;
-        if (org) {
-          orgs.push({
-            id: org.id,
-            name: org.name,
-            role: String(m.role || "designer"),
-          });
+      if (memberships && memberships.length > 0) {
+        for (const m of memberships) {
+          const org = orgs.find((o) => o.id === m.organization_id);
+          if (org) org.role = String(m.role || "designer");
         }
       }
 

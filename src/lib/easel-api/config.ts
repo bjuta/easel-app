@@ -1,37 +1,18 @@
-
-const env = import.meta.env;
-
-const normalizeTransport = (value: string | undefined, fallback: "supabase" | "http" | "legacy" | "local" = "supabase") => {
-  if (!value) return fallback;
-  const normalized = value.toLowerCase();
-  if (["http", "supabase", "legacy", "local"].includes(normalized)) {
-    return normalized;
-  }
-  return fallback;
-};
-
-const globalTransport = normalizeTransport(
-  env.VITE_EASEL_API_TRANSPORT || env.VITE_EASEL_TRANSPORT,
-  "supabase"
-);
-const organizationsTransport = normalizeTransport(
-  env.VITE_EASEL_ORGANIZATIONS_TRANSPORT || env.VITE_EASEL_ORG_TRANSPORT || globalTransport,
-  "supabase"
-);
-
 export const easelApiConfig = {
-  appUrl: env.VITE_EASEL_APP_URL || "http://localhost:3000",
-  apiBaseUrl: env.VITE_EASEL_API_BASE_URL || "https://api.easelmode.com",
-  transport: globalTransport,
-  isHttpTransport: globalTransport === "http",
-  isSupabaseTransport: globalTransport === "supabase",
-
-  authRequiredFrontend:
-    env.VITE_EASEL_AUTH_REQUIRED_FRONTEND === "true",
+  appUrl: import.meta.env.VITE_EASEL_APP_URL || "http://localhost:3000",
+  apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || "http://localhost:4000",
+  transport: import.meta.env.VITE_EASEL_API_TRANSPORT || "supabase",
+  isHttpTransport: import.meta.env.VITE_EASEL_API_TRANSPORT === "http",
+  isSupabaseTransport:
+    !import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT === "supabase",
 
   // Per-service transport flags — "http" to route to external API, default "supabase"
-  organizationsTransport,
-  isOrganizationsHttp: organizationsTransport === "http",
+  organizationsTransport:
+    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isOrganizationsHttp: true, // FORCED: Organizations must always use HTTP API, never Supabase
   brandsTransport:
     import.meta.env.VITE_EASEL_BRANDS_TRANSPORT || "supabase",
   isBrandsHttp:

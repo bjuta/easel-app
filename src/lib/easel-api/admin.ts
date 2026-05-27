@@ -1,4 +1,5 @@
 import { easelClient } from "./client";
+import { OrganizationService } from "./organizations";
 import type { ApiResult, ApiListResult } from "./types";
 
 export interface AdminSettings {
@@ -215,12 +216,12 @@ export const AdminService = {
 
   async getDashboardStats(): Promise<ApiResult<Record<string, unknown>>> {
     const [
-      { count: orgCount },
+      orgsResult,
       { count: assetCount },
       { count: campaignCount },
       { data: specs },
     ] = await Promise.all([
-      easelClient.list("studio_organizations", { columns: "id", limit: 1 }),
+      OrganizationService.getOrganizations(),
       easelClient.list("studio_assets", { columns: "id", limit: 1 }),
       easelClient.list("studio_campaigns", { columns: "id", limit: 1 }),
       easelClient.list("admin_specimens", {
@@ -228,6 +229,8 @@ export const AdminService = {
         limit: 1000,
       }),
     ]);
+
+    const orgCount = orgsResult?.data?.length || 0;
 
     return {
       data: {

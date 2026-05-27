@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useSiteLogo } from "@/hooks/useCMS";
+import { OrganizationService } from "@/lib/easel-api";
 
 interface OnboardingStep {
   id: number;
@@ -128,15 +129,23 @@ export default function OnboardingPage() {
       { onConflict: "id" }
     );
 
-    const { data: orgData, error: orgError } = await supabase
-      .from("studio_organizations")
-      .insert([{ name: orgName.trim(), created_by: user.id }])
-      .select()
-      .single();
+    // Organizations are HTTP-only — use OrganizationService, never supabase.from("studio_organizations")
+    const slug = orgName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    const { data: orgData, error: orgError } = await OrganizationService.createOrganization({
+      name: orgName.trim(),
+      slug,
+      status: "active",
+      metadata: { source: "onboarding" },
+    });
 
     if (orgError || !orgData) {
       setLoading(false);
-      setError(orgError?.message || "Failed to create organization.");
+      setError(orgError || "Failed to create organization.");
       return;
     }
 

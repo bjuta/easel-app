@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { easelClient } from "@/lib/easel-api";
+import { easelClient, OrganizationService } from "@/lib/easel-api";
 
 export type PlanTier = "starter" | "creator" | "team" | "enterprise";
 const PLAN_HIERARCHY: PlanTier[] = ["starter", "creator", "team", "enterprise"];
@@ -173,17 +173,14 @@ export function useSubscription(organizationId?: number | null) {
     let orgExpiresAt: Date | null = null;
 
     if (organizationId) {
-      const { data: orgData } = await easelClient.list<{
-        plan: string;
-        plan_status: string;
-        plan_expires_at: string | null;
-      }>("studio_organizations", { eq: { id: organizationId }, limit: 1 });
-      const org = orgData[0];
+      // Organizations are HTTP-only — fetch org data from API, not Supabase
+      const { data: orgData } = await OrganizationService.getOrganization(organizationId);
 
-      if (org) {
-        orgPlan = normalizePlan(org.plan);
-        orgStatus = org.plan_status || "active";
-        orgExpiresAt = org.plan_expires_at ? new Date(org.plan_expires_at) : null;
+      if (orgData) {
+        orgPlan = normalizePlan(orgData.plan);
+        // plan_status and plan_expires_at not in EaselOrganization type — use defaults
+        orgStatus = "active";
+        orgExpiresAt = null;
       }
     }
 
