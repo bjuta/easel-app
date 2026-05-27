@@ -7,6 +7,9 @@ export const easelApiConfig = {
     !import.meta.env.VITE_EASEL_API_TRANSPORT ||
     import.meta.env.VITE_EASEL_API_TRANSPORT === "supabase",
 
+  authRequiredFrontend:
+    import.meta.env.VITE_EASEL_AUTH_REQUIRED_FRONTEND === "true",
+
   // Per-service transport flags — "http" to route to external API, default "supabase"
   organizationsTransport:
     import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT ||

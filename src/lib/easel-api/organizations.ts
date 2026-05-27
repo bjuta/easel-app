@@ -9,6 +9,7 @@ import type {
 } from "./types";
 
 const HTTP_ENABLED = easelApiConfig.isOrganizationsHttp;
+const AUTH_REQUIRED_FRONTEND = easelApiConfig.authRequiredFrontend;
 
 function safeError(err: unknown): string {
   return err instanceof Error ? err.message : "Network request failed";
@@ -32,7 +33,8 @@ export const OrganizationService = {
 
     // --- Supabase path ---
     const userId = await easelClient.getCurrentUserId();
-    if (!userId) return { data: [], error: "Not authenticated" };
+    if (!userId && AUTH_REQUIRED_FRONTEND) return { data: [], error: "Not authenticated" };
+    if (!userId) return { data: [], error: null };
 
     const { data: memberships } = await easelClient.list<EaselOrganizationMember>(
       "studio_organization_members",
@@ -90,14 +92,14 @@ export const OrganizationService = {
 
     // --- Supabase path ---
     const userId = await easelClient.getCurrentUserId();
-    if (!userId) return { data: null, error: "Not authenticated" };
+    if (!userId && AUTH_REQUIRED_FRONTEND) return { data: null, error: "Not authenticated" };
 
     const result = await easelClient.create<EaselOrganization>(
       "studio_organizations",
       { ...data, plan: data.plan || "starter" }
     );
 
-    if (result.data) {
+    if (result.data && userId) {
       await easelClient.create("studio_organization_members", {
         organization_id: result.data.id,
         user_id: userId,
