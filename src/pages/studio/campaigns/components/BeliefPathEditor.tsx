@@ -196,7 +196,7 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
 
     const maxOrder = paths.reduce((max, p) => Math.max(max, p.sort_order || 0), 0);
 
-    let query = supabase
+    const { data, error } = await supabase
       .from("studio_campaign_belief_paths")
       .insert({
         campaign_id: campaignId,
@@ -216,8 +216,8 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
       .select("*")
       .single();
 
-    if (!query.error && query.data) {
-      const created = query.data as BeliefPath;
+    if (!error && data) {
+      const created = data as BeliefPath;
       setPaths((prev) => [...prev, created]);
       setExpandedPaths((prev) => new Set(prev).add(created.id));
     }
@@ -287,7 +287,7 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
     if (!newCta.label?.trim() || !newCta.copy_text?.trim()) return;
     setSaving(true);
 
-    let query = supabase
+    const { data, error } = await supabase
       .from("studio_campaign_ctas")
       .insert({
         campaign_id: campaignId,
@@ -306,8 +306,8 @@ export default function BeliefPathEditor({ campaignId, organizationId }: BeliefP
       .select("*")
       .single();
 
-    if (!query.error && query.data) {
-      const created = query.data as CampaignCTA;
+    if (!error && data) {
+      const created = data as CampaignCTA;
       setCtas((prev) => ({
         ...prev,
         [pathId]: [...(prev[pathId] || []), created],

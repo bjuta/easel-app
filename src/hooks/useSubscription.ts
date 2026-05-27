@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { easelClient } from "@/lib/easel-api";
 
 export type PlanTier = "starter" | "creator" | "team" | "enterprise";
+const PLAN_HIERARCHY: PlanTier[] = ["starter", "creator", "team", "enterprise"];
 
 export interface SubscriptionState {
   plan: PlanTier;
@@ -114,12 +115,16 @@ const PLAN_CONFIG: Record<
   },
 };
 
-function normalizePlan(plan: string | null | undefined): PlanTier {
+export function normalizePlan(plan: string | null | undefined): PlanTier {
   if (!plan) return "starter";
   const p = plan.toLowerCase().trim();
   if (p === "free") return "starter";
   if (["starter", "creator", "team", "enterprise"].includes(p)) return p as PlanTier;
   return "starter";
+}
+
+export function hasPlanAtLeast(currentPlan: PlanTier, requiredPlan: PlanTier): boolean {
+  return PLAN_HIERARCHY.indexOf(currentPlan) >= PLAN_HIERARCHY.indexOf(requiredPlan);
 }
 
 export function useSubscription(organizationId?: number | null) {

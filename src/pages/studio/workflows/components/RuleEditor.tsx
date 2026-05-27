@@ -5,7 +5,7 @@ import { X, Loader2, Zap, ChevronDown, Folder, Bell, FileOutput, ScrollText, Ale
 interface Props {
   rule: WorkflowRule | null;
   organizationId: number;
-  onSave: (rule: Omit<WorkflowRule, "id" | "created_at" | "updated_at">) => Promise<void>;
+  onSave: (rule: Omit<WorkflowRule, "id" | "created_at" | "updated_at">) => Promise<void | WorkflowRule>;
   onUpdate: (id: number, updates: Partial<WorkflowRule>) => Promise<void>;
   onClose: () => void;
 }

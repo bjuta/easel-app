@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { usePipelineAssets, STAGE_ORDER, STAGE_CONFIG, type PipelineStage } from "@/hooks/usePipelineAssets";
-import { useSubscription } from "@/hooks/useSubscription";
+import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import PipelineColumn from "./components/PipelineColumn";
 import UpgradeBanner from "@/components/feature/UpgradeBanner";
 import PublishDrawer from "@/pages/studio/publish-connectors/components/PublishDrawer";
@@ -33,7 +33,7 @@ function PipelinePageContent() {
   const navigate = useNavigate();
   const { organizationId } = useBrandConfig();
   const { effectivePlan } = useSubscription(organizationId);
-  const isTeamPlan = effectivePlan === "Team" || effectivePlan === "Enterprise";
+  const isTeamPlan = hasPlanAtLeast(effectivePlan, "team");
 
   const { assets, loading, error, campaigns, refresh, moveAsset } = usePipelineAssets(organizationId);
   const [selectedCampaign, setSelectedCampaign] = useState<number | "all">("all");

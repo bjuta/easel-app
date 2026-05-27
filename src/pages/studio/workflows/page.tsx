@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useWorkflowRules, WorkflowRule } from "@/hooks/useWorkflowRules";
 import { useScheduledJobs } from "@/hooks/useScheduledJobs";
-import { useSubscription } from "@/hooks/useSubscription";
+import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import RuleList from "./components/RuleList";
 import RuleEditor from "./components/RuleEditor";
 import ExecutionHistory from "./components/ExecutionHistory";
@@ -25,7 +25,7 @@ import {
 function WorkflowsPageContent() {
   const { organizationId } = useBrandConfig();
   const { effectivePlan } = useSubscription(organizationId);
-  const isTeamPlan = effectivePlan === "Team" || effectivePlan === "Enterprise";
+  const isTeamPlan = hasPlanAtLeast(effectivePlan, "team");
 
   const {
     rules,

@@ -17,7 +17,7 @@ interface Props {
   connectors: PublishConnector[];
   assetId: number;
   assetTitle: string;
-  onPublish: (connectorId: number, options: Record<string, unknown>) => Promise<{
+  onPublish: (connectorId: number, assetId: number, options: Record<string, unknown>) => Promise<{
     success: boolean;
     postId?: string;
     url?: string;
@@ -59,7 +59,7 @@ export default function PublishDrawer({
       options.publish_status = wpStatus;
     }
 
-    const res = await onPublish(connectorId, options);
+    const res = await onPublish(connectorId, assetId, options);
 
     setResult({
       connectorId,

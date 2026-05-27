@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Plus, RefreshCw, Share2, Building2, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
-import { useSubscription } from "@/hooks/useSubscription";
+import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { usePublishConnectors, getChannelMeta } from "@/hooks/usePublishConnectors";
 import UpgradeBanner from "@/components/feature/UpgradeBanner";
 import ChannelGrid from "./components/ChannelGrid";
@@ -12,7 +12,7 @@ import PublishLogPanel from "./components/PublishLogPanel";
 function PublishConnectorsContent() {
   const { organizationId } = useBrandConfig();
   const { effectivePlan } = useSubscription(organizationId);
-  const isTeamPlan = effectivePlan === "Team" || effectivePlan === "Enterprise";
+  const isTeamPlan = hasPlanAtLeast(effectivePlan, "team");
 
   const {
     connectors,
