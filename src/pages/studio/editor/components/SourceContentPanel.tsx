@@ -5,6 +5,16 @@ import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import type { EditorState } from "../page";
 import type { SelectedEntity, SelectedClaim } from "@/pages/studio/source-packs/builder/types";
 
+const asNumber = (value: unknown, fallback = 0): number =>
+  typeof value === "number" ? value : typeof value === "string" ? Number(value) || fallback : fallback;
+
+const asString = (value: unknown, fallback = ""): string =>
+  typeof value === "string" ? value : fallback;
+
+const asBoolean = (value: unknown, fallback = false): boolean =>
+  typeof value === "boolean" ? value : fallback;
+
+
 interface SourceContentPanelProps {
   state: EditorState;
 }
@@ -30,27 +40,27 @@ export default function SourceContentPanel({ state }: SourceContentPanelProps) {
   });
 
   const entities: SelectedEntity[] = (entityRows || []).map((row) => ({
-    id: row.id ?? 0,
-    title: row.title || "Untitled",
-    entity_type: row.entity_type || "article",
+    id: asNumber(row.id),
+    title: asString(row.title, "Untitled"),
+    entity_type: asString(row.entity_type, "article"),
     freshness: (row.freshness as "current" | "stale" | "expired") || "current",
-    confidence: row.confidence ?? 75,
-    source: row.source || "brand source",
-    usable: row.usable ?? true,
-    needs_review: row.needs_review ?? false,
-    content_preview: row.content_preview || undefined,
+    confidence: asNumber(row.confidence, 75),
+    source: asString(row.source, "brand source"),
+    usable: asBoolean(row.usable, true),
+    needs_review: asBoolean(row.needs_review, false),
+    content_preview: asString(row.content_preview) || undefined,
     selected: false,
     order: 0,
   }));
 
   const claims: SelectedClaim[] = (claimRows || []).map((row) => ({
-    id: row.id ?? 0,
-    claim_text: row.claim_text || "",
-    evidence: row.evidence || "",
-    confidence: row.confidence ?? 75,
-    freshness: row.freshness || "current",
+    id: asNumber(row.id),
+    claim_text: asString(row.claim_text),
+    evidence: asString(row.evidence),
+    confidence: asNumber(row.confidence, 75),
+    freshness: asString(row.freshness, "current"),
     status: (row.status as "active" | "needs_review" | "expired" | "rejected") || "pending",
-    source: row.source || undefined,
+    source: asString(row.source) || undefined,
     selected: false,
     order: 0,
   }));

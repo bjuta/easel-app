@@ -40,6 +40,7 @@ import {
   PieDonut,
   ResponsiveChart,
 } from "@/components/base/SimpleCharts";
+import type { ChartPoint } from "@/components/base/SimpleCharts";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useStudioAnalytics } from "@/hooks/useStudioAnalytics";
 import PerformanceSummaryCards from "./components/PerformanceSummaryCards";
@@ -126,6 +127,10 @@ export default function StudioAnalyticsPage() {
   );
 
   const hasData = daily.length > 0 && daily.some((d) => d.assets_created + d.assets_approved + d.assets_exported + d.ai_generations > 0);
+
+  const dailyChartData: ChartPoint[] = useMemo(() => daily.map((d) => ({ ...d })), [daily]);
+  const templateChartData: ChartPoint[] = useMemo(() => templates.map((t) => ({ ...t })), [templates]);
+  const qualityTrendChartData: ChartPoint[] = useMemo(() => qualityTrend.map((q) => ({ ...q })), [qualityTrend]);
 
   return (
     <div className="min-h-screen bg-paper font-inter">
@@ -304,7 +309,7 @@ export default function StudioAnalyticsPage() {
                     </div>
                     <ResponsiveChart height={isMobile ? 192 : 256}>
                       {({ width, height }) => (
-                        <AreaChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                        <AreaChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                           <AreaGradient id="createdFill" color="#1a1a1a" />
                           <AreaGradient id="approvedFill" color="#85C441" />
                           <AreaGrid />
@@ -358,7 +363,7 @@ export default function StudioAnalyticsPage() {
                   </div>
                   <ResponsiveChart height={isMobile ? 216 : 288}>
                     {({ width, height }) => (
-                      <AreaChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                      <AreaChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                         <AreaGradient id="prodCreated" color="#1a1a1a" />
                         <AreaGradient id="prodExported" color="#d97706" />
                         <AreaGrid />
@@ -383,7 +388,7 @@ export default function StudioAnalyticsPage() {
                     ) : (
                       <ResponsiveChart height={isMobile ? 192 : 256}>
                         {({ width, height }) => (
-                          <SBarChart data={templates} width={width} height={height} layout="horizontal" margin={{ top: 4, right: 16, bottom: 4, left: 100 }}>
+                          <SBarChart data={templateChartData} width={width} height={height} layout="horizontal" margin={{ top: 4, right: 16, bottom: 4, left: 100 }}>
                             <BarGrid />
                             <BarAxisYHorizontal dataKey="template_family" width={100} />
                             <BarSeries dataKey="count" fill="#1a1a1a" barSize={24} radius={4} name="Uses" />
@@ -400,7 +405,7 @@ export default function StudioAnalyticsPage() {
                     </div>
                     <ResponsiveChart height={isMobile ? 192 : 256}>
                       {({ width, height }) => (
-                        <AreaChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                        <AreaChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                           <AreaGradient id="campFill" color="#85C441" />
                           <AreaGrid />
                           <AreaAxisX dataKey="label" />
@@ -493,7 +498,7 @@ export default function StudioAnalyticsPage() {
                     </div>
                     <ResponsiveChart height={isMobile ? 192 : 256}>
                       {({ width, height }) => (
-                        <LineChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                        <LineChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                           <LineGrid />
                           <LineAxisX dataKey="label" />
                           <LineAxisY />
@@ -525,7 +530,7 @@ export default function StudioAnalyticsPage() {
                     </div>
                     <ResponsiveChart height={isMobile ? 192 : 256}>
                       {({ width, height }) => (
-                        <AreaChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                        <AreaChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                           <AreaGradient id="aiFill" color="#85C441" />
                           <AreaGrid />
                           <AreaAxisX dataKey="label" />
@@ -546,7 +551,7 @@ export default function StudioAnalyticsPage() {
                     ) : (
                       <ResponsiveChart height={isMobile ? 192 : 256}>
                         {({ width, height }) => (
-                          <LineChart data={qualityTrend} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                          <LineChart data={qualityTrendChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                             <LineGrid />
                             <LineAxisX dataKey="label" />
                             <LineAxisY domain={[0, 10]} />
@@ -609,7 +614,7 @@ export default function StudioAnalyticsPage() {
                     </div>
                     <ResponsiveChart height={isMobile ? 192 : 256}>
                       {({ width, height }) => (
-                        <AreaChart data={daily} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
+                        <AreaChart data={dailyChartData} width={width} height={height} margin={{ top: 4, right: 8, bottom: 24, left: 32 }}>
                           <AreaGradient id="exportFill" color="#d97706" />
                           <AreaGrid />
                           <AreaAxisX dataKey="label" />
