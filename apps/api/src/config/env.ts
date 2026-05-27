@@ -13,7 +13,10 @@ const envSchema = z.object({
   STORAGE_REGION: z.string().optional().default(''),
   STORAGE_ENDPOINT: z.string().optional().default(''),
   QUEUE_URL: z.string().optional().default(''),
-  AUTH_REQUIRED: z.coerce.boolean().default(true),
+  AUTH_REQUIRED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   SUPABASE_URL: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
   SUPABASE_JWT_SECRET: z.string().optional().default('')
