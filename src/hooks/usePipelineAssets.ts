@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { AssetService, CampaignService } from "@/lib/easel-api";
 import type { EaselCampaign } from "@/lib/easel-api";
+import type { PipelineStage as EaselPipelineStage } from "@/lib/easel-api/types";
 
 export interface PipelineAsset {
   id: number;
   title: string;
   image_url: string | null;
   format: string | null;
-  pipeline_stage: string;
+  pipeline_stage: PipelineStage;
   approval_status: string | null;
   campaign_id: number | null;
   campaign_name: string | null;
@@ -19,6 +20,11 @@ export interface PipelineAsset {
 }
 
 export type PipelineStage = "draft" | "in_review" | "approved" | "published" | "archived";
+const toApiStage = (stage: PipelineStage): EaselPipelineStage => {
+  if (stage === "in_review") return "review";
+  if (stage === "published") return "exported";
+  return stage;
+};
 
 export const STAGE_CONFIG: Record<PipelineStage, { label: string; color: string; bg: string; border: string }> = {
   draft: { label: "Draft", color: "text-slate-700", bg: "bg-slate-50", border: "border-slate-200" },
@@ -55,20 +61,22 @@ export function usePipelineAssets(organizationId: number | null) {
       const campaignMap = new Map<number, string>();
       (campaignsData || []).forEach((c: EaselCampaign) => campaignMap.set(c.id, c.name));
 
-      const mapped = (data || []).map((a) => ({
+      const mapped = (data || []).map((a) => {
+        const raw = a as unknown as Record<string, unknown>;
+        return {
         id: a.id,
         title: a.title || "Untitled",
-        image_url: (a as Record<string, unknown>).image_url as string || null,
-        format: (a as Record<string, unknown>).format as string || null,
+        image_url: (typeof raw.image_url === "string" ? raw.image_url : null),
+        format: typeof raw.format === "string" ? raw.format : null,
         pipeline_stage: a.pipeline_stage || "draft",
         approval_status: a.approval_status || null,
         campaign_id: a.campaign_id || null,
         campaign_name: a.campaign_id ? campaignMap.get(a.campaign_id) || null : null,
         assigned_to: a.assigned_to || null,
         created_at: a.created_at || "",
-        published_at: (a as Record<string, unknown>).published_at as string || null,
+        published_at: typeof raw.published_at === "string" ? raw.published_at : null,
         updated_at: a.updated_at || "",
-      })) as PipelineAsset[];
+      }}) as PipelineAsset[];
       setAssets(mapped);
     }
     setLoading(false);
@@ -124,7 +132,7 @@ export function usePipelineAssets(organizationId: number | null) {
   }, [organizationId, fetchAssets]);
 
   async function moveAsset(assetId: number, newStage: PipelineStage) {
-    const { error: err } = await AssetService.moveToPipelineStage(assetId, newStage);
+    const { error: err } = await AssetService.moveToPipelineStage(assetId, toApiStage(newStage));
 
     if (!err) {
       setAssets((prev) =>

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Wand2, Dna, ChevronDown, ChevronUp, Microscope, Atom } from "lucide-react";
 import { TemplateMiniCanvas } from "./TemplateMiniCanvas";
 import type { DNATemplateCard } from "@/hooks/useTemplateDirectory";
-import { getCompositionLabel } from "@/types/workspace";
+import { getSafeCompositionLabel } from "@/types/workspace";
 
 interface TemplateCardProps {
   template: DNATemplateCard;
@@ -156,7 +156,7 @@ export function TemplateCard({ template, viewMode }: TemplateCardProps) {
           </p>
           <div className="flex flex-wrap gap-1.5 mt-2">
             <span className="text-[10px] font-inter bg-[var(--wk-soft-grey)]/40 text-[var(--wk-meta-grey)] px-2 py-0.5 rounded-full">
-              {getCompositionLabel(template.composition)}
+              {getSafeCompositionLabel(template.composition)}
             </span>
             {template.supportedContentTypes.slice(0, 3).map((ct) => (
               <span
@@ -236,7 +236,7 @@ export function TemplateCard({ template, viewMode }: TemplateCardProps) {
         {/* Composition + format tags */}
         <div className="flex flex-wrap gap-1.5 mb-3">
           <span className="text-[10px] font-inter bg-[var(--wk-soft-grey)]/40 text-[var(--wk-meta-grey)] px-2 py-0.5 rounded-full">
-            {getCompositionLabel(template.composition)}
+            {getSafeCompositionLabel(template.composition)}
           </span>
           <span className="text-[10px] font-inter bg-[var(--wk-soft-grey)]/40 text-[var(--wk-meta-grey)] px-2 py-0.5 rounded-full capitalize">
             {template.format}
