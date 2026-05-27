@@ -28,12 +28,10 @@ import {
   useBrandConfig,
 } from "@/contexts/BrandConfigContext";
 import {
-  generateBrandArtDirection,
   getIndustryOptions,
   getVibeOptions,
   getCreativeToneOptions,
   getIndustryPreviewCounts,
-  industryToTemplateKey,
   getPreviewStyleConfig,
   getPreviewFamilyNames,
 } from "@/lib/artDirectionGenerator";
@@ -41,7 +39,7 @@ import type { Industry, ArtDirectionVibe, CreativeTone } from "@/lib/artDirectio
 
 interface CreateOrgModalProps {
   onClose: () => void;
-  onCreated: () => void | Promise<void>;
+  onCreated: (createdOrg?: { id: string | number }) => void | Promise<void>;
 }
 
 /* ─── Preview Card ─── */
@@ -471,7 +469,7 @@ function ExpandedPreviewModal({
 
 /* ─── Main Modal ─── */
 export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalProps) {
-  const { user, setActiveOrganization } = useBrandConfig();
+  const { setActiveOrganization } = useBrandConfig();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [showExpandedPreview, setShowExpandedPreview] = useState(false);
@@ -556,19 +554,20 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
   async function handleCreateOrganizationSubmit(e?: React.FormEvent) {
     e?.preventDefault();
     console.info("[create-org] clicked");
+    console.info("[create-org] submit:start");
 
     if (saving) {
       setError("Organization creation is already in progress.");
+      console.warn("[create-org] validation:failed creation already in progress");
       return;
     }
-    if (!user) {
-      setError("You must be signed in to create an organization.");
-      return;
-    }
+    console.info("[create-org] validation:start", { name, slug, industry, visualStyle, tone, teamSize });
     if (!name.trim()) {
       setError("Organization name is required.");
+      console.warn("[create-org] validation:failed name required");
       return;
     }
+    console.info("[create-org] validation:passed");
 
     setSaving(true);
     setError(null);
@@ -586,14 +585,15 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
           source: "create-organization-modal",
         },
       };
-      console.info("[create-org] submitting payload", payload);
+      console.info("[create-org] payload", payload);
+      console.info("[create-org] request:start");
       const { data: org, error: orgErr } = await withTimeout(OrganizationService.createOrganization(payload), 20_000, "Organization creation timed out after 20 seconds.");
 
       if (orgErr || !org) {
         throw new Error(orgErr || "Failed to create organization");
       }
 
-      console.info("[create-org] success", org.id);
+      console.info("[create-org] request:success", org.id);
       const { error: updateErr } = await withTimeout(OrganizationService.updateOrganization(org.id, {
         description: description.trim() || null,
         website_url: websiteUrl.trim() || null,
@@ -607,17 +607,6 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
         throw new Error(updateErr);
       }
 
-      // Optional invite dispatch; invite errors should not roll back successful org creation.
-      if (pendingInvites.length > 0) {
-        for (const invite of pendingInvites) {
-          const { error: inviteErr } = await OrganizationService.inviteMember(org.id, invite.email, invite.role);
-          if (inviteErr) {
-            console.warn("[create-org]", "invite_request_failed", { organizationId: org.id, email: invite.email, inviteErr });
-            setInviteError("Organization created. Some invites were not sent and may need to be retried.");
-          }
-        }
-      }
-
       console.info("[create-org]", "org_list_refetch_started");
       const { data: refetchedOrgs, error: refetchError } = await withTimeout(
         OrganizationService.getOrganizations(),
@@ -627,27 +616,11 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
       if (refetchError) throw new Error(refetchError);
       console.info("[create-org]", "org_list_refetch_succeeded", { count: refetchedOrgs?.length || 0 });
 
-      void generateBrandArtDirection(org.id, industry, visualStyle).catch((genErr) => {
-        console.warn("[create-org]", "art_direction_generation_queued_failed", genErr);
-      });
-
-      // Mark that user has created at least one org (for onboarding checklist)
-      localStorage.setItem("easel_has_created_org", "true");
-      localStorage.setItem("easel_latest_org_id", String(org.id));
-      // Initialize checklist for this org
-      localStorage.setItem(`easel_org_checklist_${org.id}`, JSON.stringify({
-        exploreTemplates: false,
-        inviteMember: pendingInvites.length > 0,
-        createCampaign: false,
-        setupBrand: false,
-        uploadAssets: false,
-      }));
-
       setActiveOrganization?.(org.id);
-      await onCreated();
+      await onCreated(org);
       onClose();
     } catch (submitErr) {
-      console.error("[create-org] failed", submitErr);
+      console.error("[create-org] request:failed", submitErr);
       const message = submitErr instanceof Error ? submitErr.message : "Failed to create organization";
       setError(message);
     } finally {
@@ -1118,8 +1091,7 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
                 )}
                 {step === 3 && (
                   <button
-                    type="button"
-                    onClick={() => void handleCreateOrganizationSubmit()}
+                    type="submit"
                     disabled={saving || !name.trim()}
                     className="px-5 py-2.5 bg-ink-black text-white rounded-lg text-sm font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                   >
