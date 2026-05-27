@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { BrandSourceService } from "@/lib/easel-api";
 import type { EaselSourcePack } from "@/lib/easel-api/brand-sources";
 import type { SourcePack } from "../pages/studio/source-packs/builder/types";
+import type { SourceEntity, SourceAsset, SourceClaim } from "@/pages/studio/brand-sources/types";
 
 export interface LibraryPack extends SourcePack {
   organizationId?: number | null;
@@ -17,6 +18,9 @@ export interface LibraryPack extends SourcePack {
 /* ------------------------------------------------------------------ */
 
 function serviceToPack(row: EaselSourcePack): LibraryPack {
+  const entities = (row.entities || []) as unknown[];
+  const assets = (row.assets || []) as unknown[];
+  const claims = (row.claims || []) as unknown[];
   return {
     id: String(row.id),
     organizationId: row.organization_id,
@@ -26,9 +30,9 @@ function serviceToPack(row: EaselSourcePack): LibraryPack {
     contentType: row.content_type,
     primaryIntent: row.primary_intent,
     outputFormat: row.output_format,
-    entities: row.entities as unknown[],
-    assets: row.assets as unknown[],
-    claims: row.claims as unknown[],
+    entities: entities as SourceEntity[],
+    assets: assets as SourceAsset[],
+    claims: claims as SourceClaim[],
     confidence: row.confidence,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

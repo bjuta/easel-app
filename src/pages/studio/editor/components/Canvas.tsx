@@ -4,7 +4,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useEffect, useState, lazy, Suspense, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { Image, CheckCircle2, ChevronDown, LayoutGrid } from "lucide-react";
-import { OUTPUT_FORMATS, getCompositionLabel, type CompositionType } from "@/types/workspace";
+import { OUTPUT_FORMATS, getCompositionLabel, getSafeCompositionLabel, type CompositionType } from "@/types/workspace";
 import { ASPECT_RATIOS } from "./compositions/shared";
 import SpecimenCanvas from "./SpecimenCanvas";
 
@@ -413,7 +413,7 @@ export default function Canvas({ state }: CanvasProps) {
             className="flex items-center gap-1.5 text-[10px] font-inter font-medium text-wk-metaGrey bg-white border border-wk-softGrey px-2.5 py-1 rounded-full hover:text-wk-ink hover:border-easel-green/30 transition-colors cursor-pointer"
           >
             <LayoutGrid className="w-3 h-3 text-easel-green" />
-            <span>{getCompositionLabel(state.compositionType)}</span>
+            <span>{getSafeCompositionLabel(state.compositionType)}</span>
             <ChevronDown className={`w-3 h-3 transition-transform ${compDropdownOpen ? "rotate-180" : ""}`} />
           </button>
 

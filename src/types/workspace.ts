@@ -191,6 +191,26 @@ export function getCompositionLabel(type: CompositionType): string {
   return labels[type] || type.replace(/_/g, " ");
 }
 
+export function isCompositionType(value: unknown): value is CompositionType {
+  return typeof value === "string" && value in {
+    numbered_list: true, hero_text_bottom: true, editorial_split: true, editorial_essay: true,
+    new_arrivals_grid: true, announcement_banner: true, playlist_cover: true, object_grid: true,
+    centered_minimal: true, text_overlay: true, event_card: true, report_summary: true,
+    brief_highlight: true, product_showcase: true, quote_card: true, floating_product: true,
+    lookbook_spread: true, campaign_hero: true, product_detail_callouts: true,
+    before_after_split: true, split_screen_editorial: true, layer_cake: true,
+    full_width_image_banner: true,
+  };
+}
+
+export function normalizeCompositionType(value: unknown, fallback: CompositionType = "editorial_split"): CompositionType {
+  return isCompositionType(value) ? value : fallback;
+}
+
+export function getSafeCompositionLabel(value: unknown): string {
+  return getCompositionLabel(normalizeCompositionType(value));
+}
+
 // Intent-aware prompt builder helpers
 export function buildIntentPreamble(contentType: ContentType, intent: PrimaryIntent): string {
   const hint = getIntentHint(contentType, intent);

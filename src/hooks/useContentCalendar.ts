@@ -182,6 +182,7 @@ export function useContentCalendar(organizationId: number | null) {
     scheduled_at: string;
     duration_minutes?: number;
     notes?: string;
+    assigned_to?: string;
   }) {
     if (!organizationId) throw new Error("No organization");
     const { data, error: err } = await supabase
