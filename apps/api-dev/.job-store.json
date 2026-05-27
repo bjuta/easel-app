@@ -1,0 +1,16 @@
+{
+  "jobs": [
+    {
+      "id": "job_1779866280865_ejhzkp",
+      "batchId": "1",
+      "type": "specimen-batch",
+      "status": "running",
+      "progress": 20,
+      "message": "Generating (20%)",
+      "createdAt": "2026-05-27T07:18:00.865Z",
+      "updatedAt": "2026-05-27T07:18:02.955Z",
+      "result": null,
+      "error": null
+    }
+  ]
+}
