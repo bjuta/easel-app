@@ -78,4 +78,24 @@ export const easelApiConfig = {
     import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local",
   isExportRenderingHttp:
     (import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local") === "http",
+  sourceSyncJobsTransport:
+    import.meta.env.VITE_EASEL_SOURCE_SYNC_JOBS_TRANSPORT || "legacy",
+  isSourceSyncJobsHttp:
+    (import.meta.env.VITE_EASEL_SOURCE_SYNC_JOBS_TRANSPORT || "legacy") === "http",
+  dnaJobsTransport:
+    import.meta.env.VITE_EASEL_DNA_JOBS_TRANSPORT || "legacy",
+  isDnaJobsHttp:
+    (import.meta.env.VITE_EASEL_DNA_JOBS_TRANSPORT || "legacy") === "http",
+  specimenBatchJobsTransport:
+    import.meta.env.VITE_EASEL_SPECIMEN_BATCH_JOBS_TRANSPORT || "legacy",
+  isSpecimenBatchJobsHttp:
+    (import.meta.env.VITE_EASEL_SPECIMEN_BATCH_JOBS_TRANSPORT || "legacy") === "http",
+  campaignGenerationJobsTransport:
+    import.meta.env.VITE_EASEL_CAMPAIGN_GENERATION_JOBS_TRANSPORT || "legacy",
+  isCampaignGenerationJobsHttp:
+    (import.meta.env.VITE_EASEL_CAMPAIGN_GENERATION_JOBS_TRANSPORT || "legacy") === "http",
+  artworkGenerationJobsTransport:
+    import.meta.env.VITE_EASEL_ARTWORK_GENERATION_JOBS_TRANSPORT || "legacy",
+  isArtworkGenerationJobsHttp:
+    (import.meta.env.VITE_EASEL_ARTWORK_GENERATION_JOBS_TRANSPORT || "legacy") === "http",
 };
