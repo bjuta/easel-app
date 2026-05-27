@@ -30,7 +30,7 @@ interface MediaAsset {
   tags: string[];
   usage_count: number;
   created_at: string;
-  folder_id: number | null;
+  folder_id?: number | null;
 }
 
 interface FolderItem {

@@ -172,12 +172,12 @@ export const ExportService = {
     orgId: number,
     limit?: number
   ): Promise<ApiResult<Record<string, unknown>[]>> {
-    const { data } = await easelClient.list("studio_publish_logs", {
+    const { data } = await easelClient.list<Record<string, unknown>>("studio_publish_logs", {
       eq: { organization_id: orgId },
       orderColumn: "created_at",
       orderAscending: false,
       limit,
     });
-    return { data, error: null };
+    return { data: data || [], error: null };
   },
 };

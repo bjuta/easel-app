@@ -77,7 +77,7 @@ export async function getAllDrafts(): Promise<DraftRecord[]> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction("drafts", "readonly");
     const store = tx.objectStore("drafts");
-    const req = store.index("byUpdated").openCursor(null, "prevending");
+    const req = store.index("byUpdated").openCursor(null, "prev");
     const results: DraftRecord[] = [];
     req.onsuccess = (e) => {
       const cursor = (e.target as IDBRequest).result;

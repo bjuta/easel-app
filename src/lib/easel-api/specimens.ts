@@ -108,7 +108,6 @@ export const SpecimenService = {
       orderColumn,
       orderAscending,
       limit: filters.perPage || 50,
-      page: filters.page || 1,
     });
 
     // Client-side search if needed
@@ -234,7 +233,7 @@ export const SpecimenService = {
 
     listings.sort((a, b) => b.finalPrice - a.finalPrice);
 
-    return { data: listings };
+    return { data: listings, error: null };
   },
 
   async listSpecimenForSale(
@@ -301,7 +300,7 @@ export const SpecimenService = {
       }
     }
 
-    return { data: { processed, errors } };
+    return { data: { processed, errors }, error: null };
   },
 
   // === Stats ===
@@ -341,6 +340,6 @@ export const SpecimenService = {
       }
     }
 
-    return { data: stats };
+    return { data: stats, error: null };
   },
 };
