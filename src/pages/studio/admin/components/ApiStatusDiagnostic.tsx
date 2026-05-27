@@ -17,10 +17,11 @@ export default function ApiStatusDiagnostic() {
       const result = await checkApiHealth();
       if (result?.ok) {
         setStatus("connected");
-      } else {
-        setStatus("unavailable");
-        setError("Health check returned non-OK");
+        return;
       }
+
+      setStatus("unavailable");
+      setError("Unexpected health response.");
     } catch (err) {
       setStatus("unavailable");
       setError(err instanceof Error ? err.message : "Unknown error");
