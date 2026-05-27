@@ -37,36 +37,9 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
-import CampaignBriefEditor from "@/pages/studio/campaigns/components/CampaignBriefEditor";
+import CampaignBriefEditor, { type Campaign } from "@/pages/studio/campaigns/components/CampaignBriefEditor";
 import BeliefPathEditor from "@/pages/studio/campaigns/components/BeliefPathEditor";
 import MessageArchitectureEditor from "@/pages/studio/campaigns/components/MessageArchitectureEditor";
-
-interface Campaign {
-  id: number;
-  name: string;
-  description: string;
-  entity_type: string;
-  default_color_mode: string;
-  default_typography_mode: string;
-  default_logo_position: string;
-  brand_strictness: string;
-  status: string;
-  created_at: string;
-  organization_id: string | null;
-  objective?: string;
-  target_audience?: string;
-  positioning?: string;
-  proof_points?: string;
-  tone?: string;
-  campaign_cta?: string;
-  offers?: string;
-  required_formats?: string[];
-  design_schools?: string[];
-  brand_rules?: string;
-  source_material?: string;
-  brief_approval_status?: string;
-  output_families?: { id: string; name: string; description: string; format_count: number }[];
-}
 
 interface StudioAsset {
   id: number;
