@@ -50,4 +50,12 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_CAMPAIGNS_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
+  generationJobsTransport:
+    import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isGenerationJobsHttp:
+    (import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
 };
