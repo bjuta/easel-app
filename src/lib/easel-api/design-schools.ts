@@ -9,6 +9,9 @@ import {
   type SchoolDesignProfile,
   type BrandDesignDNA,
 } from "../../pages/studio/admin/design-library/lib/schoolAtoms";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
+import type { ApiListResult, ApiResult } from "./types";
 
 export type { SchoolAtoms, SchoolDesignProfile, BrandDesignDNA };
 
@@ -56,6 +59,12 @@ export const DESIGN_SCHOOL_KEYS = [
 
 export type DesignSchoolKey = (typeof DESIGN_SCHOOL_KEYS)[number];
 
+const HTTP_ENABLED = easelApiConfig.isDesignSchoolsHttp;
+
+function safeError(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export const DesignSchoolService = {
   // === Full School Directory ===
 
@@ -87,6 +96,80 @@ export const DesignSchoolService = {
       compositionDefault: getCompositionForSchool(key),
       color: getSchoolColor(key),
     };
+  },
+
+  async listDesignSchools(): Promise<ApiListResult<DesignSchool>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiListResult<DesignSchool>>("/v1/design-schools");
+      } catch (error) {
+        return { data: [], error: safeError(error, "Could not load design schools."), count: 0 };
+      }
+    }
+
+    const data = this.getDesignSchools();
+    return { data, error: null, count: data.length };
+  },
+
+  async readDesignSchool(key: string): Promise<ApiResult<DesignSchool>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<DesignSchool>>(`/v1/design-schools/${key}`);
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not load design school.") };
+      }
+    }
+
+    return { data: this.getDesignSchool(key), error: null };
+  },
+
+  async createDesignSchool(
+    payload: Partial<DesignSchool>
+  ): Promise<ApiResult<DesignSchool>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<DesignSchool>>("/v1/design-schools", {
+          method: "POST",
+          body: payload,
+        });
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not save design school.") };
+      }
+    }
+
+    return { data: null, error: "Design school creation is not supported in supabase mode." };
+  },
+
+  async updateDesignSchool(
+    key: string,
+    payload: Partial<DesignSchool>
+  ): Promise<ApiResult<DesignSchool>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<DesignSchool>>(`/v1/design-schools/${key}`, {
+          method: "PATCH",
+          body: payload,
+        });
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not save design school.") };
+      }
+    }
+
+    return { data: null, error: "Design school updates are not supported in supabase mode." };
+  },
+
+  async deleteDesignSchool(key: string): Promise<ApiResult<{ success: boolean }>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<{ success: boolean }>>(`/v1/design-schools/${key}`, {
+          method: "DELETE",
+        });
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not update design school status.") };
+      }
+    }
+
+    return { data: null, error: "Design school deletion is not supported in supabase mode." };
   },
 
   // === Brand DNA Affinity Scoring ===
