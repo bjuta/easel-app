@@ -42,4 +42,12 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
+  campaignsTransport:
+    import.meta.env.VITE_EASEL_CAMPAIGNS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isCampaignsHttp:
+    (import.meta.env.VITE_EASEL_CAMPAIGNS_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
 };

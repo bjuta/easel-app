@@ -16,6 +16,7 @@ interface ImportMetaEnv {
   readonly VITE_EASEL_ASSETS_TRANSPORT?: string;
   readonly VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT?: string;
   readonly VITE_EASEL_SPECIMENS_TRANSPORT?: string;
+  readonly VITE_EASEL_CAMPAIGNS_TRANSPORT?: string;
 }
 
 interface ImportMeta {
