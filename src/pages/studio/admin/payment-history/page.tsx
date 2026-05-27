@@ -323,18 +323,13 @@ export default function PaymentHistoryPage() {
     try {
       const { data, error } = await supabase
         .from("order_headers")
-        .select("*, order_items(*), customer:profiles(id, email, full_name)")
+        .select("*, order_items(*)")
         .order("created_at", { ascending: false })
         .limit(200);
 
       if (error) throw error;
 
-      const mapped = (data || []).map((o: Record<string, unknown>) => ({
-        ...o,
-        customer: o.customer
-          ? { email: (o.customer as { email?: string }).email ?? "", full_name: (o.customer as { full_name?: string }).full_name ?? null }
-          : null,
-      })) as OrderHeader[];
+      const mapped = (data || []) as OrderHeader[];
 
       setOrders(mapped);
 
