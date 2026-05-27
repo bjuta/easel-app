@@ -34,4 +34,12 @@ export const easelApiConfig = {
     import.meta.env.VITE_EASEL_TEMPLATES_TRANSPORT || "supabase",
   isTemplatesHttp:
     import.meta.env.VITE_EASEL_TEMPLATES_TRANSPORT === "http",
+  specimensTransport:
+    import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isSpecimensHttp:
+    (import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
 };
