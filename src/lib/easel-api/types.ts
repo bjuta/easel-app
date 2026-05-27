@@ -228,6 +228,54 @@ export interface ExportOptions {
   dimensions: { width: number; height: number };
 }
 
+export type ExportJobStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type ExportFormat = "png" | "jpg" | "pdf" | "zip" | "unknown";
+
+export interface ExportJob {
+  id: string;
+  organizationId: string | number;
+  assetId?: string | number;
+  sourceId?: string | number;
+  sourceType?: string;
+  format: ExportFormat;
+  status: ExportJobStatus;
+  progress: number;
+  message?: string;
+  downloadUrl?: string;
+  fileUrl?: string;
+  fileSize?: number;
+  error?: string | null;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export interface CreateExportJobInput {
+  organizationId: string | number;
+  assetId?: string | number;
+  sourceId?: string | number;
+  sourceType?: string;
+  format: ExportFormat;
+  options?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ListExportJobsInput {
+  organizationId?: string | number;
+  assetId?: string | number;
+  status?: ExportJobStatus;
+  type?: string;
+  limit?: number;
+  offset?: number;
+}
+
 // === Notification Types ===
 
 export interface EaselNotification {

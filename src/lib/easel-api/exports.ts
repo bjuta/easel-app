@@ -1,5 +1,40 @@
 import { easelClient } from "./client";
-import type { ExportOptions, ApiResult } from "./types";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
+import type {
+  ExportOptions,
+  ApiResult,
+  ExportJob,
+  CreateExportJobInput,
+  ListExportJobsInput,
+} from "./types";
+
+type DownloadUrlPayload = { downloadUrl: string; expiresAt?: string };
+type ListExportJobsResult = ApiResult<ExportJob[]> & { count?: number };
+
+type ExportJobWire = Record<string, unknown>;
+
+function mapExportJob(job: ExportJobWire): ExportJob {
+  return {
+    id: String(job.id ?? ""),
+    organizationId: (job.organizationId ?? job.organization_id ?? "") as string | number,
+    assetId: (job.assetId ?? job.asset_id) as string | number | undefined,
+    sourceId: (job.sourceId ?? job.source_id) as string | number | undefined,
+    sourceType: (job.sourceType ?? job.source_type) as string | undefined,
+    format: String(job.format ?? "unknown") as ExportJob["format"],
+    status: String(job.status ?? "queued") as ExportJob["status"],
+    progress: Number(job.progress ?? 0),
+    message: (job.message ?? undefined) as string | undefined,
+    downloadUrl: (job.downloadUrl ?? job.download_url ?? undefined) as string | undefined,
+    fileUrl: (job.fileUrl ?? job.file_url ?? undefined) as string | undefined,
+    fileSize: (job.fileSize ?? job.file_size ?? undefined) as number | undefined,
+    error: (job.error ?? null) as string | null,
+    metadata: (job.metadata ?? undefined) as Record<string, unknown> | undefined,
+    createdAt: String(job.createdAt ?? job.created_at ?? new Date().toISOString()),
+    updatedAt: String(job.updatedAt ?? job.updated_at ?? new Date().toISOString()),
+    completedAt: (job.completedAt ?? job.completed_at ?? undefined) as string | undefined,
+  };
+}
 
 // === Safe zone defaults per format ===
 const SAFE_ZONE_DEFAULTS: Record<string, { top: number; bottom: number; left: number; right: number }> = {
@@ -179,5 +214,100 @@ export const ExportService = {
       limit,
     });
     return { data: data || [], error: null };
+  },
+
+  async createExportJob(input: CreateExportJobInput): Promise<ApiResult<ExportJob>> {
+    if (easelApiConfig.isExportsHttp) {
+      try {
+        const response = await apiFetch<{ data: ExportJobWire | null; error: string | null }>("/v1/exports", {
+          method: "POST",
+          body: input,
+        });
+        return response.data ? { data: mapExportJob(response.data), error: response.error } : { data: null, error: response.error || "Could not create export job." };
+      } catch {
+        return { data: null, error: "Could not create export job." };
+      }
+    }
+    return { data: null, error: "Could not create export job." };
+  },
+
+  async getExportJob(id: string): Promise<ApiResult<ExportJob>> {
+    if (easelApiConfig.isExportsHttp) {
+      try {
+        const response = await apiFetch<{ data: ExportJobWire | null; error: string | null }>(`/v1/exports/${id}`);
+        return response.data ? { data: mapExportJob(response.data), error: response.error } : { data: null, error: response.error || "Could not load export job." };
+      } catch {
+        return { data: null, error: "Could not load export job." };
+      }
+    }
+    return { data: null, error: "Could not load export job." };
+  },
+
+  async listExportJobs(input: ListExportJobsInput = {}): Promise<ListExportJobsResult> {
+    if (easelApiConfig.isExportsHttp) {
+      const params = new URLSearchParams();
+      if (input.organizationId !== undefined) params.set("organizationId", String(input.organizationId));
+      if (input.assetId !== undefined) params.set("assetId", String(input.assetId));
+      if (input.status) params.set("status", input.status);
+      if (input.type) params.set("type", input.type);
+      if (input.limit !== undefined) params.set("limit", String(input.limit));
+      if (input.offset !== undefined) params.set("offset", String(input.offset));
+
+      try {
+        const qs = params.toString();
+        const response = await apiFetch<{ data: ExportJobWire[]; error: string | null; count?: number }>(
+          `/v1/exports${qs ? `?${qs}` : ""}`
+        );
+        return {
+          data: (response.data || []).map(mapExportJob),
+          error: response.error,
+          count: response.count,
+        };
+      } catch {
+        return { data: [], error: "Could not load export jobs.", count: 0 };
+      }
+    }
+    return { data: [], error: null, count: 0 };
+  },
+
+  async cancelExportJob(id: string): Promise<ApiResult<{ success: boolean }>> {
+    if (easelApiConfig.isExportsHttp) {
+      try {
+        return await apiFetch<{ data: { success: boolean } | null; error: string | null }>(`/v1/exports/${id}/cancel`, {
+          method: "POST",
+        });
+      } catch {
+        return { data: null, error: "Could not cancel export job." };
+      }
+    }
+    return { data: { success: false }, error: null };
+  },
+
+  async retryExportJob(id: string): Promise<ApiResult<{ success: boolean }>> {
+    if (easelApiConfig.isExportsHttp) {
+      try {
+        return await apiFetch<{ data: { success: boolean } | null; error: string | null }>(`/v1/exports/${id}/retry`, {
+          method: "POST",
+        });
+      } catch {
+        return { data: null, error: "Could not retry export job." };
+      }
+    }
+    return { data: { success: false }, error: null };
+  },
+
+  async getExportDownloadUrl(id: string): Promise<ApiResult<DownloadUrlPayload>> {
+    if (easelApiConfig.isExportsHttp) {
+      try {
+        return await apiFetch<{ data: DownloadUrlPayload | null; error: string | null }>(`/v1/exports/${id}/download`);
+      } catch {
+        return { data: null, error: "Could not load export download URL." };
+      }
+    }
+    return { data: null, error: "Could not load export download URL." };
+  },
+
+  async getExportMetadata(id: string): Promise<ApiResult<ExportJob>> {
+    return this.getExportJob(id);
   },
 };
