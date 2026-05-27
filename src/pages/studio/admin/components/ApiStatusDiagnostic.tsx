@@ -144,6 +144,11 @@ export default function ApiStatusDiagnostic() {
             <span className="text-[10px] font-inter font-medium text-ink-black text-right">
               {easelApiConfig.campaignsTransport}
             </span>
+
+            <span className="text-[10px] font-inter text-metadata-grey">Generation Jobs Transport</span>
+            <span className="text-[10px] font-inter font-medium text-ink-black text-right">
+              {easelApiConfig.generationJobsTransport}
+            </span>
           </div>
 
           {checkedAt && (
