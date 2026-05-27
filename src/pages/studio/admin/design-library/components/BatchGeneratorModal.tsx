@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Play, AlertTriangle, Layers, Sparkles, GitMerge, Info, CheckCircle2 } from "lucide-react";
+import { easelApiConfig } from "@/lib/easel-api/config";
 
 const BATCH_DEFS: Record<string, { label: string; description: string; icon: typeof Layers; targetPerSchool: number }> = {
   A: { label: "Foundation Coverage", description: "5 strong specimens per school: type-led, image-led, corporate announcement, data/report, and experimental.", icon: Layers, targetPerSchool: 5 },
@@ -318,6 +319,8 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
   } | null>(null);
   const [report, setReport] = useState<{ created: number; rejected: number; skippedDuplicates: number; weak: string[] } | null>(null);
   const queuedAtRef = useRef<number | null>(null);
+  const [forceLegacyRun, setForceLegacyRun] = useState(false);
+  const isHttpRun = easelApiConfig.isSpecimenBatchJobsHttp && !forceLegacyRun;
 
   const preview = useMemo(() => {
     const seeds = generateBatchSeeds(selectedBatch, selectedSchool || undefined);
@@ -335,7 +338,10 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
     setReport(null);
     queuedAtRef.current = Date.now();
     try {
-      const response = await fetch(`/api/specimen-batches/${selectedBatch}/run`, {
+      const runPath = isHttpRun
+        ? `/v1/jobs/specimen-batches/${selectedBatch}/run`
+        : `/api/specimen-batches/${selectedBatch}/run`;
+      const response = await fetch(runPath, {
         method: "POST",
         cache: "no-store",
       });
@@ -358,10 +364,15 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
     if (!running || !jobState) return;
     const interval = setInterval(async () => {
       try {
-        const response = await fetch(`/api/specimen-batches/${jobState.batchId}/jobs`, { cache: "no-store" });
+        const pollPath = isHttpRun
+          ? `/v1/generation-jobs/${jobState.jobId}`
+          : `/api/specimen-batches/${jobState.batchId}/jobs`;
+        const response = await fetch(pollPath, { cache: "no-store" });
         if (!response.ok) throw new Error("jobs_failed");
         const payload = await response.json();
-        const latest = Array.isArray(payload?.jobs) ? payload.jobs[0] : payload?.job;
+        const latest = isHttpRun
+          ? payload?.data ?? payload?.job ?? payload
+          : Array.isArray(payload?.jobs) ? payload.jobs[0] : payload?.job;
         if (!latest) return;
         const nextStatus = String(latest.status || "queued");
         const nextProgress = Number(latest.progress || 0);
@@ -389,7 +400,7 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
       }
     }, 1500);
     return () => clearInterval(interval);
-  }, [running, jobState, onSuccess, runError, selectedBatch]);
+  }, [isHttpRun, running, jobState, onSuccess, runError, selectedBatch]);
 
   if (!open) return null;
 
@@ -531,6 +542,17 @@ export default function BatchGeneratorModal({ open, orgId, onClose, onSuccess }:
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-inter text-red-700">
               {runError}
             </div>
+          )}
+          {runError && easelApiConfig.isSpecimenBatchJobsHttp && !forceLegacyRun && (
+            <button
+              onClick={() => {
+                setForceLegacyRun(true);
+                setRunError(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-soft-grey text-xs font-inter font-medium hover:border-metadata-grey/40 transition-colors whitespace-nowrap"
+            >
+              Use legacy path
+            </button>
           )}
         </div>
 
