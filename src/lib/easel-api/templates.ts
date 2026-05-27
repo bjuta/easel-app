@@ -1,4 +1,6 @@
 import { easelClient } from "./client";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 import {
   computeDNAMatch,
@@ -50,12 +52,29 @@ export interface DNATemplateCard {
   styleTags: string[];
 }
 
+const HTTP_ENABLED = easelApiConfig.isTemplatesHttp;
+
+function safeError(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export const TemplateService = {
   // === Template Families ===
 
   async getTemplateFamilies(
     orgId: number | null
   ): Promise<ApiListResult<EaselTemplateFamily>> {
+    if (HTTP_ENABLED) {
+      const qs = orgId ? `?organizationId=${orgId}` : "";
+      try {
+        return await apiFetch<ApiListResult<EaselTemplateFamily>>(
+          `/v1/templates/families${qs}`
+        );
+      } catch (error) {
+        return { data: [], error: safeError(error, "Could not load template families."), count: 0 };
+      }
+    }
+
     const { data, error } = await easelClient.list<EaselTemplateFamily>(
       "studio_template_families",
       {
@@ -79,6 +98,16 @@ export const TemplateService = {
   async getTemplateFamily(
     familyId: number
   ): Promise<ApiResult<EaselTemplateFamily>> {
+    if (HTTP_ENABLED) {
+      try {
+        return await apiFetch<ApiResult<EaselTemplateFamily>>(
+          `/v1/templates/families/${familyId}`
+        );
+      } catch (error) {
+        return { data: null, error: safeError(error, "Could not load template family.") };
+      }
+    }
+
     return easelClient.get<EaselTemplateFamily>(
       "studio_template_families",
       familyId
@@ -90,6 +119,17 @@ export const TemplateService = {
   async getMatchedTemplates(
     orgId: number | null
   ): Promise<ApiListResult<DNATemplateCard>> {
+    if (HTTP_ENABLED) {
+      const qs = orgId ? `?organizationId=${orgId}` : "";
+      try {
+        return await apiFetch<ApiListResult<DNATemplateCard>>(
+          `/v1/templates/matched${qs}`
+        );
+      } catch (error) {
+        return { data: [], error: safeError(error, "Could not load matched templates."), count: 0 };
+      }
+    }
+
     try {
       // Fetch all pieces in parallel
       const [familiesRes, brandDNA, specimensRes, atomsRes] = await Promise.all([
