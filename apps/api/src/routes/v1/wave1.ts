@@ -1,8 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { getWave1Repositories } from '../../repositories/index.js';
 import { z } from 'zod';
-import { basicBodySchema, brandBodySchema, idParamSchema, listQuerySchema, orgBodySchema } from '../../services/wave1-schemas.js';
+import { assetCompleteSchema, assetUploadUrlSchema, basicBodySchema, brandBodySchema, idParamSchema, listQuerySchema, orgBodySchema } from '../../services/wave1-schemas.js';
 import { listFailure, listSuccess, mutationSuccess, singleFailure, singleSuccess } from '../../utils/api-response.js';
+import { getStorageService } from '../../storage/client.js';
+
+
+const safeFilename = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 128);
 
 export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   const repos = await getWave1Repositories();
@@ -32,8 +37,32 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   registerCrud('/v1/assets', repos.assets, basicBodySchema);
   registerCrud('/v1/design-schools', repos.designSchools, basicBodySchema);
 
-  app.post('/v1/assets/upload-url', async (_req, reply) => singleFailure(reply, 'Asset upload signing is not configured.', 501));
+  app.post('/v1/assets/upload-url', async (req, reply) => {
+    const b = assetUploadUrlSchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+    const storage = getStorageService();
+    if (!storage) return singleFailure(reply, 'Asset upload signing is not configured.', 501);
+    const assetId = randomUUID();
+    const storageKey = `organizations/${b.data.organizationId}/assets/${assetId}/${safeFilename(b.data.filename)}`;
+    const signed = await storage.createPresignedUploadUrl({ key: storageKey, contentType: b.data.contentType, sizeBytes: b.data.sizeBytes, expiresInSeconds: 600 });
+    await repos.assets.create({ id: assetId, organizationId: b.data.organizationId, brandId: b.data.brandId ?? null, folderId: b.data.folderId ?? null, name: b.data.filename, type: 'image', mimeType: b.data.contentType, sizeBytes: b.data.sizeBytes, status: 'pending_upload', storageKey, metadata: {} });
+    return singleSuccess(reply, { assetId, uploadUrl: signed.url, method: signed.method, headers: signed.headers, storageKey, expiresAt: signed.expiresAt });
+  });
+
+  app.post('/v1/assets/:id/complete', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params); const b = assetCompleteSchema.safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const asset = await repos.assets.update(p.data.id, { width: b.data.width ?? null, height: b.data.height ?? null, status: 'uploaded', metadata: b.data.metadata ?? {} });
+    return asset ? singleSuccess(reply, asset) : singleFailure(reply, 'Asset not found.');
+  });
   registerCrud('/v1/assets/folders', repos.assetFolders, basicBodySchema);
+  app.delete('/v1/assets/:id', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
+    const asset = await repos.assets.get(p.data.id); if (!asset) return singleFailure(reply, 'Asset not found.');
+    if (asset.storageKey) { const storage = getStorageService(); if (storage) await storage.deleteObject(String(asset.storageKey)).catch(() => undefined); }
+    const updated = await repos.assets.update(p.data.id, { status: 'deleted', deletedAt: new Date().toISOString() });
+    return updated ? mutationSuccess(reply) : singleFailure(reply, 'Asset not found.');
+  });
 
   registerCrud('/v1/brand-sources/connectors', repos.connectors, basicBodySchema);
   registerCrud('/v1/brand-sources/source-packs', repos.sourcePacks, basicBodySchema);
