@@ -45,6 +45,22 @@ Validation rules:
 ## CORS requirements
 
 Allowed origins are read from `API_ALLOWED_ORIGINS`.
+Credentialed browser requests (`credentials: 'include'`) are supported for allowlisted origins.
+
+For allowed origins, API responses include:
+- `Access-Control-Allow-Origin: <request-origin>`
+- `Access-Control-Allow-Credentials: true`
+- `Access-Control-Expose-Headers: X-Request-ID`
+
+Preflight (`OPTIONS`) responses include:
+- `Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS`
+- `Access-Control-Allow-Headers: Content-Type, Authorization, X-Request-ID, X-Organization-ID`
+- `Access-Control-Allow-Credentials: true`
+
+Requests without an `Origin` header are allowed for server-side checks such as `/health` and `/v1/health`.
+
+When deploying behind Nginx or another reverse proxy, prefer a single CORS source of truth (API or proxy) to avoid duplicate/competing CORS headers.
+
 Required headers:
 - `Content-Type`
 - `Authorization`
