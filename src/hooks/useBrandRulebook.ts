@@ -146,7 +146,7 @@ export function useBrandRulebook(
           )
         )
       : Object.fromEntries(
-          Object.entries(rulebook as Record<string, unknown>).filter(
+          Object.entries(rulebook as unknown as Record<string, unknown>).filter(
             ([k]) =>
               !["id", "organization_id", "created_at", "updated_at"].includes(k)
           )

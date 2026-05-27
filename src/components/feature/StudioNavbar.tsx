@@ -387,7 +387,7 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
   }
 
   const userDisplayName =
-    profile?.display_name || profile?.full_name || profile?.email || "";
+    profile?.display_name || profile?.full_name || "";
   const userInitials = userDisplayName
     ? userDisplayName.split(" ").map((w) => w.charAt(0)).slice(0, 2).join("").toUpperCase()
     : "?";

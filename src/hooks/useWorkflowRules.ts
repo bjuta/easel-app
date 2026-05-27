@@ -47,7 +47,8 @@ export type ActionType =
   | "notify_team"
   | "move_to_folder"
   | "create_audit_log"
-  | "webhook";
+  | "webhook"
+  | "publish_to_channel";
 
 const TRIGGER_LABELS: Record<string, string> = {
   asset_approved: "Asset is approved",
@@ -94,7 +95,7 @@ export function useWorkflowRules(organizationId: number | null) {
     if (err) {
       setError(err);
     } else {
-      setRules(data as WorkflowRule[]);
+      setRules((data || []).map(normalizeRule));
     }
     setLoading(false);
   }, [organizationId]);
@@ -109,7 +110,23 @@ export function useWorkflowRules(organizationId: number | null) {
     const { data, error: err } = await StudioSettingsService.getWorkflowExecutions(organizationId, limit);
 
     if (!err) {
-      setExecutions(data as WorkflowExecution[]);
+      setExecutions((data || []).map((row) => {
+        const r = asRecord(row);
+        return {
+          id: asNumber(r.id),
+          rule_id: asNumber(r.rule_id),
+          organization_id: asNumber(r.organization_id, 0),
+          trigger_event: "",
+          trigger_resource_type: null,
+          trigger_resource_id: null,
+          status: (asString(r.status) as WorkflowExecution["status"]) || "pending",
+          action_result: asRecord(r.result),
+          error_message: null,
+          created_at: asString(r.started_at),
+          completed_at: asString(r.completed_at, "") || null,
+          rule: null,
+        };
+      }));
     }
     setExecutionsLoading(false);
   }, [organizationId]);
@@ -197,3 +214,29 @@ export function useWorkflowRules(organizationId: number | null) {
     toggleRuleEnabled,
   };
 }
+  const asRecord = (value: unknown): Record<string, unknown> =>
+    value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const asString = (value: unknown, fallback = ""): string =>
+    typeof value === "string" ? value : fallback;
+  const asNumber = (value: unknown, fallback = 0): number =>
+    typeof value === "number" ? value : Number(value) || fallback;
+
+  const normalizeRule = (row: unknown): WorkflowRule => {
+    const r = asRecord(row);
+    return {
+      id: asNumber(r.id),
+      organization_id: asNumber(r.organization_id, 0),
+      name: asString(r.name),
+      description: asString(r.description, "") || null,
+      enabled: Boolean(r.enabled),
+      trigger_type: asString(r.trigger_event),
+      trigger_config: asRecord(r.conditions),
+      action_type: "notify_team",
+      action_config: asRecord(r.actions),
+      schedule_config: null,
+      scheduled_at: null,
+      created_by: null,
+      created_at: asString(r.created_at),
+      updated_at: asString(r.updated_at),
+    };
+  };

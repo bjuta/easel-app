@@ -66,7 +66,7 @@ interface Issue {
 
 interface ActivityEvent {
   id: string;
-  type: "publish" | "test" | "build" | "learn" | "alert" | "rollout";
+  type: "publish" | "test" | "build" | "learn" | "alert" | "rollout" | "info";
   message: string;
   timestamp: string;
   module: string;
@@ -437,13 +437,13 @@ async function fetchComposerHealth(orgId: number): Promise<ComposerHealth> {
   }
 
   // Add notification events
-  notifications.slice(0, 5).forEach((n: { id: number; message: string; created_at: string; type: string }) => {
+  notifications.slice(0, 5).forEach((n: { id: number; message: string; created_at: string; type: string; module?: string }) => {
     activity.push({
       id: `notif-${n.id}`,
       type: n.type === "blocker" ? "alert" : "info",
       message: n.message,
       timestamp: n.created_at,
-      module: n.module || "system",
+      module: "module" in n ? String(n.module || "system") : "system",
     });
   });
 

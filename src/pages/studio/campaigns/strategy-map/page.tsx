@@ -277,7 +277,7 @@ export default function StrategyMap() {
       .eq("id", campaignId)
       .maybeSingle();
 
-    const defaults = campaignDefaults || {};
+    const defaults: { entity_type?: string; default_color_mode?: string; default_typography_mode?: string } = campaignDefaults?.data || {};
 
     const assets = assetNodes.map((node) => {
       const isCTA = node.node_type === "cta_node";

@@ -6,7 +6,7 @@ import SCHOOL_ATOMS, {
   scoreSchoolAffinity,
   getAffinityLabel,
 } from "@/pages/studio/admin/design-library/lib/schoolAtoms";
-import type { EditorState } from "../../page";
+import type { EditorState } from "../page";
 import { useApprovedSpecimens, disciplineToSchoolKey } from "../hooks/useApprovedSpecimens";
 import { useBrandRulebook } from "@/hooks/useBrandRulebook";
 import { useTemplateFamilies } from "../hooks/useTemplateFamilies";

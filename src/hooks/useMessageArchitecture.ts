@@ -159,8 +159,34 @@ export function useMessageArchitecture(
 
       if (cancelled) return;
 
-      const pillars = (pillarsRes.data || []) as MessagePillar[];
-      const rules = (rulesRes.data || []) as MessageRule[];
+      const asRecord = (value: unknown): Record<string, unknown> =>
+        value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+      const asNumber = (value: unknown, fallback = 0): number =>
+        typeof value === "number" ? value : Number(value) || fallback;
+      const asString = (value: unknown, fallback = ""): string =>
+        typeof value === "string" ? value : fallback;
+
+      const pillars = (pillarsRes.data || []).map((row): MessagePillar => {
+        const rec = asRecord(row);
+        return {
+          id: asNumber(rec.id),
+          name: asString(rec.name),
+          description: asString(rec.description),
+          hierarchy_level: asNumber(rec.hierarchy_level),
+          belief_path_id: asNumber(rec.belief_path_id),
+        };
+      });
+      const rules = (rulesRes.data || []).map((row): MessageRule => {
+        const rec = asRecord(row);
+        return {
+          id: asNumber(rec.id),
+          pillar_id: asNumber(rec.pillar_id),
+          channel: asString(rec.channel),
+          rule_type: asString(rec.rule_type),
+          content: asString(rec.content),
+          severity: asString(rec.severity, "info"),
+        };
+      });
       const contextString = formatMessageArchitectureContext(pillars, rules, channel);
 
       setArch({ pillars, rules, contextString });

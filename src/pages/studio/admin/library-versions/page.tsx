@@ -134,18 +134,8 @@ export default function LibraryVersionsPage() {
     }
     const draft = versions.find((v) => v.status === "draft");
     const active = versions.find((v) => v.status === "active");
-    const blockers: Array<{
-      id: string;
-      label: string;
-      status: "pass" | "fail" | "warning" | "not_run";
-      severity: string;
-    }> = [];
-    const warnings: Array<{
-      id: string;
-      label: string;
-      status: "pass" | "fail" | "warning" | "not_run";
-      severity: string;
-    }> = [];
+    const blockers: VersionReadiness["blockers"] = [];
+    const warnings: VersionReadiness["warnings"] = [];
     if (draft) {
       if ((draft.counter_example_count || 0) < s.counterExampleFloorVersion) {
         blockers.push({

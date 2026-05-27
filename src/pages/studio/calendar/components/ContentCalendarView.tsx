@@ -15,7 +15,7 @@ import type { CalendarEvent } from "@/hooks/useContentCalendar";
 interface ContentCalendarViewProps {
   events: CalendarEvent[];
   loading: boolean;
-  onReschedule: (eventId: number, eventType: "scheduled_job" | "calendar_event", newDate: string) => void;
+  onReschedule: (eventId: number, eventType: "scheduled_job" | "calendar_event" | "publish_log", newDate: string) => void;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
@@ -178,7 +178,7 @@ export default function ContentCalendarView({
             <button
               onClick={() => setViewMode("week")}
               className={`px-3 py-1 rounded-md text-[11px] font-inter font-medium transition-colors flex items-center gap-1 ${
-                viewMode === "week" ? "bg-white text-ink-black shadow-sm" : "text-metadata-grey hover:text-ink-black"
+                (viewMode as ViewMode) === "week" ? "bg-white text-ink-black shadow-sm" : "text-metadata-grey hover:text-ink-black"
               }`}
             >
               <List className="w-3 h-3" />
@@ -187,7 +187,7 @@ export default function ContentCalendarView({
             <button
               onClick={() => setViewMode("day")}
               className={`px-3 py-1 rounded-md text-[11px] font-inter font-medium transition-colors flex items-center gap-1 ${
-                viewMode === "day" ? "bg-white text-ink-black shadow-sm" : "text-metadata-grey hover:text-ink-black"
+                (viewMode as ViewMode) === "day" ? "bg-white text-ink-black shadow-sm" : "text-metadata-grey hover:text-ink-black"
               }`}
             >
               <CalendarDays className="w-3 h-3" />

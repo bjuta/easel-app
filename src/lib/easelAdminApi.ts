@@ -9,7 +9,8 @@ export type EaselAdminCapability =
   | "manage_runtime_rollout"
   | "execute_decommission"
   | "manage_learning_loop"
-  | "view_system_readiness";
+  | "view_system_readiness"
+  | "manage_ai_settings";
 
 interface EaselAdminConfig {
   restUrl: string;
@@ -21,7 +22,7 @@ interface EaselAdminConfig {
 }
 
 function getConfig(): EaselAdminConfig {
-  const w = window as Record<string, unknown>;
+  const w = window as unknown as Record<string, unknown>;
   const cfg = (w.EASEL_APP_CONFIG || {}) as Partial<EaselAdminConfig>;
   return {
     restUrl: cfg.restUrl || "",
@@ -213,7 +214,7 @@ export interface SpecimenFilters {
 export async function listSpecimens(
   filters: SpecimenFilters = {}
 ): Promise<ApiEnvelope<{ items: Specimen[]; total: number }>> {
-  return wpFetch(`easel/v1/specimens?${buildQuery(filters)}`);
+  return wpFetch(`easel/v1/specimens?${buildQuery({ status: filters.status, discipline: filters.discipline, search: filters.search, page: filters.page, perPage: filters.perPage })}`);
 }
 
 export async function getSpecimen(id: string): Promise<ApiEnvelope<Specimen>> {
@@ -297,7 +298,7 @@ export interface VersionReadiness {
   blockers: Check[];
   warnings: Check[];
   regression_status: "not_run" | "pass" | "fail";
-  golden_set_status: "not_run" | "pass" | "fail";
+  golden_set_status: "not_run" | "pass" | "warning" | "fail";
 }
 
 export interface LibraryVersionDiff {
@@ -371,7 +372,7 @@ export interface AtomCorrelation {
 export interface Discipline {
   slug: string;
   display_name: string;
-  status: "active" | "proposed" | "retired";
+  status: "active" | "draft" | "proposed" | "retired";
   document_version: string;
   last_reviewed: string;
   first_principles_count: number;

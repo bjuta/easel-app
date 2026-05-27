@@ -84,9 +84,13 @@ export default function RuleList({ rules, loading, onToggle, onDelete, onEdit }:
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {getTriggerLabel(rule.trigger_type)}
-                      {rule.schedule_config?.delay_days && (
-                        <span className="opacity-70">· {rule.schedule_config.delay_days}d after {String(rule.schedule_config.base_event).replace(/_/g, " ")}</span>
-                      )}
+                      {(() => {
+                        const delay = rule.schedule_config?.delay_days;
+                        const normalizedDelay = typeof delay === "number" || typeof delay === "string" ? String(delay) : "";
+                        return normalizedDelay ? (
+                          <span className="opacity-70">· {normalizedDelay}d after {String(rule.schedule_config?.base_event || "").replace(/_/g, " ")}</span>
+                        ) : null;
+                      })()}
                     </span>
                   ) : (
                     `When: ${getTriggerLabel(rule.trigger_type)}`
