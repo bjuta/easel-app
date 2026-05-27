@@ -1,4 +1,6 @@
 import { easelClient } from "./client";
+import { easelApiConfig } from "./config";
+import { apiFetch } from "./http";
 import type { ReviewStatus, ApiResult, ApiListResult } from "./types";
 
 export const ReviewQueueService = {
@@ -8,6 +10,21 @@ export const ReviewQueueService = {
     orgId: number,
     status?: ReviewStatus
   ): Promise<ApiListResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      const params = new URLSearchParams({ organizationId: String(orgId) });
+      if (status) {
+        params.set("status", status);
+      }
+
+      try {
+        return await apiFetch<ApiListResult<Record<string, unknown>>>(
+          `/v1/review-queue?${params.toString()}`
+        );
+      } catch {
+        return { data: [], error: "Could not load review queue.", count: 0 };
+      }
+    }
+
     const eq: Record<string, string | number | boolean | null> = {
       organization_id: orgId,
     };
@@ -23,6 +40,16 @@ export const ReviewQueueService = {
   async getReviewItem(
     requestId: number
   ): Promise<ApiResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}`
+        );
+      } catch {
+        return { data: null, error: "Could not load review item." };
+      }
+    }
+
     return easelClient.get("studio_approval_requests", requestId);
   },
 
@@ -31,6 +58,20 @@ export const ReviewQueueService = {
     assetId: number,
     reviewerId: string
   ): Promise<ApiResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}/approve`,
+          {
+            method: "POST",
+            body: { assetId, reviewerId },
+          }
+        );
+      } catch {
+        return { data: null, error: "Could not approve review item." };
+      }
+    }
+
     await easelClient.update("studio_approval_requests", requestId, {
       status: "approved",
       reviewer_id: reviewerId,
@@ -48,6 +89,20 @@ export const ReviewQueueService = {
     reason: string,
     reviewerId: string
   ): Promise<ApiResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}/reject`,
+          {
+            method: "POST",
+            body: { assetId, reason, reviewerId },
+          }
+        );
+      } catch {
+        return { data: null, error: "Could not reject review item." };
+      }
+    }
+
     await easelClient.update("studio_approval_requests", requestId, {
       status: "rejected",
       notes: reason,
@@ -66,6 +121,20 @@ export const ReviewQueueService = {
     revisionNotes: string,
     reviewerId: string
   ): Promise<ApiResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}/request-revision`,
+          {
+            method: "POST",
+            body: { assetId, reason: revisionNotes, notes: revisionNotes, reviewerId },
+          }
+        );
+      } catch {
+        return { data: null, error: "Could not request revision." };
+      }
+    }
+
     await easelClient.update("studio_approval_requests", requestId, {
       status: "needs_revision",
       notes: revisionNotes,
@@ -83,6 +152,16 @@ export const ReviewQueueService = {
   async getComments(
     requestId: number
   ): Promise<ApiListResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiListResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}/comments`
+        );
+      } catch {
+        return { data: [], error: "Could not load review comments.", count: 0 };
+      }
+    }
+
     return easelClient.list("studio_approval_comments", {
       eq: { request_id: requestId },
       orderColumn: "created_at",
@@ -95,6 +174,20 @@ export const ReviewQueueService = {
     userId: string,
     body: string
   ): Promise<ApiResult<Record<string, unknown>>> {
+    if (easelApiConfig.isReviewQueueHttp) {
+      try {
+        return await apiFetch<ApiResult<Record<string, unknown>>>(
+          `/v1/review-queue/${requestId}/comments`,
+          {
+            method: "POST",
+            body: { authorId: userId, body },
+          }
+        );
+      } catch {
+        return { data: null, error: "Could not save review comment." };
+      }
+    }
+
     return easelClient.create("studio_approval_comments", {
       request_id: requestId,
       user_id: userId,

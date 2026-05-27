@@ -58,4 +58,12 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
+  reviewQueueTransport:
+    import.meta.env.VITE_EASEL_REVIEW_QUEUE_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
+  isReviewQueueHttp:
+    (import.meta.env.VITE_EASEL_REVIEW_QUEUE_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
 };
