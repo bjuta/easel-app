@@ -6,7 +6,7 @@ export async function authMiddleware(request: FastifyRequest, reply: FastifyRepl
   if (isPublicRoute) return;
 
   if (request.url.startsWith('/v1')) {
-    if (!appEnv.AUTH_REQUIRED && appEnv.NODE_ENV === 'development') {
+    if (!appEnv.AUTH_REQUIRED) {
       request.user = { userId: null, organizationId: null };
       return;
     }
