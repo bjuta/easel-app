@@ -9,9 +9,13 @@ export const easelApiConfig = {
 
   // Per-service transport flags — "http" to route to external API, default "supabase"
   organizationsTransport:
-    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT || "supabase",
+    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT ||
+    import.meta.env.VITE_EASEL_API_TRANSPORT ||
+    "supabase",
   isOrganizationsHttp:
-    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT === "http",
+    (import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT ||
+      import.meta.env.VITE_EASEL_API_TRANSPORT ||
+      "supabase") === "http",
   brandsTransport:
     import.meta.env.VITE_EASEL_BRANDS_TRANSPORT || "supabase",
   isBrandsHttp:
