@@ -45,7 +45,10 @@
     "dev": "vite",
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "type-check": "tsc --noEmit --project tsconfig.app.json"
+    "type-check": "tsc --noEmit --project tsconfig.app.json",
+    "dev:api": "node apps/api-dev/server.mjs",
+    "dev:worker": "node apps/api-dev/worker.mjs",
+    "dev:jobs": "node -e \"console.log(\"Start api and worker in separate terminals: pnpm dev:api / pnpm dev:worker\")\""
   },
   "type": "module",
   "version": "0.0.0"
