@@ -25,7 +25,7 @@ import {
 } from "../components/AdminComponents";
 import type { Discipline, AffinityMatrixRow } from "@/lib/easelAdminApi";
 import { useLivePolling } from "@/hooks/useLivePolling";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { useMatrixRatification } from "./hooks/useMatrixRatification";
 import MatrixDiffModal from "./components/MatrixDiffModal";
@@ -114,18 +114,21 @@ export default function DisciplinesPage() {
         { data: atomsData },
         { data: versionsData },
       ] = await Promise.all([
-        supabase.from("admin_disciplines").select("*").eq("organization_id", org.id).order("display_name"),
-        supabase.from("admin_matrix_rows").select("*").eq("organization_id", org.id).order("discipline"),
-        supabase.from("admin_library_atoms").select("*").eq("organization_id", org.id),
-        supabase.from("admin_library_versions").select("name, status, published_at")
-          .eq("organization_id", org.id).eq("status", "active")
-          .order("published_at", { ascending: false }).limit(1),
+        AdminApiService.list<Record<string, unknown>>("admin_disciplines", { eq: { organization_id: org.id }, orderColumn: "display_name", orderAscending: true }),
+        AdminApiService.list<Record<string, unknown>>("admin_matrix_rows", { eq: { organization_id: org.id }, orderColumn: "discipline", orderAscending: true }),
+        AdminApiService.list<AtomRow>("admin_library_atoms", { eq: { organization_id: org.id } }),
+        AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+          eq: { organization_id: org.id, status: "active" },
+          orderColumn: "published_at",
+          orderAscending: false,
+          limit: 1,
+        }),
       ]);
 
-      const disciplinesData = (discs || []) as Discipline[];
-      const matrixData = (matrixRows || []) as AffinityMatrixRow[];
+      const disciplinesData = (discs || []) as unknown as Discipline[];
+      const matrixData = (matrixRows || []) as unknown as AffinityMatrixRow[];
       const atoms = (atomsData || []) as AtomRow[];
-      const lastRatifiedVersion = (versionsData || [])[0]?.name || null;
+      const lastRatifiedVersion = (versionsData || [])[0]?.name ? String((versionsData || [])[0]?.name) : null;
 
       // ── Auto-generate audit checks ──
       const auditChecks: AuditCheck[] = [
@@ -213,15 +216,16 @@ export default function DisciplinesPage() {
     setBuildError(null);
     try {
       const [{ data: discs }, { data: atomsData }] = await Promise.all([
-        supabase.from("admin_disciplines").select("*").eq("organization_id", org.id),
-        supabase.from("admin_library_atoms").select("*").eq("organization_id", org.id),
+        AdminApiService.list<Record<string, unknown>>("admin_disciplines", { eq: { organization_id: org.id } }),
+        AdminApiService.list<AtomRow>("admin_library_atoms", { eq: { organization_id: org.id } }),
       ]);
 
-      await supabase.from("admin_matrix_rows").delete().eq("organization_id", org.id);
+      const { data: existingRows } = await AdminApiService.list<Record<string, unknown>>("admin_matrix_rows", { eq: { organization_id: org.id } });
+      await Promise.all(existingRows.map((row) => AdminApiService.delete("admin_matrix_rows", (row as Record<string, unknown>).id as string)));
 
       const rowMap = new Map<string, MatrixRowEntry>();
 
-      for (const d of (discs || []) as Discipline[]) {
+      for (const d of (discs || []) as unknown as Discipline[]) {
         if (d.status !== "active" && d.status !== "draft") continue;
         for (const [axis, correlations] of Object.entries(d.atom_correlations || {})) {
           for (const c of correlations as AtomCorrItem[]) {
@@ -255,8 +259,8 @@ export default function DisciplinesPage() {
 
       const newRows = Array.from(rowMap.values());
       if (newRows.length > 0) {
-        const { error: insertErr } = await supabase.from("admin_matrix_rows").insert(newRows);
-        if (insertErr) { setBuildError(insertErr.message); return; }
+        const { error: insertErr } = await AdminApiService.createMany("admin_matrix_rows", newRows);
+        if (insertErr) { setBuildError(insertErr); return; }
       }
       refresh();
     } catch (err) {
@@ -616,13 +620,13 @@ function AddDisciplineModal({ open, orgId, onClose, onCreated }: AddDisciplineMo
     if (!cleanSlug || cleanSlug.length < 2) { setError("Slug must be at least 2 characters."); return; }
     if (!displayName.trim()) { setError("Display name is required."); return; }
     setSaving(true);
-    const { error: insertErr } = await supabase.from("admin_disciplines").insert({
+    const { error: insertErr } = await AdminApiService.create("admin_disciplines", {
       slug: cleanSlug, display_name: displayName.trim(), status,
       document_version: DEFAULT_VERSION, first_principles_count: 0, anti_rules_count: 0,
       exemplar_count: 0, counter_example_count: 0, coverage_status: "thin",
       atom_correlations: {}, organization_id: orgId,
     });
-    if (insertErr) { setError(insertErr.message.includes("duplicate") ? "A discipline with that slug already exists." : insertErr.message); setSaving(false); return; }
+    if (insertErr) { setError(insertErr.includes("duplicate") ? "A discipline with that slug already exists." : insertErr); setSaving(false); return; }
     setSaving(false); reset(); onCreated();
   };
 

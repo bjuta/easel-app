@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { X, Loader2, BookOpen, FilePlus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 
 interface BuildDraftModalProps {
   open: boolean;
@@ -40,7 +41,7 @@ export default function BuildDraftModal({ open, orgId, activeVersionId, onClose,
     const newVersionId = crypto.randomUUID();
 
     // 1. Insert new draft version
-    const { error: insertErr } = await supabase.from("admin_library_versions").insert({
+    const { error: insertErr } = await AdminApiService.create("admin_library_versions", {
       id: newVersionId,
       name: draftName,
       status: "draft",
@@ -53,21 +54,19 @@ export default function BuildDraftModal({ open, orgId, activeVersionId, onClose,
     });
 
     if (insertErr) {
-      setError("Failed to create draft: " + insertErr.message);
+      setError("Failed to create draft: " + insertErr);
       setSubmitting(false);
       return;
     }
 
     // 2. Copy atoms from active version if requested
     if (copyFromActive && activeVersionId) {
-      const { data: atoms, error: atomsErr } = await supabase
-        .from("admin_library_atoms")
-        .select("*")
-        .eq("version_id", activeVersionId)
-        .eq("organization_id", orgId);
+      const { data: atoms, error: atomsErr } = await AdminApiService.list<Record<string, unknown>>("admin_library_atoms", {
+        eq: { version_id: activeVersionId, organization_id: orgId },
+      });
 
       if (atomsErr) {
-        setError("Draft created but failed to copy atoms: " + atomsErr.message);
+        setError("Draft created but failed to copy atoms: " + atomsErr);
         setSubmitting(false);
         onSuccess();
         handleClose();
@@ -86,9 +85,9 @@ export default function BuildDraftModal({ open, orgId, activeVersionId, onClose,
         const batchSize = 50;
         for (let i = 0; i < newAtoms.length; i += batchSize) {
           const batch = newAtoms.slice(i, i + batchSize);
-          const { error: batchErr } = await supabase.from("admin_library_atoms").insert(batch);
+          const { error: batchErr } = await AdminApiService.createMany("admin_library_atoms", batch);
           if (batchErr) {
-            setError(`Copied ${i} of ${newAtoms.length} atoms. Error: ${batchErr.message}`);
+            setError(`Copied ${i} of ${newAtoms.length} atoms. Error: ${batchErr}`);
             setSubmitting(false);
             onSuccess();
             handleClose();
@@ -97,11 +96,7 @@ export default function BuildDraftModal({ open, orgId, activeVersionId, onClose,
         }
 
         // Update atom_count on the draft
-        await supabase
-          .from("admin_library_versions")
-          .update({ atom_count: newAtoms.length })
-          .eq("id", newVersionId)
-          .eq("organization_id", orgId);
+        await AdminApiService.update("admin_library_versions", newVersionId, { atom_count: newAtoms.length });
       }
     }
 

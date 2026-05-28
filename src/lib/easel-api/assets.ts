@@ -35,7 +35,7 @@ export const AssetService = {
       let data = result.data || [];
       if (options.pipelineStage) data = data.filter((asset) => asset.pipeline_stage === options.pipelineStage);
       if (options.campaignId) data = data.filter((asset) => asset.campaign_id === options.campaignId);
-      if (options.folderId) data = data.filter((asset) => asset.folder_id === options.folderId);
+      if (options.folderId) data = data.filter((asset) => (asset as EaselAsset & { folder_id?: number }).folder_id === options.folderId);
       if (options.limit) data = data.slice(0, options.limit);
       return { ...result, data };
     } catch (err) {

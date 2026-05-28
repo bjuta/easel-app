@@ -19,6 +19,7 @@ import {
 } from "../components/AdminComponents";
 import { useLivePolling } from "@/hooks/useLivePolling";
 import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { useAdminSettings } from "../hooks/useAdminSettings";
 import { POLL_TEST_BENCH } from "../config/adminConstants";
@@ -105,17 +106,21 @@ export default function TestBenchPage() {
         { data: reviews },
         { data: goldenRuns },
       ] = await Promise.all([
-        supabase.from("admin_test_shadow_diffs").select("*").eq("organization_id", org.id).order("id"),
-        supabase.from("admin_test_harness").select("*").eq("id", 1).eq("organization_id", org.id).maybeSingle(),
-        supabase.from("admin_test_reviews").select("*").eq("organization_id", org.id).order("id"),
-        supabase.from("admin_golden_set_runs").select("*").eq("organization_id", org.id)
-          .order("created_at", { ascending: false }).limit(10),
+        AdminApiService.list<Record<string, unknown>>("admin_test_shadow_diffs", { eq: { organization_id: org.id }, orderColumn: "id", orderAscending: true }),
+        AdminApiService.list<Record<string, unknown>>("admin_test_harness", { eq: { id: 1, organization_id: org.id }, limit: 1 }),
+        AdminApiService.list<Record<string, unknown>>("admin_test_reviews", { eq: { organization_id: org.id }, orderColumn: "id", orderAscending: true }),
+        AdminApiService.list<Record<string, unknown>>("admin_golden_set_runs", {
+          eq: { organization_id: org.id },
+          orderColumn: "created_at",
+          orderAscending: false,
+          limit: 10,
+        }),
       ]);
       return {
-        diffs: (diffs || []) as ShadowDiff[],
-        harness: (harness || null) as HarnessResult | null,
-        reviews: (reviews || []) as ReviewItem[],
-        goldenRuns: (goldenRuns || []) as GoldenSetRun[],
+        diffs: (diffs || []) as unknown as ShadowDiff[],
+        harness: (harness?.[0] || null) as unknown as HarnessResult | null,
+        reviews: (reviews || []) as unknown as ReviewItem[],
+        goldenRuns: (goldenRuns || []) as unknown as GoldenSetRun[],
       };
     },
     intervalMs: POLL_TEST_BENCH,
@@ -141,13 +146,12 @@ export default function TestBenchPage() {
     setRunning(true);
     setRunError(null);
     try {
-      const { data: draftVersions } = await supabase
-        .from("admin_library_versions")
-        .select("id")
-        .eq("organization_id", org.id)
-        .eq("status", "draft")
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const { data: draftVersions } = await AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+        eq: { organization_id: org.id, status: "draft" },
+        orderColumn: "created_at",
+        orderAscending: false,
+        limit: 1,
+      });
 
       const draftVersion = draftVersions?.[0];
       if (!draftVersion) {

@@ -87,7 +87,7 @@ function useOrgsData() {
     load();
   }, [load]);
 
-  return { orgs, membersMap: {}, invitesMap: {}, loading, reload: load };
+  return { orgs, membersMap: {}, invitesMap: {}, loading, reload: load, setOrgs };
 }
 
 function normalizePlan(plan: string | null | undefined) {
@@ -115,15 +115,11 @@ export default function OrganizationsPage() {
 
 function OrgsPageContent() {
   const navigate = useNavigate();
-  const { setActiveOrganization, refreshOrgs } = useBrandConfig();
-  const { orgs, membersMap, invitesMap, loading, reload } = useOrgsData();
+  const { setActiveOrganization } = useBrandConfig();
+  const { orgs, membersMap, invitesMap, loading, reload, setOrgs } = useOrgsData();
   const [showCreate, setShowCreate] = useState(false);
   const [selectedOrg, setSelectedOrg] = useState<OrgWithMeta | null>(null);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    refreshOrgs?.();
-  }, [orgs, refreshOrgs]);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return orgs;
@@ -416,7 +412,27 @@ function OrgsPageContent() {
       </main>
 
       {/* Create modal */}
-      {showCreate && <CreateOrgModal onClose={() => setShowCreate(false)} onCreated={reload} />}
+      {showCreate && (
+        <CreateOrgModal
+          onClose={() => setShowCreate(false)}
+          onCreated={async (createdOrg) => {
+            if (createdOrg) {
+              const nextOrg = {
+                id: Number(createdOrg.id),
+                name: "name" in createdOrg ? String(createdOrg.name) : "New Organization",
+                slug: "slug" in createdOrg ? String(createdOrg.slug || "") : "",
+                plan: "plan" in createdOrg ? String(createdOrg.plan || "starter") : "starter",
+                status: "status" in createdOrg ? String(createdOrg.status || "active") : "active",
+                created_at: "created_at" in createdOrg ? String(createdOrg.created_at || new Date().toISOString()) : new Date().toISOString(),
+                my_role: "owner",
+                member_count: 1,
+                checklistPercent: undefined,
+              } as OrgWithMeta;
+              setOrgs((current) => current.some((org) => org.id === nextOrg.id) ? current : [nextOrg, ...current]);
+            }
+          }}
+        />
+      )}
 
       {/* Detail drawer */}
       {selectedOrg && (

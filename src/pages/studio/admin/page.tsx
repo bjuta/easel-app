@@ -33,7 +33,7 @@ import {
 import AvoidedTicketsWidget from "./components/AvoidedTicketsWidget";
 import ApiStatusDiagnostic from "./components/ApiStatusDiagnostic";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import {
   EXEMPLAR_FLOOR,
   COUNTER_EXAMPLE_FLOOR,
@@ -135,31 +135,30 @@ async function fetchComposerHealth(orgId: number): Promise<ComposerHealth> {
     learningRes,
     notificationsRes,
   ] = await Promise.all([
-    supabase.from("admin_disciplines").select("*").eq("organization_id", orgId),
-    supabase.from("admin_library_atoms").select("*").eq("organization_id", orgId),
-    supabase
-      .from("admin_library_versions")
-      .select("*")
-      .eq("organization_id", orgId)
-      .order("created_at", { ascending: false }),
-    supabase.from("admin_matrix_rows").select("*").eq("organization_id", orgId),
-    supabase
-      .from("admin_golden_set_runs")
-      .select("*")
-      .eq("organization_id", orgId)
-      .order("created_at", { ascending: false })
-      .limit(1),
-    supabase.from("admin_test_harness").select("*").eq("organization_id", orgId).maybeSingle(),
-    supabase.from("admin_test_shadow_diffs").select("*").eq("organization_id", orgId),
-    supabase.from("admin_rollout_phases").select("*").eq("organization_id", orgId).order("id"),
-    supabase.from("admin_learning_loop").select("*").eq("organization_id", orgId).maybeSingle(),
-    supabase
-      .from("admin_notifications")
-      .select("*")
-      .eq("organization_id", orgId)
-      .eq("read", false)
-      .order("created_at", { ascending: false })
-      .limit(20),
+    AdminApiService.list("admin_disciplines", { eq: { organization_id: orgId } }),
+    AdminApiService.list("admin_library_atoms", { eq: { organization_id: orgId } }),
+    AdminApiService.list("admin_library_versions", {
+      eq: { organization_id: orgId },
+      orderColumn: "created_at",
+      orderAscending: false,
+    }),
+    AdminApiService.list("admin_matrix_rows", { eq: { organization_id: orgId } }),
+    AdminApiService.list("admin_golden_set_runs", {
+      eq: { organization_id: orgId },
+      orderColumn: "created_at",
+      orderAscending: false,
+      limit: 1,
+    }),
+    AdminApiService.list("admin_test_harness", { eq: { organization_id: orgId }, limit: 1 }),
+    AdminApiService.list("admin_test_shadow_diffs", { eq: { organization_id: orgId } }),
+    AdminApiService.list("admin_rollout_phases", { eq: { organization_id: orgId }, orderColumn: "id", orderAscending: true }),
+    AdminApiService.list("admin_learning_loop", { eq: { organization_id: orgId }, limit: 1 }),
+    AdminApiService.list("admin_notifications", {
+      eq: { organization_id: orgId, read: false },
+      orderColumn: "created_at",
+      orderAscending: false,
+      limit: 20,
+    }),
   ]);
 
   const disciplines = (disciplinesRes.data || []) as Array<{
@@ -173,10 +172,10 @@ async function fetchComposerHealth(orgId: number): Promise<ComposerHealth> {
   const versions = versionsRes.data || [];
   const matrix = matrixRes.data || [];
   const goldenRuns = goldenRunsRes.data || [];
-  const harness = harnessRes.data;
+  const harness = (harnessRes.data?.[0] || null) as Record<string, unknown> | null;
   const shadowDiffs = shadowDiffsRes.data || [];
   const rollout = rolloutRes.data || [];
-  const learning = learningRes.data;
+  const learning = (learningRes.data?.[0] || null) as Record<string, unknown> | null;
   const notifications = notificationsRes.data || [];
 
   const activeDisciplines = disciplines.filter((d) => d.status === "active").length;
@@ -479,9 +478,9 @@ async function fetchComposerHealth(orgId: number): Promise<ComposerHealth> {
         : "not_run",
       harnessPassCount: harnessPass,
       harnessTotal,
-      activeVersion: activeVersion?.name || null,
-      draftVersion: draftVersion?.name || null,
-      rolloutPhase: readyPhase?.label?.replace(/_/g, " ") || "unknown",
+      activeVersion: activeVersion ? String((activeVersion as Record<string, unknown>).name || "") : null,
+      draftVersion: draftVersion ? String((draftVersion as Record<string, unknown>).name || "") : null,
+      rolloutPhase: readyPhase ? String((readyPhase as Record<string, unknown>).label || "").replace(/_/g, " ") : "unknown",
       telemetryEvents: (telemetry?.error_count ?? 0),
       privacyAuditPass: privacy?.pass ?? false,
       globalAggActive: globalAgg?.active ?? false,

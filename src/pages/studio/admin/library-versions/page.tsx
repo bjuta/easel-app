@@ -25,6 +25,7 @@ import {
 import type { PatternLibraryVersion, PatternAtom, VersionReadiness } from "@/lib/easelAdminApi";
 import { useLivePolling } from "@/hooks/useLivePolling";
 import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import {
   POLL_LIBRARY_VERSIONS,
@@ -76,13 +77,13 @@ export default function LibraryVersionsPage() {
   } = useLivePolling<PatternLibraryVersion[]>({
     fetcher: async () => {
       if (!org) return [];
-      const { data, error } = await supabase
-        .from("admin_library_versions")
-        .select("*")
-        .eq("organization_id", org.id)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as PatternLibraryVersion[];
+      const { data, error } = await AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+        eq: { organization_id: org.id },
+        orderColumn: "created_at",
+        orderAscending: false,
+      });
+      if (error) throw new Error(error);
+      return (data || []) as unknown as PatternLibraryVersion[];
     },
     intervalMs: POLL_LIBRARY_VERSIONS,
   });
@@ -101,28 +102,23 @@ export default function LibraryVersionsPage() {
       return;
     }
     setGoldenRunsLoading(true);
-    supabase
-      .from("admin_golden_set_runs")
-      .select("*")
-      .eq("version_id", draftVersion.id)
-      .eq("organization_id", org.id)
-      .order("created_at", { ascending: false })
-      .limit(5)
-      .then(({ data, error }) => {
-        setGoldenRunsLoading(false);
-        if (!error) setGoldenRuns((data || []) as unknown as GoldenSetRun[]);
-      });
+    AdminApiService.list<Record<string, unknown>>("admin_golden_set_runs", {
+      eq: { version_id: draftVersion.id, organization_id: org.id },
+      orderColumn: "created_at",
+      orderAscending: false,
+      limit: 5,
+    }).then(({ data, error }) => {
+      setGoldenRunsLoading(false);
+      if (!error) setGoldenRuns((data || []) as unknown as GoldenSetRun[]);
+    });
   }, [draftVersion?.id, org?.id]);
 
   // Load browser atoms when version selected
   useEffect(() => {
     if (!selectedVersion || !org) return;
-    supabase
-      .from("admin_library_atoms")
-      .select("*")
-      .eq("version_id", selectedVersion)
-      .eq("organization_id", org.id)
-      .then(({ data }) => setBrowserAtoms((data || []) as PatternAtom[]));
+    AdminApiService.list<Record<string, unknown>>("admin_library_atoms", {
+      eq: { version_id: selectedVersion, organization_id: org.id },
+    }).then(({ data }) => setBrowserAtoms((data || []) as unknown as PatternAtom[]));
   }, [selectedVersion, org]);
 
   // Compute readiness from version data and golden set runs
@@ -217,14 +213,12 @@ export default function LibraryVersionsPage() {
         setGoldenRunError(result.error || `HTTP ${resp.status}`);
       } else {
         // Refresh golden runs and versions
-        supabase
-          .from("admin_golden_set_runs")
-          .select("*")
-          .eq("version_id", draftVersion.id)
-          .eq("organization_id", org.id)
-          .order("created_at", { ascending: false })
-          .limit(5)
-          .then(({ data }) => setGoldenRuns((data || []) as unknown as GoldenSetRun[]));
+        AdminApiService.list<Record<string, unknown>>("admin_golden_set_runs", {
+          eq: { version_id: draftVersion.id, organization_id: org.id },
+          orderColumn: "created_at",
+          orderAscending: false,
+          limit: 5,
+        }).then(({ data }) => setGoldenRuns((data || []) as unknown as GoldenSetRun[]));
         refresh();
       }
     } catch (err: any) {
@@ -697,17 +691,12 @@ export default function LibraryVersionsPage() {
           if (!promoteTarget || !org) return;
           const currentActive = versions.find((v) => v.status === "active");
           if (currentActive) {
-            await supabase
-              .from("admin_library_versions")
-              .update({ status: "archived" })
-              .eq("id", currentActive.id)
-              .eq("organization_id", org.id);
+            await AdminApiService.update("admin_library_versions", currentActive.id, { status: "archived" });
           }
-          await supabase
-            .from("admin_library_versions")
-            .update({ status: "active", published_at: new Date().toISOString() })
-            .eq("id", promoteTarget.id)
-            .eq("organization_id", org.id);
+          await AdminApiService.update("admin_library_versions", promoteTarget.id, {
+            status: "active",
+            published_at: new Date().toISOString(),
+          });
           setPromoteTarget(null);
           refresh();
         }}

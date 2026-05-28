@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import SCHOOL_ATOMS from "@/pages/studio/admin/design-library/lib/schoolAtoms";
 
 export interface SpecimenAtom {
@@ -78,16 +78,13 @@ export function useApprovedSpecimens() {
     setLoading(true);
     setError(null);
 
-    const { data, error: dbError } = await supabase
-      .from("admin_specimens")
-      .select(
-        "id, title, primary_discipline, format, extracted_atoms, corrected_atoms, layout_family, preview_url"
-      )
-      .eq("status", "approved")
-      .eq("founder_review_status", "approved");
+    const { data, error: dbError } = await AdminApiService.list<Record<string, unknown>>(
+      "admin_specimens",
+      { eq: { status: "approved", founder_review_status: "approved" } }
+    );
 
     if (dbError) {
-      setError(dbError.message);
+      setError(dbError);
       setLoading(false);
       return;
     }

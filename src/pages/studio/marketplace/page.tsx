@@ -14,7 +14,7 @@ import {
   TrendingUp,
   Layers,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { getSchoolColor } from "@/pages/studio/admin/design-library/lib/schoolAtoms";
 import {
   formatPriceFactors,
@@ -223,13 +223,13 @@ export default function MarketplacePage() {
   useEffect(() => {
     async function loadListings() {
       setLoading(true);
-      const { data } = await supabase
-        .from("admin_specimens")
-        .select("*")
-        .eq("marketplace_status", "listed")
-        .order("marketplace_listed_at", { ascending: false });
+      const { data } = await AdminApiService.list<Record<string, unknown>>("admin_specimens", {
+        eq: { marketplace_status: "listed" },
+        orderColumn: "marketplace_listed_at",
+        orderAscending: false,
+      });
 
-      setItems((data || []) as MarketplaceItem[]);
+      setItems((data || []) as unknown as MarketplaceItem[]);
       setLoading(false);
     }
     loadListings();

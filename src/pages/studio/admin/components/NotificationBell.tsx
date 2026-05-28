@@ -10,7 +10,7 @@ import {
   Clock,
   Settings,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 
 interface AdminNotification {
@@ -78,13 +78,12 @@ export default function NotificationBell() {
     setLoading(true);
 
     // Unread notifications scoped to org
-    const { data: notifs } = await supabase
-      .from("admin_notifications")
-      .select("*")
-      .eq("organization_id", org.id)
-      .eq("read", false)
-      .order("created_at", { ascending: false })
-      .limit(20);
+    const { data: notifs } = await AdminApiService.list<AdminNotification>("admin_notifications", {
+      eq: { organization_id: org.id, read: false },
+      orderColumn: "created_at",
+      orderAscending: false,
+      limit: 20,
+    });
 
     const fresh = notifs || [];
     // Detect new unread notifications for toast
@@ -102,13 +101,11 @@ export default function NotificationBell() {
     const detectedIssues: SystemIssue[] = [];
 
     // Specimens with coverage warnings
-    const { data: warningSpecimens } = await supabase
-      .from("admin_specimens")
-      .select("id, coverage_warnings")
-      .eq("organization_id", org.id)
-      .not("coverage_warnings", "is", null)
-      .neq("coverage_warnings", "[]");
-    const warnCount = (warningSpecimens || []).length;
+    const { data: warningSpecimens } = await AdminApiService.list<Record<string, unknown>>("admin_specimens", {
+      eq: { organization_id: org.id },
+    });
+    const warningSpecimenRows = (warningSpecimens || []).filter((specimen) => Array.isArray(specimen.coverage_warnings) && specimen.coverage_warnings.length > 0);
+    const warnCount = warningSpecimenRows.length;
     if (warnCount > 0) {
       detectedIssues.push({
         module: "design-library",
@@ -119,11 +116,10 @@ export default function NotificationBell() {
     }
 
     // Shadow diffs with blocker severity
-    const { data: blockers } = await supabase
-      .from("admin_test_shadow_diffs")
-      .select("id")
-      .eq("organization_id", org.id)
-      .in("severity", ["blocker", "critical"]);
+    const { data: allDiffs } = await AdminApiService.list<Record<string, unknown>>("admin_test_shadow_diffs", {
+      eq: { organization_id: org.id },
+    });
+    const blockers = (allDiffs || []).filter((diff) => ["blocker", "critical"].includes(String(diff.severity)));
     const diffCount = (blockers || []).length;
     if (diffCount > 0) {
       detectedIssues.push({
@@ -135,32 +131,33 @@ export default function NotificationBell() {
     }
 
     // Rollout phases with health watch / blocked
-    const { data: rolloutIssues } = await supabase
-      .from("admin_rollout_phases")
-      .select("id, label, health, checks")
-      .eq("organization_id", org.id)
-      .or("health.eq.watch,health.eq.rollback_recommended,health.eq.blocked");
+    const { data: rolloutRows } = await AdminApiService.list<Record<string, unknown>>("admin_rollout_phases", {
+      eq: { organization_id: org.id },
+    });
+    const rolloutIssues = (rolloutRows || []).filter((phase) =>
+      ["watch", "rollback_recommended", "blocked"].includes(String(phase.health))
+    );
     (rolloutIssues || []).forEach((phase) => {
-      const failedChecks = (phase.checks || []).filter(
+      const failedChecks = (Array.isArray(phase.checks) ? phase.checks : []).filter(
         (c: { status?: string }) => c.status === "fail" || c.status === "warning"
       );
-      if (failedChecks.length > 0 || ["watch", "rollback_recommended", "blocked"].includes(phase.health)) {
+      const phaseHealth = String(phase.health);
+      if (failedChecks.length > 0 || ["watch", "rollback_recommended", "blocked"].includes(phaseHealth)) {
         detectedIssues.push({
           module: "runtime-rollout",
-          type: phase.health === "blocked" ? "blocker" : "warning",
-          message: `${phase.label}: ${failedChecks.length > 0 ? failedChecks.length + " check(s) flagged" : "health is " + phase.health}`,
+          type: phaseHealth === "blocked" ? "blocker" : "warning",
+          message: `${String(phase.label)}: ${failedChecks.length > 0 ? failedChecks.length + " check(s) flagged" : "health is " + phaseHealth}`,
           count: 1,
         });
       }
     });
 
     // Learning loop blockers
-    const { data: loop } = await supabase
-      .from("admin_learning_loop")
-      .select("blockers")
-      .eq("id", 1)
-      .eq("organization_id", org.id)
-      .maybeSingle();
+    const { data: loops } = await AdminApiService.list<Record<string, unknown>>("admin_learning_loop", {
+      eq: { id: 1, organization_id: org.id },
+      limit: 1,
+    });
+    const loop = loops[0];
     if (loop?.blockers) {
       const loopBlockers = (loop.blockers as Array<{ status?: string; severity?: string }>).filter(
         (b) => b.status === "fail" || b.severity === "blocker"
@@ -196,41 +193,8 @@ export default function NotificationBell() {
     return () => clearInterval(interval);
   }, [fetchData]);
 
-  // Real-time subscription for instant notification updates
-  useEffect(() => {
-    if (!org) return;
-
-    const channel = supabase
-      .channel(`admin-notifications-${org.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "admin_notifications",
-          filter: `organization_id=eq.${org.id}`,
-        },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            const newNotif = payload.new as AdminNotification;
-            if (!newNotif.read) {
-              pushToast(newNotif);
-              setNotifications((prev) => {
-                if (prev.some((n) => n.id === newNotif.id)) return prev;
-                return [newNotif, ...prev].slice(0, 20);
-              });
-            }
-          } else {
-            fetchData();
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [org, fetchData, pushToast]);
+  // Notifications refresh through the Easel API poller above. Direct Supabase
+  // realtime subscriptions are intentionally disabled for production data.
 
   // Cleanup toasts on unmount
   useEffect(() => {
@@ -251,7 +215,7 @@ export default function NotificationBell() {
   }, [open]);
 
   const markRead = async (id: number) => {
-    await supabase.from("admin_notifications").update({ read: true }).eq("id", id);
+    await AdminApiService.update("admin_notifications", id, { read: true });
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
@@ -433,10 +397,7 @@ export default function NotificationBell() {
               <button
                 onClick={async () => {
                   const ids = notifications.map((n) => n.id);
-                  await supabase
-                    .from("admin_notifications")
-                    .update({ read: true })
-                    .in("id", ids);
+                  await Promise.all(ids.map((id) => AdminApiService.update("admin_notifications", id, { read: true })));
                   setNotifications([]);
                 }}
                 className="w-full text-center text-[10px] font-inter text-metadata-grey hover:text-ink-black transition-colors"
