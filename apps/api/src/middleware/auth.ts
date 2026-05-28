@@ -1,5 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { appEnv } from '../config/env.js';
+import { resolveGlobalRole } from '../services/authz.js';
 
 function parseJwtPayload(token: string): Record<string, unknown> | null {
   const parts = token.split('.');
@@ -35,20 +36,13 @@ export async function authMiddleware(request: FastifyRequest, reply: FastifyRepl
       return;
     }
 
-    if (!appEnv.AUTH_REQUIRED) {
-      request.user = {
-        userId: String(payload.sub),
-        email: typeof payload.email === 'string' ? payload.email : null,
-        globalRole: typeof payload.global_role === 'string' ? payload.global_role : null,
-        organizationId: (request.headers['x-organization-id'] as string) ?? null,
-      };
-      return;
-    }
+    const email = typeof payload.email === 'string' ? payload.email : null;
+    const globalRole = resolveGlobalRole(email, typeof payload.global_role === 'string' ? payload.global_role : null);
 
     request.user = {
       userId: String(payload.sub),
-      email: typeof payload.email === 'string' ? payload.email : null,
-      globalRole: typeof payload.global_role === 'string' ? payload.global_role : null,
+      email,
+      globalRole,
       organizationId: (request.headers['x-organization-id'] as string) ?? null,
     };
   }

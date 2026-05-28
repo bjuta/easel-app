@@ -37,7 +37,8 @@ const envSchema = z.object({
   AUTH_REQUIRED: z.unknown().optional(),
   SUPABASE_URL: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
-  SUPABASE_JWT_SECRET: z.string().optional().default('')
+  SUPABASE_JWT_SECRET: z.string().optional().default(''),
+  PRODUCT_OWNER_EMAILS: z.string().optional().default('')
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -61,7 +62,8 @@ export const appEnv = {
   ...env,
   SERVICE_NAME: 'easel-api',
   VERSION: '0.1.0',
-  allowedOrigins: env.API_ALLOWED_ORIGINS.split(',').map((item) => item.trim()).filter(Boolean)
+  allowedOrigins: env.API_ALLOWED_ORIGINS.split(',').map((item) => item.trim()).filter(Boolean),
+  productOwnerEmails: env.PRODUCT_OWNER_EMAILS.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean)
 };
 
 export type AppEnv = typeof appEnv;
