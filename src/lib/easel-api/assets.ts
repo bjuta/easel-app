@@ -25,30 +25,16 @@ export const AssetService = {
       folderId?: number;
     } = {}
   ): Promise<ApiListResult<EaselAsset>> {
-    if (HTTP_ENABLED) {
-      return getAssetsHttp(orgId);
-    }
-
-    const eq: Record<string, string | number | boolean | null> = {
-      organization_id: orgId,
-    };
-    if (options.pipelineStage) eq.pipeline_stage = options.pipelineStage;
-    if (options.campaignId) eq.campaign_id = options.campaignId;
-    if (options.folderId) eq.folder_id = options.folderId;
-
-    return easelClient.list<EaselAsset>("studio_assets", {
-      eq,
-      orderColumn: "updated_at",
-      orderAscending: false,
-      limit: options.limit,
-    });
+    const result = await getAssetsHttp(orgId);
+    let data = result.data || [];
+    if (options.pipelineStage) data = data.filter((asset) => asset.pipeline_stage === options.pipelineStage);
+    if (options.campaignId) data = data.filter((asset) => asset.campaign_id === options.campaignId);
+    if (options.limit) data = data.slice(0, options.limit);
+    return { ...result, data };
   },
 
   async getAsset(assetId: number): Promise<ApiResult<EaselAsset>> {
-    if (HTTP_ENABLED) {
-      return getAssetHttp(assetId);
-    }
-    return easelClient.get<EaselAsset>("studio_assets", assetId);
+    return getAssetHttp(assetId);
   },
 
   async createAsset(data: {
@@ -59,54 +45,25 @@ export const AssetService = {
     template_family?: string;
     pipeline_stage?: PipelineStage;
   }): Promise<ApiResult<EaselAsset>> {
-    if (HTTP_ENABLED) {
-      return createAssetHttp(data);
-    }
-
-    return easelClient.create<EaselAsset>("studio_assets", {
-      ...data,
-      format: data.format || "feed",
-      template_family: data.template_family || "feed",
-      pipeline_stage: data.pipeline_stage || "draft",
-      approval_status: "pending",
-      quality_status: "draft",
-      version_number: 1,
-      locked_fields: [],
-      item_images: [],
-      copy_headline: data.title,
-      copy_subline: "",
-    });
+    return createAssetHttp(data);
   },
 
   async updateAsset(
     assetId: number,
     data: Partial<EaselAsset>
   ): Promise<ApiResult<EaselAsset>> {
-    if (HTTP_ENABLED) {
-      return updateAssetHttp(assetId, data);
-    }
-
-    return easelClient.update<EaselAsset>(
-      "studio_assets",
-      assetId,
-      data as Record<string, unknown>
-    );
+    return updateAssetHttp(assetId, data);
   },
 
   async deleteAsset(assetId: number): Promise<ApiResult<null>> {
-    if (HTTP_ENABLED) {
-      return deleteAssetHttp(assetId);
-    }
-    return easelClient.delete("studio_assets", assetId);
+    return deleteAssetHttp(assetId);
   },
 
   async moveToPipelineStage(
     assetId: number,
     stage: PipelineStage
   ): Promise<ApiResult<EaselAsset>> {
-    return easelClient.update<EaselAsset>("studio_assets", assetId, {
-      pipeline_stage: stage,
-    });
+    return this.updateAsset(assetId, { pipeline_stage: stage } as Partial<EaselAsset>);
   },
 
   async updateApprovalStatus(
@@ -119,7 +76,7 @@ export const AssetService = {
     if (status === "approved") {
       payload.pipeline_stage = "approved";
     }
-    return easelClient.update<EaselAsset>("studio_assets", assetId, payload);
+    return this.updateAsset(assetId, payload as Partial<EaselAsset>);
   },
 
   // === Asset Versions ===
@@ -267,35 +224,29 @@ export const AssetService = {
     requesterId: string,
     notes?: string
   ): Promise<ApiResult<EaselApprovalRequest>> {
-    // Move asset to review
-    await easelClient.update("studio_assets", assetId, {
+    await this.updateAsset(assetId, {
       pipeline_stage: "review",
       approval_status: "in_review",
-    });
+    } as Partial<EaselAsset>);
 
-    return easelClient.create<EaselApprovalRequest>(
-      "studio_approval_requests",
-      {
-        organization_id: orgId,
-        asset_id: assetId,
-        requester_id: requesterId,
-        status: "pending",
-        notes: notes || null,
-      }
-    );
+    void orgId;
+    void requesterId;
+    void notes;
+    return {
+      data: null,
+      error: "Approval-request persistence is unavailable until an Easel API endpoint is ready.",
+    };
   },
 
   async approveAsset(
     requestId: number,
     assetId: number
   ): Promise<ApiResult<EaselAsset>> {
-    await easelClient.update("studio_approval_requests", requestId, {
-      status: "approved",
-    });
-    return easelClient.update<EaselAsset>("studio_assets", assetId, {
+    void requestId;
+    return this.updateAsset(assetId, {
       pipeline_stage: "approved",
       approval_status: "approved",
-    });
+    } as Partial<EaselAsset>);
   },
 
   async rejectAsset(
@@ -303,14 +254,11 @@ export const AssetService = {
     assetId: number,
     reason: string
   ): Promise<ApiResult<EaselAsset>> {
-    await easelClient.update("studio_approval_requests", requestId, {
-      status: "rejected",
-      notes: reason,
-    });
-    return easelClient.update<EaselAsset>("studio_assets", assetId, {
+    void requestId;
+    return this.updateAsset(assetId, {
       approval_status: "rejected",
       rejection_reason: reason,
-    });
+    } as Partial<EaselAsset>);
   },
 
   // === Notification ===
@@ -319,20 +267,19 @@ export const AssetService = {
     orgId: number,
     userId: string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_notifications", {
-      eq: { organization_id: orgId, user_id: userId },
-      orderColumn: "created_at",
-      orderAscending: false,
-      limit: 50,
-    });
+    void orgId;
+    void userId;
+    return { data: [], error: null, count: 0 };
   },
 
   async markNotificationRead(
     notificationId: number
   ): Promise<ApiResult<Record<string, unknown>>> {
-    return easelClient.update("studio_notifications", notificationId, {
-      read: true,
-    });
+    void notificationId;
+    return {
+      data: null,
+      error: "Notification persistence is unavailable until an Easel API endpoint is ready.",
+    };
   },
 };
 

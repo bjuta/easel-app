@@ -1,11 +1,9 @@
 export const easelApiConfig = {
   appUrl: import.meta.env.VITE_EASEL_APP_URL || "http://localhost:3000",
   apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || "http://localhost:4000",
-  transport: import.meta.env.VITE_EASEL_API_TRANSPORT || "supabase",
-  isHttpTransport: import.meta.env.VITE_EASEL_API_TRANSPORT === "http",
-  isSupabaseTransport:
-    !import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT === "supabase",
+  transport: "http",
+  isHttpTransport: true,
+  isSupabaseTransport: false,
 
   // Per-service transport flags — "http" to route to external API, default "supabase"
   organizationsTransport:
@@ -13,16 +11,12 @@ export const easelApiConfig = {
     import.meta.env.VITE_EASEL_API_TRANSPORT ||
     "supabase",
   isOrganizationsHttp: true, // FORCED: Organizations must always use HTTP API, never Supabase
-  brandsTransport:
-    import.meta.env.VITE_EASEL_BRANDS_TRANSPORT || "supabase",
-  isBrandsHttp:
-    import.meta.env.VITE_EASEL_BRANDS_TRANSPORT === "http",
-  brandSourcesTransport:
-    import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT || "supabase",
-  isBrandSourcesHttp:
-    import.meta.env.VITE_EASEL_BRAND_SOURCES_TRANSPORT === "http",
-  assetsTransport: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT || "supabase",
-  isAssetsHttp: import.meta.env.VITE_EASEL_ASSETS_TRANSPORT === "http",
+  brandsTransport: "http",
+  isBrandsHttp: true,
+  brandSourcesTransport: "http",
+  isBrandSourcesHttp: true,
+  assetsTransport: "http",
+  isAssetsHttp: true,
   designSchoolsTransport:
     import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
     import.meta.env.VITE_EASEL_API_TRANSPORT ||
@@ -43,14 +37,8 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
-  campaignsTransport:
-    import.meta.env.VITE_EASEL_CAMPAIGNS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isCampaignsHttp:
-    (import.meta.env.VITE_EASEL_CAMPAIGNS_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
+  campaignsTransport: "http",
+  isCampaignsHttp: true,
   generationJobsTransport:
     import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
     import.meta.env.VITE_EASEL_API_TRANSPORT ||

@@ -1,7 +1,25 @@
 import { supabase, checkDbReachable } from "@/lib/supabase";
 import type { ApiResult, ApiListResult } from "./types";
 
+const FRONTEND_SUPABASE_PRODUCT_TABLES = new Set([
+  "profiles",
+  "studio_connectors",
+  "studio_asset_packs",
+  "studio_assets",
+  "studio_notifications",
+  "studio_organization_members",
+  "studio_onboarding_checklists",
+  "studio_brand_configs",
+]);
+
+const PRODUCT_TABLE_MESSAGE =
+  "Product data must be loaded through Easel API endpoints, not Supabase tables.";
+
 class EaselApiClient {
+  private isBlockedProductTable(table: string): boolean {
+    return FRONTEND_SUPABASE_PRODUCT_TABLES.has(table);
+  }
+
   private ensureDb = async (): Promise<boolean> => {
     return checkDbReachable();
   };
@@ -13,6 +31,7 @@ class EaselApiClient {
     id: number | string,
     columns = "*"
   ): Promise<ApiResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -36,6 +55,7 @@ class EaselApiClient {
       limit?: number;
     } = {}
   ): Promise<ApiListResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: [], error: null, count: 0 };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: [], error: "Database unreachable" };
 
@@ -65,6 +85,7 @@ class EaselApiClient {
     table: string,
     payload: Record<string, unknown> | Record<string, unknown>[]
   ): Promise<ApiResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -82,6 +103,7 @@ class EaselApiClient {
     table: string,
     payload: Record<string, unknown>[]
   ): Promise<ApiListResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: [], error: PRODUCT_TABLE_MESSAGE, count: 0 };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: [], error: "Database unreachable" };
 
@@ -99,6 +121,7 @@ class EaselApiClient {
     id: number | string,
     payload: Record<string, unknown>
   ): Promise<ApiResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -118,6 +141,7 @@ class EaselApiClient {
     eq: Record<string, string | number | boolean | null>,
     payload: Record<string, unknown>
   ): Promise<ApiResult<T>> {
+    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -139,6 +163,7 @@ class EaselApiClient {
     table: string,
     id: number | string
   ): Promise<ApiResult<null>> {
+    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 

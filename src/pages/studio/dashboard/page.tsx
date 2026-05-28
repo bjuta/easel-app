@@ -26,7 +26,6 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useWorkspacePreset } from "@/hooks/useWorkspacePreset";
@@ -36,37 +35,17 @@ import UpgradeBanner from "@/components/feature/UpgradeBanner";
 import ConfettiCelebration from "@/components/feature/ConfettiCelebration";
 import PresenceWidget from "./components/PresenceWidget";
 import DraftManagerPanel from "./components/DraftManagerPanel";
-import { OrganizationService } from "@/lib/easel-api";
+import { AssetService, BrandSourceService, CampaignService } from "@/lib/easel-api";
+import { apiFetch } from "@/lib/easel-api/http";
+import type { EaselAsset, EaselCampaign } from "@/lib/easel-api/types";
 
-interface StudioAsset {
-  id: number;
-  title: string;
-  entity_type: string;
-  template_family: string;
-  color_mode: string;
-  approval_status: string;
-  quality_status: string;
-  updated_at: string;
-  copy_headline: string;
-  format: string;
-  image_url: string;
-  version_number: number;
-  organization_id?: number;
-}
+type StudioAsset = EaselAsset & {
+  entity_type?: string;
+  color_mode?: string;
+  image_url?: string;
+};
 
-interface StudioCampaign {
-  id: number;
-  name: string;
-  description: string;
-  status: string;
-  created_at: string;
-  organization_id?: number;
-}
-
-interface AssetCount {
-  campaign_id: number;
-  count: number;
-}
+type StudioCampaign = EaselCampaign;
 
 interface AssetPack {
   id: number;
@@ -154,49 +133,39 @@ function DashboardContent() {
     }, 600);
   }, []);
 
-  // Fetch profile flags from Supabase for persistent onboarding state
+  // Fetch session/profile-shaped state from /v1/me only. Product profile flags are
+  // local and non-blocking until a dedicated Easel API profile endpoint exists.
   useEffect(() => {
-    async function loadProfile() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setProfileLoaded(true);
-        return;
+    let mounted = true;
+    async function loadSessionState() {
+      try {
+        await apiFetch<{ data: unknown }>("/v1/me");
+      } catch {
+        // Non-fatal: auth guard owns redirects; dashboard can still render safe local state.
+      } finally {
+        if (mounted) setProfileLoaded(true);
       }
-      const { data } = await supabase
-        .from("profiles")
-        .select("onboarding_completed, welcome_banner_shown")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (data) {
-        setOnboardingCompleted(!!data.onboarding_completed);
-        // If already fully onboarded, skip welcome banner entirely
-        if (data.onboarding_completed) {
-          setShowWelcome(false);
-          localStorage.removeItem("easel_welcome_pending");
-        }
-      }
-      setProfileLoaded(true);
     }
-    loadProfile();
+    loadSessionState();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
-    // One-time welcome banner after first email verification
+    // One-time welcome banner after first email verification. Persist locally only
+    // until product-profile persistence is exposed through the Easel API.
     if (!profileLoaded || onboardingCompleted) return;
     const pending = localStorage.getItem("easel_welcome_pending");
     if (pending === "true") {
       setShowWelcome(true);
       localStorage.removeItem("easel_welcome_pending");
-      // Persist that banner was shown
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        if (user) {
-          supabase.from("profiles").update({ welcome_banner_shown: true }).eq("id", user.id);
-        }
-      });
+      localStorage.setItem("easel_welcome_shown", "true");
     }
   }, [profileLoaded, onboardingCompleted]);
 
-  // Persist onboarding completion to Supabase when all 3 steps are done
+  // Mark onboarding complete locally when all 3 steps are done. Do not fake backend
+  // persistence: the UI remains non-blocking until an Easel API endpoint exists.
   useEffect(() => {
     if (
       !onboardingCompleted &&
@@ -205,70 +174,7 @@ function DashboardContent() {
       onboardingProgress.hasAsset
     ) {
       setOnboardingCompleted(true);
-      supabase.auth.getUser().then(async ({ data: { user } }) => {
-        if (!user) return;
-
-        // Mark onboarding as completed
-        await supabase
-          .from("profiles")
-          .update({ onboarding_completed: true })
-          .eq("id", user.id);
-
-        // Send welcome email if not already sent
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("welcome_email_sent")
-          .eq("id", user.id)
-          .maybeSingle();
-
-        if (!profile?.welcome_email_sent && user.email) {
-          const { data: orgData } = await supabase
-            .from("studio_organization_members")
-            .select("organization_id")
-            .eq("user_id", user.id)
-            .limit(1)
-            .maybeSingle();
-
-          const orgId = (orgData as unknown as { organization_id?: number })?.organization_id;
-          let orgName = "your workspace";
-          if (orgId) {
-            const { data: fetchedOrg } = await OrganizationService.getOrganization(orgId);
-            if (fetchedOrg) orgName = fetchedOrg.name;
-          }
-
-          // Fetch most recent asset for deep-link
-          let recentAssetId: number | undefined;
-          let recentAssetTitle: string | undefined;
-          if (orgId) {
-            const { data: recentAsset } = await supabase
-              .from("studio_assets")
-              .select("id, title, copy_headline")
-              .eq("organization_id", orgId)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-            if (recentAsset) {
-              recentAssetId = recentAsset.id;
-              recentAssetTitle = recentAsset.copy_headline || recentAsset.title || undefined;
-            }
-          }
-
-          await supabase.from("studio_email_digest_queue").insert({
-            user_id: user.id,
-            recipient_email: user.email,
-            type: "welcome",
-            subject: "Welcome to Easel",
-            html_body: `Your Easel studio is fully set up and ready to go. You have created your organization, connected a content source, and built your first brand asset. Open the studio to keep creating.`,
-            context: { org_name: orgName, recent_asset_id: recentAssetId, recent_asset_title: recentAssetTitle },
-            scheduled_at: new Date().toISOString(),
-          });
-
-          await supabase
-            .from("profiles")
-            .update({ welcome_email_sent: true })
-            .eq("id", user.id);
-        }
-      });
+      localStorage.setItem("easel_onboarding_completed", "true");
     }
   }, [onboardingProgress.hasOrg, onboardingProgress.hasSource, onboardingProgress.hasAsset, onboardingCompleted]);
   useEffect(() => {
@@ -279,27 +185,29 @@ function DashboardContent() {
     return () => clearTimeout(timer);
   }, [showWelcome, welcomeFading, dismissWelcome]);
 
-  // Fetch onboarding progress for stepper
+  // Fetch onboarding progress for stepper from Easel API endpoints only.
   useEffect(() => {
+    let cancelled = false;
     async function checkProgress() {
       const hasOrg = !!organizationId;
       let hasSource = false;
       let hasAsset = false;
+
       if (organizationId) {
-        const { count: sourceCount } = await supabase
-          .from("studio_connectors")
-          .select("*", { count: "exact", head: true })
-          .eq("organization_id", organizationId);
-        hasSource = (sourceCount || 0) > 0;
-        const { count: assetCount } = await supabase
-          .from("studio_assets")
-          .select("*", { count: "exact", head: true })
-          .eq("organization_id", organizationId);
-        hasAsset = (assetCount || 0) > 0;
+        const [connectorsResult, assetsResult] = await Promise.all([
+          BrandSourceService.getConnectors(organizationId),
+          AssetService.getAssets(organizationId, { limit: 1 }),
+        ]);
+        hasSource = (connectorsResult.data || []).length > 0;
+        hasAsset = (assetsResult.data || []).length > 0;
       }
-      setOnboardingProgress({ hasOrg, hasSource, hasAsset });
+
+      if (!cancelled) setOnboardingProgress({ hasOrg, hasSource, hasAsset });
     }
     checkProgress();
+    return () => {
+      cancelled = true;
+    };
   }, [organizationId]);
 
   // Celebrate when user completes the third onboarding step
@@ -318,95 +226,52 @@ function DashboardContent() {
   }, [onboardingProgress.hasAsset]);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchData() {
       setLoading(true);
 
-      // Only fetch org-scoped data when an org is selected
-      const hasOrg = !!organizationId;
-
-      const { data: packsData } = await supabase
-        .from("studio_asset_packs")
-        .select("*")
-        .eq("status", "active")
-        .order("created_at", { ascending: true });
-
-      if (!hasOrg) {
-        setAssets([]);
-        setCampaigns([]);
-        setAssetCounts({});
-        setPacks(packsData || []);
-        setStats({ total: 0, draft: 0, approved: 0, exported: 0 });
-        setLoading(false);
+      if (!organizationId) {
+        if (!cancelled) {
+          setAssets([]);
+          setCampaigns([]);
+          setAssetCounts({});
+          setPacks([]);
+          setStats({ total: 0, draft: 0, approved: 0, exported: 0 });
+          setLoading(false);
+        }
         return;
       }
 
-      const { data: assetsData } = await supabase
-        .from("studio_assets")
-        .select("*")
-        .eq("organization_id", organizationId)
-        .order("updated_at", { ascending: false })
-        .limit(8);
+      const [assetsResult, campaignsResult] = await Promise.all([
+        AssetService.getAssets(organizationId, { limit: 8 }),
+        CampaignService.getCampaigns(organizationId),
+      ]);
 
-      const { data: campaignsData } = await supabase
-        .from("studio_campaigns")
-        .select("*")
-        .eq("organization_id", organizationId)
-        .order("created_at", { ascending: false })
-        .limit(4);
-
-      const { count: totalCount } = await supabase
-        .from("studio_assets")
-        .select("*", { count: "exact", head: true })
-        .eq("organization_id", organizationId);
-
-      const { count: draftCount } = await supabase
-        .from("studio_assets")
-        .select("*", { count: "exact", head: true })
-        .eq("organization_id", organizationId)
-        .eq("approval_status", "draft");
-
-      const { count: approvedCount } = await supabase
-        .from("studio_assets")
-        .select("*", { count: "exact", head: true })
-        .eq("organization_id", organizationId)
-        .eq("approval_status", "approved");
-
-      const { count: exportedCount } = await supabase
-        .from("studio_assets")
-        .select("*", { count: "exact", head: true })
-        .eq("organization_id", organizationId)
-        .eq("approval_status", "exported");
-
-      // Fetch asset counts per campaign scoped to this org
-      const campaignList = campaignsData || [];
-      let counts: Record<number, number> = {};
-      if (campaignList.length > 0) {
-        const { data: countData } = await supabase
-          .from("studio_assets")
-          .select("campaign_id, id")
-          .eq("organization_id", organizationId)
-          .not("campaign_id", "is", null);
-        campaignList.forEach((c) => (counts[c.id] = 0));
-        (countData || []).forEach((a) => {
-          if (a.campaign_id != null) {
-            counts[a.campaign_id] = (counts[a.campaign_id] || 0) + 1;
-          }
-        });
-      }
-
-      setAssets(assetsData || []);
-      setCampaigns(campaignList);
-      setAssetCounts(counts);
-      setPacks(packsData || []);
-      setStats({
-        total: totalCount || 0,
-        draft: draftCount || 0,
-        approved: approvedCount || 0,
-        exported: exportedCount || 0,
+      const assetList = (assetsResult.data || []) as StudioAsset[];
+      const campaignList = ((campaignsResult.data || []) as StudioCampaign[]).slice(0, 4);
+      const counts: Record<number, number> = {};
+      campaignList.forEach((campaign) => {
+        counts[campaign.id] = assetList.filter((asset) => asset.campaign_id === campaign.id).length;
       });
-      setLoading(false);
+
+      if (!cancelled) {
+        setAssets(assetList.slice(0, 8));
+        setCampaigns(campaignList);
+        setAssetCounts(counts);
+        setPacks([]);
+        setStats({
+          total: assetsResult.count ?? assetList.length,
+          draft: assetList.filter((asset) => asset.approval_status === "pending" || asset.pipeline_stage === "draft").length,
+          approved: assetList.filter((asset) => asset.approval_status === "approved").length,
+          exported: assetList.filter((asset) => asset.pipeline_stage === "exported").length,
+        });
+        setLoading(false);
+      }
     }
     fetchData();
+    return () => {
+      cancelled = true;
+    };
   }, [organizationId]);
 
   const statCards = [
@@ -816,7 +681,7 @@ function DashboardContent() {
           {packs.length === 0 ? (
             <div className="bg-white rounded-lg border border-soft-grey p-6 text-center">
               <PackageOpen className="w-7 h-7 text-soft-grey mx-auto mb-2" />
-              <p className="text-xs text-metadata-grey">No packs configured</p>
+              <p className="text-xs text-metadata-grey">Asset pack APIs are coming soon.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

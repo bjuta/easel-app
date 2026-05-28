@@ -23,7 +23,10 @@ export interface PresetDefaults {
 
 export function getStoredPresetId(): string {
   try {
-    return localStorage.getItem(STORAGE_KEY) || "generic";
+    const stored = localStorage.getItem(STORAGE_KEY) || "generic";
+    return DEMO_WORKSPACE_PRESETS.some((preset) => preset.id === stored)
+      ? stored
+      : "generic";
   } catch {
     return "generic";
   }
@@ -67,24 +70,27 @@ export function useWorkspacePreset() {
   const defaults = resolvePresetDefaults(activePreset);
 
   const setPreset = useCallback((id: string) => {
+    const safeId = DEMO_WORKSPACE_PRESETS.some((preset) => preset.id === id)
+      ? id
+      : "generic";
     try {
-      localStorage.setItem(STORAGE_KEY, id);
+      localStorage.setItem(STORAGE_KEY, safeId);
     } catch {
       // ignore storage errors
     }
-    setActivePresetId(id);
+    setActivePresetId(safeId);
   }, []);
 
   // Listen for cross-tab changes
   useEffect(() => {
     function onStorage(e: StorageEvent) {
       if (e.key === STORAGE_KEY && e.newValue) {
-        setActivePresetId(e.newValue);
+        setPreset(e.newValue);
       }
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [setPreset]);
 
   return {
     activePresetId,

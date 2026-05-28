@@ -1,6 +1,3 @@
-import { useEffect, useRef } from "react";
-import { supabase } from "@/lib/supabase";
-
 export interface UseSupabaseRealtimeOptions<T> {
   table: string;
   filter?: string;
@@ -11,48 +8,9 @@ export interface UseSupabaseRealtimeOptions<T> {
 }
 
 export function useSupabaseRealtime<T>(
-  options: UseSupabaseRealtimeOptions<T>
+  _options: UseSupabaseRealtimeOptions<T>
 ): void {
-  const { table, filter, enabled = true, onInsert, onUpdate, onDelete } =
-    options;
-
-  const onInsertRef = useRef(onInsert);
-  const onUpdateRef = useRef(onUpdate);
-  const onDeleteRef = useRef(onDelete);
-
-  onInsertRef.current = onInsert;
-  onUpdateRef.current = onUpdate;
-  onDeleteRef.current = onDelete;
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    const channelName = `${table}-realtime-${filter || "all"}`;
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table,
-          filter,
-        },
-        (payload) => {
-          if (payload.eventType === "INSERT" && onInsertRef.current) {
-            onInsertRef.current(payload.new as T);
-          } else if (payload.eventType === "UPDATE" && onUpdateRef.current) {
-            onUpdateRef.current(payload.new as T);
-          } else if (payload.eventType === "DELETE" && onDeleteRef.current) {
-            const old = payload.old as Record<string, unknown>;
-            onDeleteRef.current(old.id as number);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [table, filter, enabled]);
+  // Supabase is auth/session-only in the production studio. Product-table
+  // realtime subscriptions are intentionally disabled until an Easel API
+  // realtime transport exists.
 }

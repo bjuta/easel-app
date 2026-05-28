@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
-import { easelClient, OrganizationService } from "@/lib/easel-api";
+import { AssetService, OrganizationService } from "@/lib/easel-api";
+import { apiFetch } from "@/lib/easel-api/http";
 
 export type PlanTier = "starter" | "creator" | "team" | "enterprise";
 const PLAN_HIERARCHY: PlanTier[] = ["starter", "creator", "team", "enterprise"];
@@ -146,26 +147,22 @@ export function useSubscription(organizationId?: number | null) {
   const fetchSubscription = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true }));
 
-    const currentUser = await easelClient.getCurrentUser();
-    const userId = currentUser?.id;
-
     let userPlan: PlanTier = "starter";
     let userStatus = "active";
-    let userExpiresAt: Date | null = null;
+    const userExpiresAt: Date | null = null;
+    let memberships: Array<{ organizationId: string; role: string; status?: string }> = [];
 
-    if (userId) {
-      const { data: profileData } = await easelClient.list<{
-        plan: string;
-        plan_status: string;
-        plan_expires_at: string | null;
-      }>("profiles", { eq: { id: userId }, limit: 1 });
-      const profile = profileData[0];
-
-      if (profile) {
-        userPlan = normalizePlan(profile.plan);
-        userStatus = profile.plan_status || "active";
-        userExpiresAt = profile.plan_expires_at ? new Date(profile.plan_expires_at) : null;
-      }
+    try {
+      const meResult = await apiFetch<{
+        data?: {
+          planLabel?: string | null;
+          memberships?: Array<{ organizationId: string; role: string; status?: string }>;
+        } | null;
+      }>("/v1/me");
+      userPlan = normalizePlan(meResult.data?.planLabel);
+      memberships = meResult.data?.memberships ?? [];
+    } catch {
+      // Keep Starter defaults when /v1/me is temporarily unavailable.
     }
 
     let orgPlan: PlanTier | null = null;
@@ -203,25 +200,18 @@ export function useSubscription(organizationId?: number | null) {
     let brandConfigCount = 0;
 
     if (organizationId) {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const assetsResult = await AssetService.getAssets(organizationId);
+      assetsCreatedThisMonth = assetsResult.count ?? assetsResult.data.length;
 
-      const { count: assetCount } = await easelClient.list<{ id: number }>(
-        "studio_assets",
-        { eq: { organization_id: organizationId }, limit: 1 }
-      );
-      assetsCreatedThisMonth = assetCount || 0;
+      teamMemberCount = memberships.filter(
+        (membership) =>
+          Number(membership.organizationId) === organizationId &&
+          (!membership.status || membership.status === "active")
+      ).length;
 
-      const { count: memberCount } = await easelClient.list<{ id: number }>(
-        "studio_organization_members",
-        { eq: { organization_id: organizationId, status: "active" }, limit: 1 }
-      );
-      teamMemberCount = memberCount || 0;
-
-      const { count: brandCount } = await easelClient.list<{ id: number }>(
-        "studio_brand_configs",
-        { eq: { organization_id: organizationId }, limit: 1 }
-      );
-      brandConfigCount = brandCount || 0;
+      // Brand-config persistence is not exposed through a dedicated API yet.
+      // Keep this as safe local/default state instead of querying Supabase.
+      brandConfigCount = 0;
     }
 
     const maxAssets = config.maxAssetsPerMonth;
