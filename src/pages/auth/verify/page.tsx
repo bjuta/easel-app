@@ -7,11 +7,10 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Diamond,
-  Sparkles,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useSiteLogo } from "@/hooks/useCMS";
+import { DEFAULT_LOGO_LIGHT } from "@/contexts/BrandConfigContext";
 
 /* =========================================================
    EMAIL VERIFICATION PAGE — Full-screen "check your inbox"
@@ -81,18 +80,11 @@ export default function VerifyEmailPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex items-center justify-center gap-2.5 mb-10">
-          {logoUrl ? (
-            <img src={logoUrl} alt={brandName} className="h-6 w-auto" />
-          ) : (
-            <>
-              <div className="w-8 h-8 rounded-lg bg-wk-green/15 border border-wk-green/25 flex items-center justify-center">
-                <Diamond className="w-4 h-4 text-wk-green" />
-              </div>
-              <span className="font-garamond text-lg font-semibold text-wk-ink tracking-tight">
-                {brandName}
-              </span>
-            </>
-          )}
+          <img
+            src={logoUrl || DEFAULT_LOGO_LIGHT}
+            alt={brandName || "Easel"}
+            className="h-6 w-auto"
+          />
         </div>
 
         {/* Card */}

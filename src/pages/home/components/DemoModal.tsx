@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSiteLogo } from "@/hooks/useCMS";
+import { DEFAULT_LOGO_LIGHT } from "@/contexts/BrandConfigContext";
 
 const STEPS = [
   {
@@ -25,6 +27,8 @@ const STEPS = [
 
 export default function DemoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [activeStep, setActiveStep] = useState(0);
+  const { logoUrl, brandName } = useSiteLogo();
+  const activeLogo = logoUrl || DEFAULT_LOGO_LIGHT;
 
   // Auto-advance step
   useEffect(() => {
@@ -93,8 +97,11 @@ export default function DemoModal({ open, onClose }: { open: boolean; onClose: (
         {/* Header */}
         <div className="px-6 pt-5 pb-3 border-b border-wk-soft-grey bg-wk-paper/50">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-wk-green text-base font-bold">&#9670;</span>
-            <span className="font-garamond text-sm font-semibold text-wk-ink tracking-tight">EASEL</span>
+            {activeLogo ? (
+              <img src={activeLogo} alt={brandName || "Easel"} className="h-5 w-auto" />
+            ) : (
+              <span className="font-garamond text-sm font-semibold text-wk-ink tracking-tight">{brandName || "Easel"}</span>
+            )}
           </div>
           <h3 className="font-garamond text-xl font-semibold text-wk-ink">
             Studio Walkthrough

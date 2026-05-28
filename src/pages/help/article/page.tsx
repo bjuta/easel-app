@@ -27,6 +27,7 @@ import {
   type HelpArticle,
 } from "../data";
 import { usePublicArticle } from "@/hooks/useCMS";
+import SiteLogo from "@/components/feature/SiteLogo";
 
 /* =====================================================================
    NAV
@@ -39,12 +40,7 @@ function ArticleNav() {
     <nav className="bg-wk-paper border-b border-wk-soft-grey sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="flex items-center justify-between h-16 md:h-20">
-          <Link to="/" className="flex items-center gap-2 shrink-0">
-            <span className="text-wk-green text-xl font-bold">&#9670;</span>
-            <span className="font-garamond text-lg font-semibold text-wk-ink tracking-tight">
-              EASEL
-            </span>
-          </Link>
+          <SiteLogo />
 
           <div className="hidden md:flex items-center gap-8">
             <Link
@@ -514,8 +510,7 @@ export default function HelpArticlePage() {
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-12">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="text-wk-green text-lg font-bold">&#9670;</span>
-              <span className="font-garamond text-base font-semibold text-wk-ink">EASEL</span>
+              <SiteLogo size="sm" />
             </div>
             <div className="flex items-center gap-6">
               <Link to="/about" className="text-xs font-inter text-wk-meta-grey hover:text-wk-ink transition-colors">About</Link>

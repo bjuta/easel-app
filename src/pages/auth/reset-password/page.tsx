@@ -6,7 +6,6 @@ import {
   EyeOff,
   AlertCircle,
   Loader2,
-  Diamond,
   Lock,
   CheckCircle2,
   Zap,
@@ -16,6 +15,7 @@ import {
   Mail,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
 
 /* =========================================================
    RESET PASSWORD — /auth/reset-password
@@ -202,11 +202,8 @@ export default function ResetPasswordPage() {
           <div className="relative z-10">
             <div className="flex items-center gap-2.5 mb-10">
               <div className="w-8 h-8 rounded-lg bg-wk-green/15 border border-wk-green/25 flex items-center justify-center">
-                <Diamond className="w-4 h-4 text-wk-green" />
+                <img src={DEFAULT_LOGO_DARK} alt="Easel" className="h-5 w-auto" />
               </div>
-              <span className="font-garamond text-lg font-semibold text-white tracking-tight">
-                EASEL
-              </span>
             </div>
 
             <blockquote className="font-garamond text-[26px] md:text-[30px] text-white leading-[1.25] mb-8">

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { X, Sparkles, ArrowRight, RotateCcw } from "lucide-react";
 import DemoEditor from "./DemoEditor";
 import DemoTour from "./DemoTour";
+import { useSiteLogo } from "@/hooks/useCMS";
+import { DEFAULT_LOGO_LIGHT } from "@/contexts/BrandConfigContext";
 
 const TOUR_SEEN_KEY = "easel-demo-tour-seen";
 
@@ -50,6 +52,9 @@ export default function InteractiveDemoModal({ open, onClose }: { open: boolean;
     setShowTour(true);
   };
 
+  const { logoUrl, brandName } = useSiteLogo();
+  const activeLogo = logoUrl || DEFAULT_LOGO_LIGHT;
+
   if (!open) return null;
 
   return (
@@ -74,10 +79,11 @@ export default function InteractiveDemoModal({ open, onClose }: { open: boolean;
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-wk-soft-grey bg-wk-paper/50 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-wk-green text-base font-bold">&#9670;</span>
-            <span className="font-garamond text-sm font-semibold text-wk-ink tracking-tight">
-              EASEL
-            </span>
+            {activeLogo ? (
+              <img src={activeLogo} alt={brandName || "Easel"} className="h-5 w-auto" />
+            ) : (
+              <span className="font-garamond text-sm font-semibold text-wk-ink tracking-tight">{brandName || "Easel"}</span>
+            )}
             <span className="text-wk-soft-grey mx-1">|</span>
             <span className="text-[11px] font-inter text-wk-meta-grey">
               Interactive Studio Demo
