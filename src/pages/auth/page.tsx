@@ -32,7 +32,7 @@ export default function AuthPage() {
   const [forgotMode, setForgotMode] = useState(false);
   const [prevForgot, setPrevForgot] = useState(false);
 
-  const [email, setEmail] = useState("");
+  const [emailInput, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -50,6 +50,7 @@ export default function AuthPage() {
 
   const formRef = useRef<HTMLDivElement>(null);
   const magicLinkGuard = useRef(false);
+  const forgotPasswordGuard = useRef(false);
 
   useEffect(() => {
     // Show session-expired notice when kicked back from enforced sign-out
@@ -140,7 +141,7 @@ export default function AuthPage() {
     setSuccess(null);
     setInfo(null);
 
-    if (!email.trim() || !password.trim()) {
+    if (!emailInput.trim() || !password.trim()) {
       setError("Please enter both email and password.");
       triggerShake();
       return;
@@ -162,7 +163,7 @@ export default function AuthPage() {
     const emailRedirectTo = `${window.location.origin}${pathPrefix}/auth?mode=login`;
 
     const { data, error: signupError } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: emailInput.trim(),
       password,
       options: { emailRedirectTo },
     });
@@ -180,7 +181,7 @@ export default function AuthPage() {
         // Mark welcome toast for first-time users landing on the dashboard
         localStorage.setItem("easel_welcome_pending", "true");
         // Redirect to dedicated verification page for a nicer full-screen experience
-        navigate(`/auth/verify?email=${encodeURIComponent(email.trim())}`);
+        navigate(`/auth/verify?email=${encodeURIComponent(emailInput.trim())}`);
         return;
       }
       setSuccess("Account created! Setting up your workspace…");
@@ -194,7 +195,7 @@ export default function AuthPage() {
     setSuccess(null);
     setInfo(null);
 
-    if (!email.trim() || !password.trim()) {
+    if (!emailInput.trim() || !password.trim()) {
       setError("Please enter both email and password.");
       triggerShake();
       return;
@@ -202,7 +203,7 @@ export default function AuthPage() {
 
     setLoading(true);
     const { data, error: loginError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: emailInput.trim(),
       password,
     });
     setLoading(false);
@@ -216,7 +217,7 @@ export default function AuthPage() {
         msg.includes("verification") ||
         loginError.code === "email_not_confirmed"
       ) {
-        navigate(`/auth/verify?email=${encodeURIComponent(email.trim())}`);
+        navigate(`/auth/verify?email=${encodeURIComponent(emailInput.trim())}`);
         return;
       }
       setError(loginError.message);
@@ -234,31 +235,52 @@ export default function AuthPage() {
 
   async function handleForgotPassword(e: React.FormEvent) {
     e.preventDefault();
+
+    if (forgotPasswordGuard.current || loading) return;
+
     setError(null);
     setSuccess(null);
     setInfo(null);
 
-    if (!email.trim()) {
+    const email = emailInput.trim();
+
+    if (!email) {
       setError("Please enter your email address.");
       triggerShake();
       return;
     }
 
+    forgotPasswordGuard.current = true;
     setLoading(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      { redirectTo: "https://app.easelmode.com/auth/reset-password" }
-    );
-    setLoading(false);
+    console.info("[auth] recovery:start", { email });
 
-    if (resetError) {
-      setError(resetError.message);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: "https://app.easelmode.com/auth/reset-password",
+      });
+
+      if (error) {
+        console.error("[auth] recovery:failed", error);
+        setError(error.message);
+        triggerShake();
+        return;
+      }
+
+      console.info("[auth] recovery:success");
+      setSuccess("Reset link sent. Check your inbox (and spam folder).");
+      setEmail("");
+    } catch (recoveryError) {
+      console.error("[auth] recovery:failed", recoveryError);
+      const message =
+        recoveryError instanceof Error
+          ? recoveryError.message
+          : "Password recovery request failed.";
+      setError(message);
       triggerShake();
-      return;
+    } finally {
+      setLoading(false);
+      forgotPasswordGuard.current = false;
     }
-
-    setSuccess("Reset link sent. Check your inbox (and spam folder).");
-    setEmail("");
   }
 
   async function handleGoogleOAuth() {
@@ -299,7 +321,7 @@ export default function AuthPage() {
     setSuccess(null);
     setInfo(null);
 
-    if (!email.trim()) {
+    if (!emailInput.trim()) {
       setError("Please enter your email address.");
       triggerShake();
       magicLinkGuard.current = false;
@@ -312,7 +334,7 @@ export default function AuthPage() {
     const redirectTo = `${window.location.origin}${pathPrefix}/studio`;
 
     const { error: otpError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
+      email: emailInput.trim(),
       options: { emailRedirectTo: redirectTo },
     });
     setLoading(false);
@@ -500,7 +522,7 @@ export default function AuthPage() {
                       <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-wk-meta-grey/70 transition-colors group-focus-within:text-wk-green" />
                       <input
                         type="email"
-                        value={email}
+                        value={emailInput}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@company.com"
                         required
@@ -567,7 +589,7 @@ export default function AuthPage() {
                       <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-wk-meta-grey/70 transition-colors group-focus-within:text-wk-green" />
                       <input
                         type="email"
-                        value={email}
+                        value={emailInput}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@company.com"
                         required
