@@ -1,29 +1,10 @@
+import { supabase } from "@/lib/supabase";
 import { easelApiConfig } from "./config";
 import { observability } from "./observability";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
-let hasValidatedRuntimeApiConfig = false;
-
-function assertValidRuntimeApiBaseUrl(): void {
-  if (hasValidatedRuntimeApiConfig || typeof window === "undefined") return;
-  hasValidatedRuntimeApiConfig = true;
-
-  const hostname = window.location.hostname.toLowerCase();
-  const apiBaseUrl = easelApiConfig.apiBaseUrl.toLowerCase();
-  const isDeployedEaselHost = hostname.endsWith("easelmode.com");
-  const isLocalApiUrl = apiBaseUrl.includes("localhost");
-
-  if (isDeployedEaselHost && isLocalApiUrl) {
-    const message = "Invalid API base URL for deployed app";
-    console.error(message, {
-      hostname: window.location.hostname,
-      apiBaseUrl: easelApiConfig.apiBaseUrl,
-    });
-    throw new Error(message);
-  }
-}
 
 export interface ApiRequestDiagnostic {
   requestId: string;
@@ -56,7 +37,6 @@ export async function apiFetch<T>(
     timeoutMs?: number;
   } = {}
 ): Promise<T> {
-  assertValidRuntimeApiBaseUrl();
   const startedAt = Date.now();
   const requestId = createRequestId();
   const organizationId = options.headers?.["X-Organization-ID"] ?? null;
@@ -65,12 +45,17 @@ export async function apiFetch<T>(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    // Get Supabase access token for API auth
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token ?? null;
+
     const response = await fetch(`${easelApiConfig.apiBaseUrl}${path}`, {
       method: options.method || "GET",
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
         "X-Request-ID": requestId,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(options.headers || {}),
       },
       body: options.body ? JSON.stringify(options.body) : undefined,

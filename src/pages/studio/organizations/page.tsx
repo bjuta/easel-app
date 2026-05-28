@@ -138,12 +138,7 @@ function useOrgsData() {
     load();
   }, [load]);
 
-  const applyOrganizations = useCallback((organizations: OrgWithMeta[]) => {
-    setOrgs(organizations);
-    setLoading(false);
-  }, []);
-
-  return { orgs, membersMap, invitesMap, loading, reload: load, applyOrganizations };
+  return { orgs, membersMap, invitesMap, loading, reload: load };
 }
 
 function normalizePlan(plan: string | null | undefined) {
@@ -172,40 +167,10 @@ export default function OrganizationsPage() {
 function OrgsPageContent() {
   const navigate = useNavigate();
   const { setActiveOrganization, refreshOrgs } = useBrandConfig();
-  const { orgs, membersMap, invitesMap, loading, reload, applyOrganizations } = useOrgsData();
+  const { orgs, membersMap, invitesMap, loading, reload } = useOrgsData();
   const [showCreate, setShowCreate] = useState(false);
   const [selectedOrg, setSelectedOrg] = useState<OrgWithMeta | null>(null);
   const [search, setSearch] = useState("");
-
-  const handleCreated = useCallback(async (payload?: { createdOrg?: { id: string | number }; organizations?: Array<{ id: string | number; name: string; slug?: string | null; description?: string | null; plan?: string | null; status?: string; created_at?: string; created_by?: string | null; industry?: string | null; art_direction_vibe?: string | null; website_url?: string | null; team_size?: string | null; creative_tone?: string | null }> }) => {
-    const refetched = payload?.organizations || [];
-    if (refetched.length > 0) {
-      const mapped: OrgWithMeta[] = refetched.map((o) => ({
-        id: Number(o.id),
-        name: o.name,
-        slug: o.slug || null,
-        description: o.description || null,
-        plan: o.plan || "free",
-        status: o.status || "active",
-        created_at: o.created_at || new Date().toISOString(),
-        my_role: "designer",
-        member_count: 1,
-        created_by: o.created_by || null,
-        industry: o.industry || null,
-        art_direction_vibe: o.art_direction_vibe || null,
-        website_url: o.website_url || null,
-        team_size: o.team_size || null,
-        creative_tone: o.creative_tone || null,
-      }));
-      applyOrganizations(mapped);
-    }
-
-    if (payload?.createdOrg?.id !== undefined && payload?.createdOrg?.id !== null) {
-      setActiveOrganization(Number(payload.createdOrg.id));
-    }
-
-    await reload();
-  }, [applyOrganizations, reload, setActiveOrganization]);
 
   useEffect(() => {
     refreshOrgs?.();
@@ -502,7 +467,7 @@ function OrgsPageContent() {
       </main>
 
       {/* Create modal */}
-      {showCreate && <CreateOrgModal onClose={() => setShowCreate(false)} onCreated={handleCreated} />}
+      {showCreate && <CreateOrgModal onClose={() => setShowCreate(false)} onCreated={reload} />}
 
       {/* Detail drawer */}
       {selectedOrg && (

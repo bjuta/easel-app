@@ -1,23 +1,6 @@
-const DEFAULT_LOCAL_APP_URL = "http://localhost:3000";
-const DEFAULT_LOCAL_API_BASE_URL = "http://localhost:4000";
-
-function resolveApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_EASEL_API_BASE_URL?.trim();
-
-  if (configured) {
-    return configured.replace(/\/$/, "");
-  }
-
-  if (import.meta.env.DEV) {
-    return DEFAULT_LOCAL_API_BASE_URL;
-  }
-
-  return "https://api.easelmode.com";
-}
-
 export const easelApiConfig = {
-  appUrl: import.meta.env.VITE_EASEL_APP_URL || DEFAULT_LOCAL_APP_URL,
-  apiBaseUrl: resolveApiBaseUrl(),
+  appUrl: import.meta.env.VITE_EASEL_APP_URL || "http://localhost:3000",
+  apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || "http://localhost:4000",
   transport: import.meta.env.VITE_EASEL_API_TRANSPORT || "supabase",
   isHttpTransport: import.meta.env.VITE_EASEL_API_TRANSPORT === "http",
   isSupabaseTransport:
