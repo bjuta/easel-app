@@ -232,6 +232,24 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     },
   });
 
+  app.patch('/v1/assets/:id/status', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    const b = basicBodySchema.partial().safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const item = await repos.assets.update(p.data.id, { ...b.data, updatedAt: new Date().toISOString(), updated_at: new Date().toISOString() });
+    return item ? singleSuccess(reply, item) : singleFailure(reply, 'Asset not found.');
+  });
+
+  app.post('/v1/assets/:id/version', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+    const asset = await repos.assets.get(p.data.id);
+    if (!asset) return singleFailure(reply, 'Asset not found.');
+    const current = Number(asset.version_number ?? asset.versionNumber ?? 1);
+    const item = await repos.assets.update(p.data.id, { version_number: current + 1, versionNumber: current + 1, updatedAt: new Date().toISOString(), updated_at: new Date().toISOString() });
+    return item ? singleSuccess(reply, item) : singleFailure(reply, 'Asset not found.');
+  });
+
   app.post('/v1/assets/upload-url', async (req, reply) => {
     await cleanupPendingUploads();
     const b = assetUploadUrlSchema.safeParse(req.body);

@@ -82,6 +82,7 @@ export type AssetFormat =
   | "landing";
 
 export type PipelineStage =
+  | "published"
   | "draft"
   | "in_progress"
   | "review"
@@ -90,6 +91,8 @@ export type PipelineStage =
   | "archived";
 
 export type ApprovalStatus =
+  | "draft"
+  | "archived"
   | "pending"
   | "in_review"
   | "approved"
@@ -97,8 +100,9 @@ export type ApprovalStatus =
   | "needs_revision";
 
 export interface EaselAsset {
+  [key: string]: unknown;
   id: number;
-  organization_id: number;
+  organization_id: number | string;
   title: string;
   format: string;
   campaign_id: number | null;
@@ -132,6 +136,7 @@ export interface EaselAssetVersion {
 // === Campaign Entities ===
 
 export interface EaselCampaign {
+  [key: string]: unknown;
   id: number;
   organization_id: number;
   name: string;

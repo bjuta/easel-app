@@ -22,12 +22,12 @@ import {
   Building2,
   ArrowRight,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import { rasterizeAsset, triggerDownload } from "@/lib/assetExport";
 import { useMobileDetect } from "@/hooks/useMobileDetect";
 import MobileLibraryView from "./components/MobileLibraryView";
+import { AssetService, CampaignService } from "@/lib/easel-api";
 
 interface StudioAsset {
   id: number;
@@ -166,38 +166,30 @@ function LibraryContent() {
     }
     setNoOrg(false);
 
-    const { data: campaignsData } = await supabase
-      .from("studio_campaigns")
-      .select("id, name")
-      .eq("organization_id", organizationId)
-      .eq("status", "active");
+    const { data: campaignsData } = await CampaignService.getCampaigns(organizationId);
 
     const campaignMap: Record<number, string> = {};
-    (campaignsData || []).forEach((c: Campaign) => {
+    (campaignsData || []).filter((c) => (c as Campaign & { status?: string }).status === "active").forEach((c: Campaign) => {
       campaignMap[c.id] = c.name;
     });
     setCampaigns(campaignMap);
 
-    let query = supabase
-      .from("studio_assets")
-      .select("*")
-      .eq("organization_id", organizationId);
-    if (filterStatus !== "all") {
-      query = query.eq("approval_status", filterStatus);
-    }
-    const { data } = await query.order("updated_at", { ascending: false });
+    const { data } = await AssetService.getAssets(organizationId);
+    const filteredData = filterStatus === "all" ? data || [] : (data || []).filter((asset) => asset.approval_status === filterStatus);
 
-    const enriched = (data || []).map((a: StudioAsset) => ({
+    const enriched = filteredData
+      .sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime())
+      .map((a) => ({
       ...a,
       campaign_name: a.campaign_id ? campaignMap[a.campaign_id] : undefined,
     }));
 
-    setAssets(enriched);
+    setAssets(enriched as unknown as StudioAsset[]);
     setLoading(false);
   }
 
   async function deleteAsset(id: number) {
-    const { error } = await supabase.from("studio_assets").delete().eq("id", id);
+    const { error } = await AssetService.deleteAsset(id);
     if (error) {
       showToast("Failed to delete asset", "error");
       return;
@@ -209,10 +201,7 @@ function LibraryContent() {
   }
 
   async function archiveAsset(id: number) {
-    const { error } = await supabase
-      .from("studio_assets")
-      .update({ approval_status: "archived" })
-      .eq("id", id);
+    const { error } = await AssetService.updateAssetStatus(id, { approval_status: "archived" });
     if (error) {
       showToast("Failed to archive", "error");
       return;
@@ -224,10 +213,7 @@ function LibraryContent() {
   }
 
   async function restoreAsset(id: number) {
-    const { error } = await supabase
-      .from("studio_assets")
-      .update({ approval_status: "draft" })
-      .eq("id", id);
+    const { error } = await AssetService.updateAssetStatus(id, { approval_status: "draft" });
     if (error) {
       showToast("Failed to restore", "error");
       return;
@@ -251,7 +237,7 @@ function LibraryContent() {
 
   async function bulkArchive() {
     for (const id of bulkSelected) {
-      await supabase.from("studio_assets").update({ approval_status: "archived" }).eq("id", id);
+      await AssetService.updateAssetStatus(id, { approval_status: "archived" });
     }
     setAssets((prev) =>
       prev.map((a) => (bulkSelected.includes(a.id) ? { ...a, approval_status: "archived" } : a))
@@ -262,7 +248,7 @@ function LibraryContent() {
 
   async function bulkDelete() {
     for (const id of bulkSelected) {
-      await supabase.from("studio_assets").delete().eq("id", id);
+      await AssetService.deleteAsset(id);
     }
     setAssets((prev) => prev.filter((a) => !bulkSelected.includes(a.id)));
     setBulkSelected([]);

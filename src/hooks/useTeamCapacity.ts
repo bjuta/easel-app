@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
-import { apiFetch } from "@/lib/easel-api/http";
+import { TeamCapacityService } from "@/lib/easel-api";
 
 export interface TeamMember {
   id: string;
@@ -42,41 +41,17 @@ export function useTeamCapacity(organizationId: number | null) {
     setError(null);
 
     try {
-      const me = await apiFetch<{ data?: { memberships?: Array<{ organizationId: string; role: string }> } }>("/v1/me");
-      const activeMemberships = (me.data?.memberships || []).filter((m) => Number(m.organizationId) === organizationId);
-      const teamMembers: TeamMember[] = activeMemberships.map((m, idx) => ({
-        id: `${m.organizationId}-${idx}`,
-        full_name: "Team member",
-        avatar_url: null,
-        role: m.role,
-        email: null,
-      }));
+      const [{ data: teamMembers }, { data: briefData }, { data: assetData }, { data: calData }] = await Promise.all([
+        TeamCapacityService.getMembers(organizationId),
+        TeamCapacityService.getAssignedBriefs(organizationId),
+        TeamCapacityService.getAssignedAssets(organizationId),
+        TeamCapacityService.getAssignedCalendarEvents(organizationId),
+      ]);
       setMembers(teamMembers);
-
-      // Fetch assigned briefs
-      const { data: briefData } = await supabase
-        .from("studio_brief_requests")
-        .select("id, title, status, assigned_to, created_at, due_date, priority, format")
-        .eq("organization_id", organizationId)
-        .not("assigned_to", "is", null);
-
-      // Fetch assigned assets
-      const { data: assetData } = await supabase
-        .from("studio_assets")
-        .select("id, title, pipeline_stage, assigned_to, updated_at, format")
-        .eq("organization_id", organizationId)
-        .not("assigned_to", "is", null);
-
-      // Fetch assigned calendar events
-      const { data: calData } = await supabase
-        .from("studio_content_calendar_events")
-        .select("id, title, assigned_to, scheduled_at, duration_minutes, status, event_type")
-        .eq("organization_id", organizationId)
-        .not("assigned_to", "is", null);
 
       const blocks: AssignmentBlock[] = [];
 
-      for (const b of briefData || []) {
+      for (const b of ((briefData || []) as Record<string, any>[])) {
         const end = b.due_date || new Date(new Date(b.created_at).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
         blocks.push({
           id: `brief-${b.id}`,
@@ -92,7 +67,7 @@ export function useTeamCapacity(organizationId: number | null) {
         });
       }
 
-      for (const a of assetData || []) {
+      for (const a of ((assetData || []) as Record<string, any>[])) {
         const start = a.updated_at || new Date().toISOString();
         const end = new Date(new Date(start).getTime() + 5 * 24 * 60 * 60 * 1000).toISOString();
         blocks.push({
@@ -110,7 +85,7 @@ export function useTeamCapacity(organizationId: number | null) {
         });
       }
 
-      for (const c of calData || []) {
+      for (const c of ((calData || []) as Record<string, any>[])) {
         const start = c.scheduled_at;
         const end = c.duration_minutes
           ? new Date(new Date(start).getTime() + c.duration_minutes * 60000).toISOString()
@@ -164,47 +139,33 @@ export function useTeamCapacity(organizationId: number | null) {
       }
     }
 
-    let table = "";
-    if (type === "brief") table = "studio_brief_requests";
-    else if (type === "asset") table = "studio_assets";
-    else if (type === "calendar_event") table = "studio_content_calendar_events";
-    else throw new Error("Unknown entity type");
+    if (type === "brief") {
+      const { error: err } = await TeamCapacityService.assignBrief(id, newAssigneeId, newStartAt);
+      if (err) throw new Error(err);
+    } else if (type === "asset") {
+      const { error: err } = await TeamCapacityService.assignAsset(id, newAssigneeId);
+      if (err) throw new Error(err);
+    } else if (type === "calendar_event") {
+      const { error: err } = await TeamCapacityService.assignCalendarEvent(id, newAssigneeId, newStartAt);
+      if (err) throw new Error(err);
+    } else {
+      throw new Error("Unknown entity type");
+    }
 
-    const { error: err } = await supabase
-      .from(table)
-      .update(updates)
-      .eq("id", id)
-      .eq("organization_id", organizationId);
-
-    if (err) throw err;
     await fetchTeamCapacity();
   }
 
   async function assignBrief(briefId: number, userId: string | null) {
     if (!organizationId) throw new Error("No organization");
-    const { error: err } = await supabase
-      .from("studio_brief_requests")
-      .update({
-        assigned_to: userId,
-        assigned_at: userId ? new Date().toISOString() : null,
-      })
-      .eq("id", briefId)
-      .eq("organization_id", organizationId);
-    if (err) throw err;
+    const { error: err } = await TeamCapacityService.assignBrief(briefId, userId);
+    if (err) throw new Error(err);
     await fetchTeamCapacity();
   }
 
   async function assignAsset(assetId: number, userId: string | null) {
     if (!organizationId) throw new Error("No organization");
-    const { error: err } = await supabase
-      .from("studio_assets")
-      .update({
-        assigned_to: userId,
-        assigned_at: userId ? new Date().toISOString() : null,
-      })
-      .eq("id", assetId)
-      .eq("organization_id", organizationId);
-    if (err) throw err;
+    const { error: err } = await TeamCapacityService.assignAsset(assetId, userId);
+    if (err) throw new Error(err);
     await fetchTeamCapacity();
   }
 

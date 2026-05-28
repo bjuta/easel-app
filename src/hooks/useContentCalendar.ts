@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { AssetService, ScheduledJobsService, WorkflowService } from "@/lib/easel-api";
 
 export interface CalendarEvent {
   id: number;
@@ -34,11 +35,8 @@ export function useContentCalendar(organizationId: number | null) {
     const allEvents: CalendarEvent[] = [];
 
     // 1. Fetch scheduled jobs
-    const { data: jobs } = await supabase
-      .from("studio_scheduled_jobs")
-      .select("id, asset_id, scheduled_at, status, trigger_event, rule_id")
-      .eq("organization_id", organizationId)
-      .order("scheduled_at", { ascending: true });
+    const { data: rawJobs } = await ScheduledJobsService.getJobs(organizationId);
+    const jobs = (rawJobs || []) as Record<string, any>[];
 
     // Fetch rule names and asset titles in parallel
     const ruleIds = new Set<number>();
@@ -50,17 +48,17 @@ export function useContentCalendar(organizationId: number | null) {
 
     const [rulesRes, assetsRes] = await Promise.all([
       ruleIds.size > 0
-        ? supabase.from("studio_workflow_rules").select("id, name").in("id", Array.from(ruleIds))
+        ? WorkflowService.getRules(organizationId)
         : { data: [] },
       assetIds.size > 0
-        ? supabase.from("studio_assets").select("id, title").in("id", Array.from(assetIds))
+        ? AssetService.getAssets(organizationId)
         : { data: [] },
     ]);
 
-    const ruleMap = new Map((rulesRes.data || []).map((r) => [r.id, r.name]));
-    const assetMap = new Map((assetsRes.data || []).map((a) => [a.id, a.title]));
+    const ruleMap = new Map(((rulesRes.data || []) as Record<string, any>[]).map((r) => [r.id, r.name]));
+    const assetMap = new Map(((assetsRes.data || []) as Record<string, any>[]).map((a) => [a.id, a.title]));
 
-    for (const job of jobs || []) {
+    for (const job of jobs) {
       const assetTitle = job.asset_id ? (assetMap.get(job.asset_id) || "Asset") : "";
       const ruleName = job.rule_id ? (ruleMap.get(job.rule_id) || "Workflow") : "";
       allEvents.push({
@@ -99,12 +97,12 @@ export function useContentCalendar(organizationId: number | null) {
         ? supabase.from("studio_publish_connectors").select("id, channel_key, display_name").in("id", Array.from(connectorIds))
         : { data: [] },
       logAssetIds.size > 0
-        ? supabase.from("studio_assets").select("id, title").in("id", Array.from(logAssetIds))
+        ? AssetService.getAssets(organizationId)
         : { data: [] },
     ]);
 
     const connMap = new Map((connectorsRes.data || []).map((c) => [c.id, { key: c.channel_key, label: c.display_name || c.channel_key }]));
-    const logAssetMap = new Map((logAssetsRes.data || []).map((a) => [a.id, a.title]));
+    const logAssetMap = new Map(((logAssetsRes.data || []) as Record<string, any>[]).map((a) => [a.id, a.title]));
 
     for (const log of logs || []) {
       const assetTitle = log.asset_id ? (logAssetMap.get(log.asset_id) || "Asset") : "";

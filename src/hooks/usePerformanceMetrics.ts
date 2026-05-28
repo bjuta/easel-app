@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { AssetService, PerformanceService } from "@/lib/easel-api";
 
 export interface PerformanceMetric {
   id: number;
@@ -76,23 +76,10 @@ export function usePerformanceMetrics(organizationId: number | null) {
     setLoading(true);
     setError(null);
 
-    let query = supabase
-      .from("studio_performance_metrics")
-      .select("*")
-      .eq("organization_id", organizationId);
-
-    if (filters?.assetId) query = query.eq("asset_id", filters.assetId);
-    if (filters?.connectorId) query = query.eq("connector_id", filters.connectorId);
-    if (filters?.startDate) query = query.gte("metric_date", filters.startDate);
-    if (filters?.endDate) query = query.lte("metric_date", filters.endDate);
-
-    query = query.order("metric_date", { ascending: false });
-    if (filters?.limit) query = query.limit(filters.limit);
-
-    const { data, error: err } = await query;
+    const { data, error: err } = await PerformanceService.getMetrics(organizationId, filters);
 
     if (err) {
-      setError(err.message);
+      setError(err);
       setLoading(false);
       return;
     }
@@ -171,33 +158,14 @@ export function usePerformanceMetrics(organizationId: number | null) {
     // Fetch asset titles
     const assetIds = Array.from(assetMap.keys());
     if (assetIds.length > 0) {
-      const { data: assets } = await supabase
-        .from("studio_assets")
-        .select("id, title")
-        .in("id", assetIds);
+      const { data: assets } = await AssetService.getAssets(organizationId);
       for (const asset of assets || []) {
         const a = assetMap.get(asset.id);
         if (a) a.asset_title = asset.title || "Untitled Asset";
       }
     }
 
-    // Fetch connector labels
-    const connectorIds = Array.from(channelMap.values())
-      .filter((c) => c.connector_id)
-      .map((c) => c.connector_id!);
-    if (connectorIds.length > 0) {
-      const { data: connectors } = await supabase
-        .from("studio_publish_connectors")
-        .select("id, channel_key, display_name")
-        .in("id", connectorIds);
-      for (const conn of connectors || []) {
-        const c = channelMap.get(String(conn.id));
-        if (c) {
-          c.channel_key = conn.channel_key;
-          c.channel_label = conn.display_name || conn.channel_key || "Channel";
-        }
-      }
-    }
+    // Connector labels are supplied by the performance API when available; otherwise use channel IDs.
 
     // Finalize averages
     const assetSums: AssetPerformanceSummary[] = [];
@@ -235,29 +203,17 @@ export function usePerformanceMetrics(organizationId: number | null) {
 
   async function addMetric(metric: Omit<PerformanceMetric, "id" | "created_at" | "updated_at">) {
     if (!organizationId) throw new Error("No organization");
-    const { error: err } = await supabase
-      .from("studio_performance_metrics")
-      .insert({ ...metric, organization_id: organizationId });
+    const { error: err } = await PerformanceService.addMetric({ ...metric, organization_id: organizationId });
 
-    if (err) throw err;
+    if (err) throw new Error(err);
     await fetchMetrics();
   }
 
   async function simulateMetricsForAsset(assetId: number, days = 30) {
     if (!organizationId) throw new Error("No organization");
 
-    // Get connectors for this org
-    const { data: connectors } = await supabase
-      .from("studio_publish_connectors")
-      .select("id, channel_key")
-      .eq("organization_id", organizationId)
-      .eq("status", "connected");
-
-    const connIds = (connectors || []).map((c) => c.id);
-    if (connIds.length === 0) {
-      // Simulate organic only
-      connIds.push(-1);
-    }
+    // Demo metrics are generated through Easel API and default to organic only.
+    const connIds = [-1];
 
     const metrics: Omit<PerformanceMetric, "id" | "created_at" | "updated_at">[] = [];
     const now = new Date();
@@ -299,11 +255,9 @@ export function usePerformanceMetrics(organizationId: number | null) {
       }
     }
 
-    const { error: err } = await supabase
-      .from("studio_performance_metrics")
-      .insert(metrics);
+    const { error: err } = await PerformanceService.addMetrics(metrics);
 
-    if (err) throw err;
+    if (err) throw new Error(err);
     await fetchMetrics();
   }
 

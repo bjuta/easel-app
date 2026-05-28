@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import type { BrandRulebook } from "@/types/brandRulebook";
+import { AssetService } from "@/lib/easel-api";
 
 // ─── Types ───────────────────────────────────────────────────────────
 
@@ -153,28 +154,14 @@ async function fetchPerformanceData(organizationId: number): Promise<{
   const assetIds = Array.from(assetMap.keys());
   let assetTitles: Record<number, string> = {};
   if (assetIds.length > 0) {
-    const { data: assets } = await supabase
-      .from("studio_assets")
-      .select("id, title")
-      .in("id", assetIds);
+    const { data: assets } = await AssetService.getAssets(organizationId);
     for (const a of assets || []) {
       assetTitles[a.id] = a.title || "Untitled";
     }
   }
 
-  // Get connector labels
-  const connectorIds = Array.from(channelMap.keys()).filter(k => k !== "organic");
-  let connectorLabels: Record<string, string> = {};
-  if (connectorIds.length > 0) {
-    const { data: conns } = await supabase
-      .from("studio_publish_connectors")
-      .select("id, display_name")
-      .in("id", connectorIds.map(Number));
-    for (const c of conns || []) {
-      connectorLabels[String(c.id)] = c.display_name || `Channel ${c.id}`;
-    }
-  }
-  connectorLabels["organic"] = "Organic / Direct";
+  // Connector labels are API-derived when available; otherwise use channel IDs.
+  const connectorLabels: Record<string, string> = { organic: "Organic / Direct" };
 
   const assetPerf: AssetPerfSummary[] = [];
   for (const [id, a] of assetMap) {

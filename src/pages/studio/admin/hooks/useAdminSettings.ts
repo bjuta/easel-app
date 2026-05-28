@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
+import { ProfileService } from "@/lib/easel-api";
 import * as constants from "../config/adminConstants";
 
 export interface AdminSettingsValues {
@@ -289,11 +290,7 @@ export function useAdminSettings() {
         // Resolve actor name for notifications
         let actorName = "An admin";
         if (uid !== "unknown") {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("display_name, full_name")
-            .eq("id", uid)
-            .maybeSingle();
+          const { data: profile } = await ProfileService.getProfile(uid);
           actorName = profile?.display_name || profile?.full_name || "An admin";
         }
 
@@ -347,11 +344,7 @@ export function useAdminSettings() {
 
       let actorName = "An admin";
       if (uid !== "unknown") {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("display_name, full_name")
-          .eq("id", uid)
-          .maybeSingle();
+        const { data: profile } = await ProfileService.getProfile(uid);
         actorName = profile?.display_name || profile?.full_name || "An admin";
       }
 
@@ -445,16 +438,13 @@ export function useAdminAuditLog(limit = 50) {
     const uids = [...new Set((data ?? []).map((e) => e.changed_by).filter(Boolean))];
     let profileMap: Record<string, { name: string; avatar: string | null }> = {};
     if (uids.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name, display_name, avatar_url")
-        .in("id", uids);
+      const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
       profileMap = Object.fromEntries(
-        (profiles ?? []).map((p) => [
-          p.id,
+        profiles.filter((result) => result.data).map((result) => [
+          result.data!.id,
           {
-            name: p.display_name || p.full_name || "Admin",
-            avatar: p.avatar_url || null,
+            name: result.data!.display_name || result.data!.full_name || "Admin",
+            avatar: result.data!.avatar_url || null,
           },
         ])
       );
@@ -567,14 +557,11 @@ export async function downloadAuditCsv(orgId: number, fields?: CsvFieldKey[]): P
   const uids = [...new Set(data.map((e) => e.changed_by).filter(Boolean))];
   let profileMap: Record<string, string> = {};
   if (uids.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, display_name, full_name")
-      .in("id", uids);
+    const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
     profileMap = Object.fromEntries(
-      (profiles ?? []).map((p) => [
-        p.id,
-        p.display_name || p.full_name || "Admin",
+      profiles.filter((result) => result.data).map((result) => [
+        result.data!.id,
+        result.data!.display_name || result.data!.full_name || "Admin",
       ])
     );
   }

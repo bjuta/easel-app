@@ -32,6 +32,7 @@ import { WifiOff, Cloud, Loader2 as SyncIcon } from "lucide-react";
 import AssetActivityLog from "./components/AssetActivityLog";
 import { Mail } from "lucide-react";
 import SpecimenGalleryModal from "./components/SpecimenGalleryModal";
+import { AssetService } from "@/lib/easel-api";
 
 export interface EditorState {
   // Content
@@ -313,7 +314,7 @@ function EditorPage() {
   useEffect(() => {
     if (!assetId) { setAnimation(DEFAULT_ANIMATION_STATE); return; }
     async function loadAnimation() {
-      const { data } = await supabase.from("studio_assets").select("animation_state").eq("id", assetId).maybeSingle();
+      const { data } = await AssetService.getAsset(assetId);
       if (data?.animation_state) {
         try {
           const parsed = typeof data.animation_state === "string" ? JSON.parse(data.animation_state) : data.animation_state;
@@ -408,13 +409,15 @@ function EditorPage() {
     async function loadAsset() {
       if (!assetId) { setIsLoadingAsset(false); return; }
       setIsLoadingAsset(true);
-      const query = supabase.from("studio_assets").select("*").eq("id", assetId);
-      const { data } = organizationId
-        ? await query.eq("organization_id", organizationId).maybeSingle()
-        : await query.maybeSingle();
+      const { data } = await AssetService.getAsset(assetId);
+      if (data && organizationId && String(data.organization_id) !== String(organizationId)) {
+        setSaveError("Asset not found in the current organization.");
+        setIsLoadingAsset(false);
+        return;
+      }
 
       if (data) {
-        const asset = data as Record<string, unknown>;
+        const asset = data as unknown as Record<string, unknown>;
         if (asset.entity_type) setEntityType(String(asset.entity_type));
         if (asset.primary_intent) setPrimaryIntent(String(asset.primary_intent));
         if (asset.format) { setFormat(String(asset.format)); setOutputFormat(String(asset.format)); }
@@ -577,8 +580,8 @@ function EditorPage() {
     }
 
     if (assetId && organizationId) {
-      const { data: existing } = await supabase.from("studio_assets").select("id").eq("id", assetId).eq("organization_id", organizationId).maybeSingle();
-      if (!existing) { setSaveError("Asset not found in the current organization."); return; }
+      const { data: existing } = await AssetService.getAsset(assetId);
+      if (!existing || String(existing.organization_id) !== String(organizationId)) { setSaveError("Asset not found in the current organization."); return; }
     }
 
     if (!assetId && organizationId) assetData.organization_id = organizationId;
@@ -595,11 +598,11 @@ function EditorPage() {
 
     try {
       if (assetId) {
-        const { error: updateErr } = await supabase.from("studio_assets").update(assetData).eq("id", assetId);
-        if (updateErr) throw updateErr;
+        const { error: updateErr } = await AssetService.updateAsset(assetId, assetData);
+        if (updateErr) throw new Error(updateErr);
       } else {
-        const { data, error: insertErr } = await supabase.from("studio_assets").insert([assetData]).select("id").single();
-        if (insertErr) throw insertErr;
+        const { data, error: insertErr } = await AssetService.createAsset(assetData as unknown as { organization_id: number | string; title: string });
+        if (insertErr) throw new Error(insertErr);
         if (data) savedAssetId = data.id;
       }
     } catch (err) {
@@ -635,7 +638,7 @@ function EditorPage() {
         specimenMode, designSchool, selectedSpecimenId, selectedSpecimenAtoms,
       };
       await supabase.from("studio_asset_versions").insert([{ asset_id: savedAssetId, version_number: nextVersion, snapshot: JSON.stringify(snapshot), change_summary: `Manual save v${nextVersion}` }]);
-      await supabase.from("studio_assets").update({ version_number: nextVersion }).eq("id", savedAssetId);
+      await AssetService.updateAsset(savedAssetId, { version_number: nextVersion });
     }
 
     setApprovalStatus("draft");
@@ -647,11 +650,11 @@ function EditorPage() {
     setApprovalStatus("approved");
     if (!assetId) return;
     if (organizationId) {
-      const { data: existing } = await supabase.from("studio_assets").select("id").eq("id", assetId).eq("organization_id", organizationId).maybeSingle();
-      if (!existing) { setSaveError("Asset not found in the current organization."); setApprovalStatus("draft"); return; }
+      const { data: existing } = await AssetService.getAsset(assetId);
+      if (!existing || String(existing.organization_id) !== String(organizationId)) { setSaveError("Asset not found in the current organization."); setApprovalStatus("draft"); return; }
     }
-    const { error } = await supabase.from("studio_assets").update({ approval_status: "approved" }).eq("id", assetId);
-    if (error) { setSaveError(error.message); setApprovalStatus("draft"); return; }
+    const { error } = await AssetService.updateAssetStatus(assetId, { approval_status: "approved" });
+    if (error) { setSaveError(error); setApprovalStatus("draft"); return; }
     if (organizationId) {
       let actorRole = "editor";
       try {
@@ -686,8 +689,8 @@ function EditorPage() {
     if (!organizationId) { setRequestError("Select an organization to send approval requests."); return; }
     if (!reviewerEmail.trim() || !reviewerEmail.includes("@")) { setRequestError("Enter a valid reviewer email address."); return; }
     setRequestSubmitting(true); setRequestError(null);
-    const { data: existingAsset } = await supabase.from("studio_assets").select("id").eq("id", assetId).eq("organization_id", organizationId).maybeSingle();
-    if (!existingAsset) { setRequestError("Asset not found in the current organization."); setRequestSubmitting(false); return; }
+    const { data: existingAsset } = await AssetService.getAsset(assetId);
+    if (!existingAsset || String(existingAsset.organization_id) !== String(organizationId)) { setRequestError("Asset not found in the current organization."); setRequestSubmitting(false); return; }
     const token = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
     const { error: insertErr } = await supabase.from("studio_approval_requests").insert([{ asset_id: parseInt(assetId), token, reviewer_email: reviewerEmail.trim(), reviewer_name: reviewerName.trim() || null, message: requestMessage.trim() || null, organization_id: organizationId, status: "pending" }]);
     if (insertErr) { setRequestError(insertErr.message); setRequestSubmitting(false); return; }

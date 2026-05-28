@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { executeAction, WorkflowRuleRecord, WorkflowTriggerEvent } from "@/lib/workflowEngine";
+import { AssetService, ScheduledJobsService, WorkflowService } from "@/lib/easel-api";
 
 export interface ScheduledJob {
   id: number;
@@ -31,15 +32,10 @@ export function useScheduledJobs(organizationId: number | null) {
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase
-      .from("studio_scheduled_jobs")
-      .select("*")
-      .eq("organization_id", organizationId)
-      .order("scheduled_at", { ascending: true })
-      .limit(100);
+    const { data, error } = await ScheduledJobsService.getJobs(organizationId, 100);
 
     if (!error) {
-      setJobs((data || []) as ScheduledJob[]);
+      setJobs((data || []) as unknown as ScheduledJob[]);
     }
     setLoading(false);
   }, [organizationId]);
@@ -51,14 +47,7 @@ export function useScheduledJobs(organizationId: number | null) {
     try {
       // Fetch due pending jobs
       const now = new Date().toISOString();
-      const { data: dueJobs, error } = await supabase
-        .from("studio_scheduled_jobs")
-        .select("*")
-        .eq("organization_id", organizationId)
-        .eq("status", "pending")
-        .lte("scheduled_at", now)
-        .order("scheduled_at", { ascending: true })
-        .limit(20);
+      const { data: dueJobs, error } = await ScheduledJobsService.getDueJobs(organizationId, now, 20);
 
       if (error || !dueJobs || dueJobs.length === 0) {
         isRunning.current = false;
@@ -67,35 +56,22 @@ export function useScheduledJobs(organizationId: number | null) {
 
       setProcessingCount(dueJobs.length);
 
-      for (const job of dueJobs as ScheduledJob[]) {
+      for (const job of dueJobs as unknown as ScheduledJob[]) {
         // Mark as running
-        await supabase
-          .from("studio_scheduled_jobs")
-          .update({ status: "running" })
-          .eq("id", job.id);
+        await ScheduledJobsService.updateJob(job.id, { status: "running" });
 
         // Fetch the rule
-        const { data: ruleData } = await supabase
-          .from("studio_workflow_rules")
-          .select("*")
-          .eq("id", job.rule_id)
-          .single();
+        const { data: ruleData } = await WorkflowService.getRule(job.rule_id, organizationId);
 
         if (!ruleData) {
-          await supabase
-            .from("studio_scheduled_jobs")
-            .update({ status: "failed", error_message: "Rule not found", executed_at: new Date().toISOString() })
-            .eq("id", job.id);
+          await ScheduledJobsService.updateJob(job.id, { status: "failed", error_message: "Rule not found", executed_at: new Date().toISOString() });
           continue;
         }
 
-        const rule = ruleData as WorkflowRuleRecord;
+        const rule = ruleData as unknown as WorkflowRuleRecord;
 
         if (!rule.enabled) {
-          await supabase
-            .from("studio_scheduled_jobs")
-            .update({ status: "cancelled", executed_at: new Date().toISOString() })
-            .eq("id", job.id);
+          await ScheduledJobsService.updateJob(job.id, { status: "cancelled", executed_at: new Date().toISOString() });
           continue;
         }
 
@@ -120,11 +96,7 @@ export function useScheduledJobs(organizationId: number | null) {
         // Try to get asset name for better logging
         if (job.asset_id) {
           try {
-            const { data: asset } = await supabase
-              .from("studio_assets")
-              .select("title")
-              .eq("id", job.asset_id)
-              .maybeSingle();
+            const { data: asset } = await AssetService.getAsset(job.asset_id);
             if (asset && asset.title) {
               (event as Record<string, unknown>).assetName = asset.title;
             }
@@ -135,15 +107,12 @@ export function useScheduledJobs(organizationId: number | null) {
 
         const result = await executeAction(rule, event);
 
-        await supabase
-          .from("studio_scheduled_jobs")
-          .update({
-            status: result.success ? "completed" : "failed",
-            action_result: result.result || {},
-            error_message: result.error || null,
-            executed_at: new Date().toISOString(),
-          })
-          .eq("id", job.id);
+        await ScheduledJobsService.updateJob(job.id, {
+          status: result.success ? "completed" : "failed",
+          action_result: result.result || {},
+          error_message: result.error || null,
+          executed_at: new Date().toISOString(),
+        });
       }
 
       // Refresh the jobs list

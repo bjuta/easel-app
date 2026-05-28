@@ -47,7 +47,7 @@ import PerformanceSummaryCards from "./components/PerformanceSummaryCards";
 import AssetPerformanceTable from "./components/AssetPerformanceTable";
 import ChannelBreakdown from "./components/ChannelBreakdown";
 import { usePerformanceMetrics } from "@/hooks/usePerformanceMetrics";
-import { supabase } from "@/lib/supabase";
+import { AssetService } from "@/lib/easel-api";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: BarChart3 },
@@ -236,12 +236,9 @@ export default function StudioAnalyticsPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={async () => {
-                        const { data: assets } = await supabase
-                          .from("studio_assets")
-                          .select("id")
-                          .eq("organization_id", organizationId || 0)
-                          .eq("pipeline_stage", "published")
-                          .limit(1);
+                        const { data: assets } = organizationId
+                          ? await AssetService.getAssets(organizationId, { pipelineStage: "published", limit: 1 })
+                          : { data: [] };
                         if (assets && assets.length > 0) {
                           await simulateMetricsForAsset(assets[0].id, 30);
                         }

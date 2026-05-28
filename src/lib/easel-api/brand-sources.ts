@@ -2,6 +2,7 @@ import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult, GenerationJob, GenerationJobType, GenerationJobStatus } from "./types";
 
 export interface EaselConnector {
+  [key: string]: unknown;
   id: string | number;
   organization_id: string | number;
   connector_type: string;
@@ -90,11 +91,10 @@ export const BrandSourceService = {
     }
   },
 
-  async createBrandSource(data: {
+  async createBrandSource(data: Partial<EaselConnector> & {
     organization_id: number | string;
     connector_type: string;
     display_name: string;
-    config?: Record<string, unknown>;
   }): Promise<ApiResult<EaselConnector>> {
     try {
       return await apiFetch<ApiResult<EaselConnector>>(
@@ -240,6 +240,32 @@ export const BrandSourceService = {
       return await apiFetch<ApiListResult<EaselSourceAsset>>(
         `/v1/brand-sources/source-packs/${encodeURIComponent(String(packId))}/assets`
       );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
+  },
+
+
+
+  async getSourceEntities(orgId: number | string): Promise<ApiListResult<Record<string, unknown>>> {
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(`/v1/source-entities?organizationId=${encodeURIComponent(String(orgId))}`);
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
+  },
+
+  async getSourceClaims(orgId: number | string): Promise<ApiListResult<Record<string, unknown>>> {
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(`/v1/source-claims?organizationId=${encodeURIComponent(String(orgId))}`);
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
+  },
+
+  async getOrganizationSourceAssets(orgId: number | string): Promise<ApiListResult<Record<string, unknown>>> {
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(`/v1/source-assets?organizationId=${encodeURIComponent(String(orgId))}`);
     } catch (err) {
       return { data: [], error: safeError(err) };
     }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { audit } from "@/lib/auditLog";
+import { AssetService } from "@/lib/easel-api";
 
 export interface CanvasComment {
   id: number;
@@ -226,12 +227,8 @@ export function useCanvasComments(assetId: string | null) {
         } = await supabase.auth.getUser();
         let orgId: number | null = null;
         try {
-          const { data: asset } = await supabase
-            .from("studio_assets")
-            .select("organization_id")
-            .eq("id", assetId)
-            .maybeSingle();
-          orgId = asset?.organization_id ?? null;
+          const { data: asset } = await AssetService.getAsset(assetId);
+          orgId = asset?.organization_id ? Number(asset.organization_id) : null;
         } catch {
           // ignore
         }

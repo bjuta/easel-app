@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { supabase } from "@/lib/supabase";
+import { BrandSourceService } from "@/lib/easel-api";
 import SummaryCards from "./components/SummaryCards";
 import SourceConnectorGrid from "./components/SourceConnectorGrid";
 import ConnectorDrawer from "./components/ConnectorDrawer";
@@ -75,11 +76,7 @@ function BrandSourcesContent() {
     async function loadAll() {
       try {
         // Connectors
-        const { data: connData, error: connErr } = await supabase
-          .from("studio_connectors")
-          .select("*")
-          .eq("organization_id", organizationId)
-          .order("created_at", { ascending: false });
+        const { data: connData, error: connErr } = await BrandSourceService.getConnectors(organizationId);
         if (cancelled) return;
         if (connErr) throw connErr;
         setConnectors(
@@ -99,15 +96,11 @@ function BrandSourcesContent() {
         );
 
         // Entities
-        const { data: entData, error: entErr } = await supabase
-          .from("studio_source_entities")
-          .select("id, title, entity_type, freshness, confidence, source, usable, needs_review, content_preview")
-          .eq("organization_id", organizationId)
-          .order("created_at", { ascending: false });
+        const { data: entData, error: entErr } = await BrandSourceService.getSourceEntities(organizationId);
         if (cancelled) return;
         if (entErr) throw entErr;
         setEntities(
-          (entData || []).map((row) => ({
+          ((entData || []) as Record<string, any>[]).map((row) => ({
             id: row.id ?? 0,
             title: row.title || "Untitled",
             entity_type: row.entity_type || "article",
@@ -121,15 +114,11 @@ function BrandSourcesContent() {
         );
 
         // Assets
-        const { data: assetData, error: assetErr } = await supabase
-          .from("studio_source_assets")
-          .select("id, thumbnail, asset_type, dimensions, quality_score, rights_status, freshness, approval_state, source, file_url")
-          .eq("organization_id", organizationId)
-          .order("created_at", { ascending: false });
+        const { data: assetData, error: assetErr } = await BrandSourceService.getOrganizationSourceAssets(organizationId);
         if (cancelled) return;
         if (assetErr) throw assetErr;
         setAssets(
-          (assetData || []).map((row) => ({
+          ((assetData || []) as Record<string, any>[]).map((row) => ({
             id: row.id ?? 0,
             thumbnail: row.thumbnail || row.file_url || "",
             asset_type: row.asset_type || "image",
@@ -254,35 +243,30 @@ function BrandSourcesContent() {
 
       try {
         // 1) Pre-insert connector so we get a real DB id to link sync runs
-        const { data: preConn, error: preConnErr } = await supabase
-          .from("studio_connectors")
-          .insert({
-            organization_id: organizationId,
-            connector_key: key,
-            connector_type: key,
-            display_name:
-              key === "website"
-                ? (config.url as string)?.replace(/^https?:\/\//, "")
-                : key === "wordpress"
-                ? (config.url as string)?.replace(/^https?:\/\//, "")
-                : key === "csv"
-                ? ((config.fileName as string) || "upload.csv")
-                : key === "upload"
-                ? ((config.fileName as string) || "upload")
-                : key === "wakilisha"
-                ? (config.url as string)?.replace(/^https?:\/\//, "")
-                : key,
-            status: "pending",
-            settings: config as unknown as Record<string, unknown>,
-          })
-          .select("id")
-          .single();
+        const displayName =
+          key === "website" || key === "wordpress" || key === "wakilisha"
+            ? (config.url as string)?.replace(/^https?:\/\//, "")
+            : key === "csv"
+            ? ((config.fileName as string) || "upload.csv")
+            : key === "upload"
+            ? ((config.fileName as string) || "upload")
+            : key;
+
+        const { data: preConn, error: preConnErr } = await BrandSourceService.createBrandSource({
+          organization_id: organizationId || 0,
+          connector_key: key,
+          connector_type: key,
+          display_name: displayName,
+          status: "pending",
+          settings: config as unknown as Record<string, unknown>,
+        });
 
         if (preConnErr || !preConn) {
-          throw new Error(preConnErr?.message || "Failed to create connector record");
+          throw new Error(preConnErr || "Failed to create connector record");
         }
 
         const connectorId = preConn.id;
+        const numericConnectorId = Number(connectorId);
 
         if (key === "website") {
           const url = config.url as string;
@@ -290,7 +274,7 @@ function BrandSourcesContent() {
             body: {
               url,
               organization_id: organizationId,
-              connector_id: connectorId,
+              connector_id: numericConnectorId,
               depth: (config.scanDepth as string) || "medium",
               includeSitemap: (config.includeSitemap as boolean) ?? true,
               includeImages: (config.includeImages as boolean) ?? true,
@@ -301,18 +285,15 @@ function BrandSourcesContent() {
           if (data?.error) throw new Error(data.error);
 
           // Update connector with real status
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
               last_health_checked_at: null,
               items_found: data?.assets_created || 0,
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -334,7 +315,7 @@ function BrandSourcesContent() {
             body: {
               url: wpUrl,
               organization_id: organizationId,
-              connector_id: connectorId,
+              connector_id: numericConnectorId,
               authMethod: (config.authMethod as string) || "public_rest",
               contentTypes: (config.contentTypes as string[]) || ["posts", "pages"],
               includeImages: (config.includeImages as boolean) ?? true,
@@ -344,18 +325,15 @@ function BrandSourcesContent() {
           if (error) throw error;
           if (data?.error) throw new Error(data.error);
 
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
               last_health_checked_at: null,
               items_found: data?.total_created || 0,
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -386,25 +364,22 @@ function BrandSourcesContent() {
               contentType: config.contentType,
               hasHeader: config.hasHeader,
               organization_id: organizationId,
-              connector_id: connectorId,
+              connector_id: numericConnectorId,
             },
           });
 
           if (error) throw error;
           if (data?.error) throw new Error(data.error);
 
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
               last_health_checked_at: null,
               items_found: data?.assets_created || 0,
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -430,7 +405,7 @@ function BrandSourcesContent() {
               base64Content: config.base64Content,
               category: config.category,
               organization_id: organizationId,
-              connector_id: connectorId,
+              connector_id: numericConnectorId,
               width: config.width,
               height: config.height,
             },
@@ -439,18 +414,15 @@ function BrandSourcesContent() {
           if (error) throw error;
           if (data?.error) throw new Error(data.error);
 
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
               last_health_checked_at: null,
               items_found: data?.total_created || 0,
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -474,7 +446,7 @@ function BrandSourcesContent() {
             body: {
               url: wakilishaUrl,
               organization_id: organizationId,
-              connector_id: connectorId,
+              connector_id: numericConnectorId,
               depth: "medium",
             },
           });
@@ -482,18 +454,15 @@ function BrandSourcesContent() {
           if (error) throw error;
           if (data?.error) throw new Error(data.error);
 
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
               last_health_checked_at: null,
               items_found: data?.assets_created || 0,
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -517,16 +486,13 @@ function BrandSourcesContent() {
           );
           setDrawerKey(null);
         } else {
-          await supabase
-            .from("studio_connectors")
-            .update({
+          await BrandSourceService.updateConnector(connectorId, {
               status: "healthy",
               last_synced_at: new Date().toISOString(),
-            })
-            .eq("id", connectorId);
+            });
 
           const newConnector: Connector = {
-            id: connectorId,
+            id: numericConnectorId,
             organization_id: organizationId || 0,
             connector_key: key,
             connector_type: key,
@@ -658,7 +624,7 @@ function BrandSourcesContent() {
 
   const handleDisconnect = useCallback(async (connector: Connector) => {
     try {
-      await supabase.from("studio_connectors").delete().eq("id", connector.id);
+      await BrandSourceService.deleteConnector(connector.id);
     } catch (err) {
       console.error("Failed to delete connector", err);
     }

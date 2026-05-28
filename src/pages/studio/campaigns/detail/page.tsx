@@ -37,6 +37,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { AssetService } from "@/lib/easel-api";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import CampaignBriefEditor, { type Campaign } from "@/pages/studio/campaigns/components/CampaignBriefEditor";
 import BeliefPathEditor from "@/pages/studio/campaigns/components/BeliefPathEditor";
@@ -170,30 +171,19 @@ function CampaignDetailContent() {
       setIsMuted(false);
     }
 
-    let assetsQuery = supabase
-      .from("studio_assets")
-      .select("*")
-      .eq("campaign_id", campaignId);
-    if (organizationId) {
-      assetsQuery = assetsQuery.eq("organization_id", organizationId);
-    }
-    const { data: assetsData } = await assetsQuery
-      .order("updated_at", { ascending: false });
+    const { data: assetsData } = organizationId
+      ? await AssetService.getAssets(organizationId, { campaignId })
+      : { data: [] };
 
-    setAssets(assetsData || []);
+    setAssets((assetsData || []).sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()));
     setLoading(false);
   }
 
   async function fetchAvailableAssets() {
-    let query = supabase
-      .from("studio_assets")
-      .select("id, title, entity_type, template_family, color_mode, approval_status, copy_headline, updated_at, primary_intent")
-      .is("campaign_id", null);
-    if (organizationId) {
-      query = query.eq("organization_id", organizationId);
-    }
-    const { data } = await query.order("updated_at", { ascending: false });
-    setAvailableAssets((data || []) as StudioAsset[]);
+    const { data } = organizationId
+      ? await AssetService.getAssets(organizationId, { unassigned: true })
+      : { data: [] };
+    setAvailableAssets((data || []).sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()) as StudioAsset[]);
   }
 
   async function saveSettings() {
@@ -234,14 +224,10 @@ function CampaignDetailContent() {
   async function deleteCampaign() {
     if (!id) return;
     // First unassign all assets
-    let unassignQuery = supabase
-      .from("studio_assets")
-      .update({ campaign_id: null })
-      .eq("campaign_id", parseInt(id, 10));
     if (organizationId) {
-      unassignQuery = unassignQuery.eq("organization_id", organizationId);
+      const { data: campaignAssets } = await AssetService.getAssets(organizationId, { campaignId: parseInt(id, 10) });
+      await Promise.all((campaignAssets || []).map((asset) => AssetService.updateAsset(asset.id, { campaign_id: null })));
     }
-    await unassignQuery;
 
     let deleteQuery = supabase
       .from("studio_campaigns")
@@ -257,14 +243,7 @@ function CampaignDetailContent() {
 
   async function addAssetsToCampaign(assetIds: number[]) {
     if (!id) return;
-    let query = supabase
-      .from("studio_assets")
-      .update({ campaign_id: parseInt(id, 10) })
-      .in("id", assetIds);
-    if (organizationId) {
-      query = query.eq("organization_id", organizationId);
-    }
-    await query;
+    await Promise.all(assetIds.map((assetId) => AssetService.updateAsset(assetId, { campaign_id: parseInt(id, 10) })));
 
     setShowAddModal(false);
     fetchCampaign();
@@ -272,14 +251,7 @@ function CampaignDetailContent() {
 
   async function removeAssetsFromCampaign(assetIds: number[]) {
     if (!id) return;
-    let query = supabase
-      .from("studio_assets")
-      .update({ campaign_id: null })
-      .in("id", assetIds);
-    if (organizationId) {
-      query = query.eq("organization_id", organizationId);
-    }
-    await query;
+    await Promise.all(assetIds.map((assetId) => AssetService.updateAsset(assetId, { campaign_id: null })));
 
     setBulkSelected([]);
     fetchCampaign();
@@ -287,14 +259,7 @@ function CampaignDetailContent() {
 
   async function bulkApprove() {
     if (!id || bulkSelected.length === 0) return;
-    let query = supabase
-      .from("studio_assets")
-      .update({ approval_status: "approved" })
-      .in("id", bulkSelected);
-    if (organizationId) {
-      query = query.eq("organization_id", organizationId);
-    }
-    await query;
+    await Promise.all(bulkSelected.map((assetId) => AssetService.updateAssetStatus(assetId, { approval_status: "approved" })));
 
     setBulkSelected([]);
     fetchCampaign();
@@ -384,7 +349,7 @@ function CampaignDetailContent() {
     });
 
     if (result.data?.jobId) {
-      setAiJobId(result.data.jobId);
+      setAiJobId(String(result.data.jobId));
     } else if (result.data && !result.data.jobId) {
       // Direct response (synchronous)
       setAiResults(result.data);
