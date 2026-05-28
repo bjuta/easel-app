@@ -195,6 +195,15 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
             }),
           );
         }
+        // Sync favicon from the default logo icon
+        const faviconUrl = config.logo_url_light || DEFAULT_LOGO_ICON;
+        if (faviconUrl) {
+          promises.push(
+            ContentService.upsertSiteSetting("favicon_url", {
+              url: faviconUrl,
+            }),
+          );
+        }
         await Promise.all(promises);
       } catch {
         // CMS sync is best-effort; silently fail so UI isn't blocked

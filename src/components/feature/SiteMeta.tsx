@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSiteMeta } from "@/hooks/useCMS";
 
 interface SiteMetaProps {
@@ -19,6 +20,13 @@ export default function SiteMeta({
     : meta.title;
   const description = pageDescription || meta.description;
   const keywords = pageKeywords || meta.keywords;
+
+  // Cache favicon to localStorage so index.html inline script can use it on next load
+  useEffect(() => {
+    if (meta.faviconUrl) {
+      localStorage.setItem("cms_favicon_url", meta.faviconUrl);
+    }
+  }, [meta.faviconUrl]);
 
   return (
     <>

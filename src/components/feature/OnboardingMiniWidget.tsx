@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  ChevronRight,
-  ChevronLeft,
   CheckCircle2,
   Building2,
   Radio,
   Sparkles,
   X,
+  ArrowRight,
 } from "lucide-react";
 import { easelClient, OrganizationService } from "@/lib/easel-api";
 import { supabase } from "@/lib/supabase";
@@ -18,11 +17,16 @@ interface OnboardingProgress {
   hasAsset: boolean;
 }
 
-export default function OnboardingMiniWidget() {
-  const location = useLocation();
-  const isAdminRoute = location.pathname.startsWith("/studio/admin");
+function broadcastProgress(incomplete: boolean) {
+  window.dispatchEvent(
+    new CustomEvent("easel-onboarding-progress", {
+      detail: { incomplete },
+    }),
+  );
+}
 
-  const [expanded, setExpanded] = useState(false);
+export default function OnboardingMiniWidget() {
+  const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState<OnboardingProgress>({
     hasOrg: false,
     hasSource: false,
@@ -32,15 +36,33 @@ export default function OnboardingMiniWidget() {
   const [skipped, setSkipped] = useState(() => {
     return localStorage.getItem("easel_onboarding_skipped") === "true";
   });
+  const [dismissed, setDismissed] = useState(() => {
+    return localStorage.getItem("easel_onboarding_dismissed") === "true";
+  });
   const [loading, setLoading] = useState(true);
 
   // Listen for resume events from settings page
   useEffect(() => {
     const handler = () => {
       setSkipped(false);
+      setDismissed(false);
+      localStorage.removeItem("easel_onboarding_skipped");
+      localStorage.removeItem("easel_onboarding_dismissed");
+      setOpen(true);
     };
     window.addEventListener("easel-onboarding-resume", handler);
     return () => window.removeEventListener("easel-onboarding-resume", handler);
+  }, []);
+
+  // Listen for open events from the nav bar
+  useEffect(() => {
+    const handler = () => {
+      setDismissed(false);
+      localStorage.removeItem("easel_onboarding_dismissed");
+      setOpen(true);
+    };
+    window.addEventListener("easel-onboarding-open", handler);
+    return () => window.removeEventListener("easel-onboarding-open", handler);
   }, []);
 
   const fetchProgress = useCallback(async () => {
@@ -61,19 +83,27 @@ export default function OnboardingMiniWidget() {
     if (orgId) {
       const { count: sourceCount } = await easelClient.list<{ id: number }>(
         "studio_connectors",
-        { eq: { organization_id: orgId }, limit: 1 }
+        { eq: { organization_id: orgId }, limit: 1 },
       );
       hasSource = (sourceCount || 0) > 0;
 
       const { count: assetCount } = await easelClient.list<{ id: number }>(
         "studio_assets",
-        { eq: { organization_id: orgId }, limit: 1 }
+        { eq: { organization_id: orgId }, limit: 1 },
       );
       hasAsset = (assetCount || 0) > 0;
     }
 
-    setProgress({ hasOrg, hasSource, hasAsset });
+    const newProgress = { hasOrg, hasSource, hasAsset };
+    setProgress(newProgress);
     setLoading(false);
+
+    const allDone = hasOrg && hasSource && hasAsset;
+    if (allDone) {
+      setOnboardingCompleted(true);
+      localStorage.setItem("easel_onboarding_completed", "true");
+    }
+    broadcastProgress(!allDone);
   }, []);
 
   useEffect(() => {
@@ -101,9 +131,39 @@ export default function OnboardingMiniWidget() {
     };
   }, [fetchProgress]);
 
+  // Auto-open modal when onboarding is incomplete and not dismissed/skipped
+  useEffect(() => {
+    if (loading || onboardingCompleted || skipped) return;
+    if (!dismissed) {
+      const t = setTimeout(() => setOpen(true), 800);
+      return () => clearTimeout(t);
+    }
+  }, [loading, onboardingCompleted, skipped, dismissed]);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!open) return;
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        handleDismiss();
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open]);
+
+  const handleDismiss = () => {
+    localStorage.setItem("easel_onboarding_dismissed", "true");
+    setDismissed(true);
+    setOpen(false);
+  };
+
   const handleSkip = () => {
     localStorage.setItem("easel_onboarding_skipped", "true");
+    localStorage.setItem("easel_onboarding_dismissed", "true");
     setSkipped(true);
+    setDismissed(true);
+    setOpen(false);
   };
 
   if (loading || onboardingCompleted || skipped) return null;
@@ -132,129 +192,103 @@ export default function OnboardingMiniWidget() {
   const doneCount = steps.filter((s) => s.done).length;
   const pct = Math.round((doneCount / steps.length) * 100);
 
-  const leftPosition = isAdminRoute ? "0px" : "56px";
+  if (!open) return null;
 
   return (
     <div
-      className={`fixed top-28 z-50 transition-all duration-300 ease-out ${
-        expanded ? "translate-x-0" : "-translate-x-[calc(100%-40px)]"
-      }`}
-      style={{ left: leftPosition }}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/25 backdrop-blur-sm"
+      onClick={handleDismiss}
     >
-      <div className="flex items-start">
-        {/* Expanded panel */}
-        <div className="w-56 bg-white border border-soft-grey rounded-r-lg shadow-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-soft-grey flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-black font-inter">
+      <div
+        className="w-full max-w-sm bg-white rounded-xl border border-soft-grey shadow-xl overflow-hidden animate-scale-in-soft"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-soft-grey flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-ink-black font-inter">
               Getting started
             </span>
             <span className="text-[11px] font-medium text-easel-green bg-easel-green/10 px-2 py-0.5 rounded-full">
               {doneCount}/3
             </span>
           </div>
+          <button
+            onClick={handleDismiss}
+            className="text-metadata-grey hover:text-ink-black transition-colors p-1 rounded-md hover:bg-soft-grey/30"
+            aria-label="Close onboarding modal"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-          <div className="px-3 py-3 space-y-2">
-            {steps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <Link
-                  key={step.label}
-                  to={step.path}
-                  onClick={() => setExpanded(false)}
-                  className="flex items-center gap-2.5 p-2 rounded-md hover:bg-paper transition-colors group"
+        {/* Steps */}
+        <div className="px-5 py-4 space-y-3">
+          {steps.map((step) => {
+            const Icon = step.icon;
+            return (
+              <Link
+                key={step.label}
+                to={step.path}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-paper transition-colors group"
+              >
+                <div
+                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    step.done
+                      ? "bg-easel-green text-white"
+                      : "bg-soft-grey/40 text-metadata-grey"
+                  }`}
                 >
-                  <div
-                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                      step.done
-                        ? "bg-easel-green text-white"
-                        : "bg-soft-grey/40 text-metadata-grey"
-                    }`}
-                  >
-                    {step.done ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    ) : (
-                      <Icon className="w-3 h-3" />
-                    )}
-                  </div>
+                  {step.done ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Icon className="w-3.5 h-3.5" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
                   <span
-                    className={`text-xs font-medium font-inter ${
-                      step.done ? "text-easel-green line-through opacity-70" : "text-ink-black"
+                    className={`text-sm font-medium font-inter ${
+                      step.done
+                        ? "text-easel-green line-through opacity-70"
+                        : "text-ink-black"
                     }`}
                   >
                     {step.label}
                   </span>
-                </Link>
-              );
-            })}
-          </div>
+                </div>
+                {!step.done && (
+                  <ArrowRight className="w-3.5 h-3.5 text-metadata-grey opacity-0 group-hover:opacity-100 transition-opacity" />
+                )}
+              </Link>
+            );
+          })}
+        </div>
 
-          {/* Progress bar */}
-          <div className="px-4 pb-2">
-            <div className="w-full bg-soft-grey rounded-full h-1">
-              <div
-                className="bg-easel-green h-1 rounded-full transition-all duration-500"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Skip action */}
-          <div className="px-4 pb-3 pt-1 border-t border-soft-grey flex items-center justify-between">
-            <button
-              onClick={handleSkip}
-              className="text-[11px] text-metadata-grey hover:text-ink-black transition-colors font-inter"
-            >
-              Skip for now
-            </button>
-            <button
-              onClick={() => setExpanded(false)}
-              className="text-metadata-grey hover:text-ink-black transition-colors p-0.5"
-              aria-label="Collapse onboarding checklist"
-            >
-              <X className="w-3 h-3" />
-            </button>
+        {/* Progress bar */}
+        <div className="px-5 pb-2">
+          <div className="w-full bg-soft-grey rounded-full h-1.5">
+            <div
+              className="bg-easel-green h-1.5 rounded-full transition-all duration-500"
+              style={{ width: `${pct}%` }}
+            />
           </div>
         </div>
 
-        {/* Collapsed trigger */}
-        <button
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-2 ml-0 w-10 h-10 bg-white border border-soft-grey border-l-0 rounded-r-lg shadow-md flex flex-col items-center justify-center gap-0.5 hover:bg-paper transition-colors cursor-pointer"
-          aria-label={expanded ? "Collapse onboarding checklist" : "Expand onboarding checklist"}
-        >
-          {expanded ? (
-            <ChevronLeft className="w-4 h-4 text-metadata-grey" />
-          ) : (
-            <>
-              <ChevronRight className="w-4 h-4 text-metadata-grey" />
-              <div className="relative w-4 h-4">
-                <svg className="w-4 h-4 -rotate-90" viewBox="0 0 16 16">
-                  <circle
-                    cx="8"
-                    cy="8"
-                    r="6"
-                    fill="none"
-                    stroke="#eaeaea"
-                    strokeWidth="2"
-                  />
-                  <circle
-                    cx="8"
-                    cy="8"
-                    r="6"
-                    fill="none"
-                    stroke="#4a7c59"
-                    strokeWidth="2"
-                    strokeDasharray={`${pct * 0.377} 37.7`}
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-easel-green">
-                  {doneCount}
-                </span>
-              </div>
-            </>
-          )}
-        </button>
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-soft-grey flex items-center justify-between">
+          <button
+            onClick={handleSkip}
+            className="text-xs text-metadata-grey hover:text-ink-black transition-colors font-inter"
+          >
+            Skip for now
+          </button>
+          <span className="text-[11px] text-metadata-grey/60 font-inter">
+            {doneCount === 0
+              ? "Let’s get you set up"
+              : `${doneCount} of ${steps.length} complete`}
+          </span>
+        </div>
       </div>
     </div>
   );

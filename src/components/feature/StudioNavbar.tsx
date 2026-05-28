@@ -42,6 +42,7 @@ import {
   Crown,
   Crown as UpgradeIcon,
   Menu,
+  Sparkles,
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
@@ -193,6 +194,43 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
   // ── User menu ──
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // ── Onboarding recovery ──
+  const [onboardingIncomplete, setOnboardingIncomplete] = useState(() => {
+    const completed = localStorage.getItem("easel_onboarding_completed") === "true";
+    return !completed;
+  });
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
+    return localStorage.getItem("easel_onboarding_dismissed") === "true";
+  });
+  const [onboardingSkipped, setOnboardingSkipped] = useState(() => {
+    return localStorage.getItem("easel_onboarding_skipped") === "true";
+  });
+
+  useEffect(() => {
+    function handleProgress(e: Event) {
+      const detail = (e as CustomEvent).detail as { incomplete: boolean };
+      setOnboardingIncomplete(detail.incomplete);
+    }
+    window.addEventListener("easel-onboarding-progress", handleProgress);
+    return () => window.removeEventListener("easel-onboarding-progress", handleProgress);
+  }, []);
+
+  useEffect(() => {
+    function handleStorage(e: StorageEvent) {
+      if (e.key === "easel_onboarding_dismissed") {
+        setOnboardingDismissed(e.newValue === "true");
+      }
+      if (e.key === "easel_onboarding_skipped") {
+        setOnboardingSkipped(e.newValue === "true");
+      }
+      if (e.key === "easel_onboarding_completed") {
+        setOnboardingIncomplete(e.newValue !== "true");
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const unreadCount = notifs.filter((n) => !n.read).length;
 
@@ -570,6 +608,21 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Admin</span>
               </Link>
+            )}
+
+            {/* Onboarding recovery */}
+            {onboardingIncomplete && !onboardingSkipped && onboardingDismissed && (
+              <button
+                onClick={() => {
+                  localStorage.removeItem("easel_onboarding_dismissed");
+                  window.dispatchEvent(new CustomEvent("easel-onboarding-open"));
+                  setOnboardingDismissed(false);
+                }}
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-easel-green/10 text-easel-green rounded-md text-[11px] font-inter font-medium hover:bg-easel-green/20 transition-colors pulse-soft"
+              >
+                <Sparkles className="w-3 h-3" />
+                Get Started
+              </button>
             )}
 
             {/* Notification bell */}

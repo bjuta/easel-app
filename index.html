@@ -27,6 +27,15 @@
     <meta name="twitter:description" content="Easel is the AI-powered brand production studio that turns your content into beautiful, brand-consistent assets." />
     <link rel="canonical" href="https://easelmode.com" />
     <meta http-equiv="Last-Modified" content="Sat, 24 May 2026 00:00:00 GMT" />
+    <script>
+      (function() {
+        var cached = localStorage.getItem('cms_favicon_url');
+        if (cached) {
+          var link = document.querySelector('link[rel="icon"]');
+          if (link) link.href = cached;
+        }
+      })();
+    </script>
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
