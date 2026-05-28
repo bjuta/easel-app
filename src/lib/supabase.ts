@@ -7,11 +7,106 @@ const supabaseAnonKey = import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY || "";
 const effectiveUrl = supabaseUrl || "https://invalid-missing-url.supabase.co";
 const effectiveKey = supabaseAnonKey || "missing-key";
 
-export const supabase = createClient(effectiveUrl, effectiveKey, {
+const authOnlySupabase = createClient(effectiveUrl, effectiveKey, {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
     storageKey: "easel-auth",
+  },
+  realtime: {
+    params: { eventsPerSecond: 0 },
+  },
+});
+
+const BLOCKED_PRODUCT_TABLES = new Set([
+  "profiles",
+  "studio_connectors",
+  "studio_asset_packs",
+  "studio_assets",
+  "studio_notifications",
+  "studio_organization_members",
+  "studio_onboarding_checklists",
+  "studio_brand_configs",
+]);
+
+const PRODUCT_TABLE_UNAVAILABLE =
+  "Product data is served by the Easel API. This Supabase table is unavailable in the frontend.";
+
+type QueryResult = {
+  data: unknown;
+  error: { message: string } | null;
+  count?: number | null;
+};
+
+function createBlockedProductTableQuery(table: string, mutation = false): unknown {
+  const result: QueryResult = {
+    data: mutation ? null : [],
+    error: mutation ? { message: PRODUCT_TABLE_UNAVAILABLE } : null,
+    count: 0,
+  };
+
+  const query: Record<string, unknown> = {
+    select: () => query,
+    insert: () => createBlockedProductTableQuery(table, true),
+    update: () => createBlockedProductTableQuery(table, true),
+    upsert: () => createBlockedProductTableQuery(table, true),
+    delete: () => createBlockedProductTableQuery(table, true),
+    eq: () => query,
+    neq: () => query,
+    gt: () => query,
+    gte: () => query,
+    lt: () => query,
+    lte: () => query,
+    is: () => query,
+    in: () => query,
+    not: () => query,
+    or: () => query,
+    order: () => query,
+    limit: () => query,
+    range: () => query,
+    maybeSingle: () => Promise.resolve({ ...result, data: null }),
+    single: () => Promise.resolve({ ...result, data: null }),
+    then: (resolve: (value: QueryResult) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(result).then(resolve, reject),
+    catch: (reject: (reason: unknown) => unknown) => Promise.resolve(result).catch(reject),
+    finally: (onFinally: () => void) => Promise.resolve(result).finally(onFinally),
+  };
+
+  return query;
+}
+
+function createNoopRealtimeChannel(name: string) {
+  return {
+    topic: name,
+    on: () => createNoopRealtimeChannel(name),
+    subscribe: (callback?: (status: string) => void) => {
+      callback?.("CLOSED");
+      return createNoopRealtimeChannel(name);
+    },
+    unsubscribe: () => Promise.resolve("ok"),
+  };
+}
+
+export const supabase = new Proxy(authOnlySupabase, {
+  get(target, prop, receiver) {
+    if (prop === "from") {
+      return (table: string) => {
+        if (BLOCKED_PRODUCT_TABLES.has(table)) {
+          return createBlockedProductTableQuery(table);
+        }
+        return target.from(table as never);
+      };
+    }
+
+    if (prop === "channel") {
+      return (name: string) => createNoopRealtimeChannel(name);
+    }
+
+    if (prop === "removeChannel") {
+      return () => Promise.resolve("ok");
+    }
+
+    return Reflect.get(target, prop, receiver);
   },
 });
 
@@ -24,13 +119,11 @@ export async function checkDbReachable(): Promise<boolean> {
     _dbReachable = false;
     return false;
   }
-  // In preview, Supabase often fails due to CSP / network restrictions.
-  // Do a lightweight HEAD ping to the REST root.
   try {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), 3000);
-    const resp = await fetch(`${effectiveUrl}/rest/v1/`, {
-      method: "HEAD",
+    const resp = await fetch(`${effectiveUrl}/auth/v1/health`, {
+      method: "GET",
       headers: { apikey: effectiveKey },
       signal: controller.signal,
     });
@@ -47,12 +140,11 @@ export function isDbReachableSync(): boolean | null {
   return _dbReachable;
 }
 
-// Reset flag (useful if user toggles network)
 export function resetDbReachable() {
   _dbReachable = null;
 }
 
-// Expose for debugging
 (window as any).__SUPABASE_URL__ = effectiveUrl;
 (window as any).__SUPABASE_KEY_PRESENT__ = !!supabaseAnonKey;
 (window as any).__SUPABASE_REACHABLE__ = () => checkDbReachable();
+(window as any).__SUPABASE_PRODUCT_TABLES_BLOCKED__ = Array.from(BLOCKED_PRODUCT_TABLES);

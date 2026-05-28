@@ -364,8 +364,7 @@ export function buildRankedItemsPromptGeneric(
   return prompt;
 }
 
-// Workspace presets (verticals like WAKILISHA are loaded as presets, not hardcoded)
-// WAKILISHA is one example demo preset among many possible verticals
+// Workspace presets for generic production onboarding.
 export interface WorkspacePreset {
   id: string;
   name: string;
@@ -405,17 +404,6 @@ export const DEMO_WORKSPACE_PRESETS: WorkspacePreset[] = [
     contentTypeMap: {
       launch: { label: "Collection Drop", defaultMetadata: ["Collection", "Season", "New"], imageQuery: "Elegant fashion editorial flat lay with clothing accessories on clean background" },
       article: { label: "Style Editorial", defaultMetadata: ["Fashion", "Editorial", "Trends"], imageQuery: "High fashion editorial photography with dramatic lighting and minimal set" },
-    },
-  },
-  {
-    id: "wakilisha",
-    name: "WAKILISHA",
-    description: "Demo preset — music platform with brands, campaigns, ranked lists, and guides. One of many possible vertical presets.",
-    industry: "Music & Culture",
-    contentTypeMap: {
-      article: { label: "Profile Spotlight", defaultMetadata: ["Global", "Editorial", "Profile"], imageQuery: "Professional editorial portrait of a creative professional in studio setting with soft lighting" },
-      report: { label: "Top Ranked", defaultMetadata: ["Ranked", "2024"], imageQuery: "Abstract geometric composition with editorial elements arranged in minimal layout" },
-      event: { label: "Guide", defaultMetadata: ["Guides", "City Guide"], imageQuery: "Editorial photography of a quiet room with soft light and old books on wooden desk" },
     },
   },
 ];

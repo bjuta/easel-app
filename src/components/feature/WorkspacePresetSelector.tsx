@@ -1,4 +1,4 @@
-import { Check, Globe, Cpu, ShoppingBag, Music } from "lucide-react";
+import { Check, Globe, Cpu, ShoppingBag } from "lucide-react";
 import type { WorkspacePreset } from "@/types/workspace";
 
 interface WorkspacePresetSelectorProps {
@@ -11,14 +11,12 @@ const PRESET_ICONS: Record<string, typeof Globe> = {
   generic: Globe,
   "tech-saas": Cpu,
   "fashion-retail": ShoppingBag,
-  wakilisha: Music,
 };
 
 const PRESET_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
   generic: { bg: "bg-stone-100", text: "text-stone-700", dot: "bg-stone-500" },
   "tech-saas": { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500" },
   "fashion-retail": { bg: "bg-rose-50", text: "text-rose-700", dot: "bg-rose-500" },
-  wakilisha: { bg: "bg-amber-50", text: "text-amber-700", dot: "bg-amber-500" },
 };
 
 export default function WorkspacePresetSelector({ presets, activeId, onSelect }: WorkspacePresetSelectorProps) {

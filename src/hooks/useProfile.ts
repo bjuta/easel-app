@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { easelClient } from "@/lib/easel-api";
+import { apiFetch } from "@/lib/easel-api/http";
 import { supabase } from "@/lib/supabase";
 
 export interface Profile {
@@ -13,6 +13,26 @@ export interface Profile {
   updated_at: string;
 }
 
+type MePayload = {
+  userId: string;
+  email: string | null;
+};
+
+function profileFromMe(me: MePayload): Profile {
+  const now = new Date().toISOString();
+  const emailName = me.email?.split("@")[0] || null;
+  return {
+    id: me.userId,
+    full_name: emailName,
+    display_name: emailName,
+    avatar_url: null,
+    bio: null,
+    phone: null,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
 export function useProfile() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,22 +42,15 @@ export function useProfile() {
     setLoading(true);
     setError(null);
 
-    const currentUser = await easelClient.getCurrentUser();
-    const userId = currentUser?.id;
-
-    if (!userId) {
+    try {
+      const result = await apiFetch<{ data: MePayload | null }>("/v1/me");
+      setProfile(result.data ? profileFromMe(result.data) : null);
+    } catch (err) {
       setProfile(null);
+      setError(err instanceof Error ? err.message : "Could not load profile.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: profileData } = await easelClient.list<Profile>(
-      "profiles",
-      { eq: { id: userId }, limit: 1 }
-    );
-
-    setProfile(profileData[0] || null);
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -48,7 +61,7 @@ export function useProfile() {
         setProfile(null);
         setLoading(false);
       }
-      if (event === "SIGNED_IN") {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
         fetchProfile();
       }
     });
@@ -58,65 +71,19 @@ export function useProfile() {
     };
   }, [fetchProfile]);
 
-  async function updateProfile(updates: Partial<Profile>) {
-    const currentUser = await easelClient.getCurrentUser();
-    const userId = currentUser?.id;
-    if (!userId) return { error: "Not authenticated" };
-
-    // Check if profile exists
-    const { data: existingData } = await easelClient.list<{ id: string }>(
-      "profiles",
-      { eq: { id: userId }, limit: 1 }
-    );
-
-    let result;
-    if (existingData[0]) {
-      result = await easelClient.update<Profile>("profiles", userId, {
-        ...updates,
-        updated_at: new Date().toISOString(),
-      });
-    } else {
-      result = await easelClient.create<Profile>("profiles", {
-        id: userId,
-        ...updates,
-        updated_at: new Date().toISOString(),
-      });
-    }
-
-    if (result.data) {
-      setProfile(result.data);
-    }
-
-    return { error: result.error };
+  async function updateProfile(_updates: Partial<Profile>) {
+    return {
+      error:
+        "Profile persistence is unavailable until a dedicated Easel API profile endpoint is ready.",
+    };
   }
 
-  async function uploadAvatar(file: File): Promise<{ url: string | null; error: string | null }> {
-    const currentUser = await easelClient.getCurrentUser();
-    const userId = currentUser?.id;
-    if (!userId) return { url: null, error: "Not authenticated" };
-
-    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const path = `${userId}/${Date.now()}.${ext}`;
-
-    const { error: uploadErr } = await supabase.storage
-      .from("avatars")
-      .upload(path, file, { upsert: true, contentType: file.type });
-
-    if (uploadErr) {
-      return { url: null, error: uploadErr.message };
-    }
-
-    const { data: publicUrlData } = supabase.storage
-      .from("avatars")
-      .getPublicUrl(path);
-
-    const url = publicUrlData?.publicUrl || null;
-
-    if (url) {
-      await updateProfile({ avatar_url: url } as Partial<Profile>);
-    }
-
-    return { url, error: null };
+  async function uploadAvatar(_file: File): Promise<{ url: string | null; error: string | null }> {
+    return {
+      url: null,
+      error:
+        "Avatar uploads are unavailable until a dedicated Easel API profile endpoint is ready.",
+    };
   }
 
   return {
