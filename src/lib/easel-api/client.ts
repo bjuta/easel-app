@@ -10,6 +10,7 @@ const FRONTEND_SUPABASE_PRODUCT_TABLES = new Set([
   "studio_organization_members",
   "studio_onboarding_checklists",
   "studio_brand_configs",
+  "studio_template_families",
 ]);
 
 const PRODUCT_TABLE_MESSAGE =

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase, checkDbReachable } from "@/lib/supabase";
+import { TemplateService } from "@/lib/easel-api/templates";
 
 export interface TemplateFamily {
-  id: number;
+  id: string | number;
   family_key: string;
   display_name: string;
   composition_type: string;
@@ -15,52 +15,32 @@ export interface TemplateFamily {
 export function useTemplateFamilies(organizationId: number | null) {
   const [families, setFamilies] = useState<TemplateFamily[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchFamilies = useCallback(async () => {
     setLoading(true);
-    try {
-      // Skip the query entirely if we know DB isn't reachable (e.g. preview mode)
-      const reachable = await checkDbReachable();
-      if (!reachable) {
-        setFamilies([]);
-        setLoading(false);
-        return;
-      }
+    setError(null);
 
-      let query = supabase
-        .from("studio_template_families")
-        .select("id, family_key, display_name, composition_type, color_mode, typography_mode, entity_type, format")
-        .eq("status", "active")
-        .order("sort_order", { ascending: true });
-
-      if (organizationId) {
-        query = query.eq("organization_id", organizationId);
-      } else {
-        query = query.is("organization_id", null);
-      }
-
-      const { data, error } = await query;
-      if (error) {
-        setFamilies([]);
-      } else {
-        setFamilies(
-          (data || []).map((row: Record<string, unknown>) => ({
-            id: Number(row.id),
-            family_key: String(row.family_key || ""),
-            display_name: String(row.display_name || ""),
-            composition_type: String(row.composition_type || ""),
-            color_mode: String(row.color_mode || ""),
-            typography_mode: String(row.typography_mode || ""),
-            entity_type: String(row.entity_type || ""),
-            format: String(row.format || ""),
-          }))
-        );
-      }
-    } catch {
-      // Network-level fetch failure (common in preview/read-only environments)
-      // Silently degrade with empty families — the UI handles this gracefully
+    const result = await TemplateService.getTemplateFamilies(organizationId);
+    if (result.error) {
       setFamilies([]);
+      setError(result.error || "Template family API unavailable.");
+      setLoading(false);
+      return;
     }
+
+    setFamilies(
+      (result.data || []).map((row) => ({
+        id: row.id,
+        family_key: String(row.family_key || row.id || ""),
+        display_name: row.display_name || "Untitled Template",
+        composition_type: row.composition_type || "default",
+        color_mode: row.color_mode || "",
+        typography_mode: row.typography_mode || "",
+        entity_type: row.entity_type || "universal",
+        format: row.format || "feed",
+      }))
+    );
     setLoading(false);
   }, [organizationId]);
 
@@ -68,5 +48,5 @@ export function useTemplateFamilies(organizationId: number | null) {
     fetchFamilies();
   }, [fetchFamilies]);
 
-  return { families, loading, refetch: fetchFamilies };
+  return { families, loading, error, refetch: fetchFamilies };
 }
