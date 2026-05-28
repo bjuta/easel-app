@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
+import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
 
 interface NavLink {
   path: string;
@@ -91,9 +92,7 @@ export default function StudioSidebar({ mobileOpen = false, onMobileClose }: Stu
           {config.logo_url_dark ? (
             <img src={config.logo_url_dark} alt={config.brand_name} className="h-4 w-auto shrink-0" />
           ) : (
-            <span className="font-inter text-xs font-bold text-ink-black tracking-tight truncate">
-              {config.brand_name}
-            </span>
+            <img src={DEFAULT_LOGO_DARK} alt="Easel" className="h-4 w-auto shrink-0" />
           )}
         </Link>
 

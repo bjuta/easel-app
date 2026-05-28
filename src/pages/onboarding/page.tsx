@@ -18,6 +18,7 @@ import {
   MailWarning,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
 import { useSiteLogo } from "@/hooks/useCMS";
 import { AssetService, OrganizationService, ProfileService } from "@/lib/easel-api";
 
@@ -314,16 +315,11 @@ export default function OnboardingPage() {
             }}
           >
             <div className="flex items-center justify-center gap-2 mb-4">
-              {logoUrl ? (
-                <img src={logoUrl} alt={brandName} className="h-6 w-auto" />
-              ) : (
-                <>
-                  <Diamond className="w-5 h-5 text-wk-green" />
-                  <span className="font-garamond text-base font-semibold text-wk-ink tracking-tight">
-                    {brandName}
-                  </span>
-                </>
-              )}
+              <img
+                src={logoUrl || DEFAULT_LOGO_DARK}
+                alt={brandName || "Easel"}
+                className="h-6 w-auto"
+              />
             </div>
             <h1 className="font-garamond text-2xl md:text-3xl font-semibold text-wk-ink mb-2">
               {currentStep === 1 && "Create your workspace"}

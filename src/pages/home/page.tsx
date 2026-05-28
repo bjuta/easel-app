@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import SiteMeta from "@/components/feature/SiteMeta";
+import SiteLogo from "@/components/feature/SiteLogo";
+import { DEFAULT_LOGO_MINT } from "@/contexts/BrandConfigContext";
 
 type AssetCopy = [headline: string, body: string];
 type Theme = "dark" | "light";
@@ -269,7 +271,7 @@ function Home() {
       <div className="easel-home" data-theme={theme}>
         <nav className="easel-nav" aria-label="Primary navigation">
           <div className="easel-nav-inner">
-            <a href="#top" className="easel-logo">Ease<span>l</span></a>
+            <SiteLogo dark={theme === "dark"} size="md" />
             <div className="easel-nav-right">
               <button
                 className="easel-theme-toggle"
@@ -482,15 +484,24 @@ function Home() {
           </section>
 
           <section className="easel-section easel-pitch-section" id="pitch">
-            <div className="easel-container"><div className="easel-pitch-inner"><div className="easel-section-label">Start today</div><h2 className="easel-h2">Ship your first campaign<br /><em>this afternoon.</em></h2><p className="easel-pitch-sub">Set up takes 10 minutes. Your brand voice is live in one session. No agency. No retainer. No waiting.</p><div className="easel-pitch-ctas"><Link to="/auth" className="easel-btn-primary">Start for free →</Link><a href="mailto:hello@easel.app" className="easel-btn-secondary">Book a walkthrough</a></div><p className="easel-pitch-note">Free plan available · No credit card required · Cancel anytime</p></div></div>
+            <div className="easel-container"><div className="easel-pitch-inner">
+              <div className="inline-flex items-center justify-center mb-5">
+                <img src={DEFAULT_LOGO_MINT} alt="Easel" className="h-10 w-auto" />
+              </div>
+              <div className="easel-section-label">Start today</div>
+              <h2 className="easel-h2">Ship your first campaign<br /><em>this afternoon.</em></h2>
+              <p className="easel-pitch-sub">Set up takes 10 minutes. Your brand voice is live in one session. No agency. No retainer. No waiting.</p>
+              <div className="easel-pitch-ctas"><Link to="/auth" className="easel-btn-primary">Start for free →</Link><a href="mailto:hello@easel.app" className="easel-btn-secondary">Book a walkthrough</a></div>
+              <p className="easel-pitch-note">Free plan available · No credit card required · Cancel anytime</p>
+            </div></div>
           </section>
         </main>
 
         <footer className="easel-footer">
           <div className="easel-footer-inner">
-            <a href="#top" className="easel-logo" style={{ fontSize: 18 }}>Ease<span>l</span></a>
+            <SiteLogo dark={theme === "dark"} size="sm" />
             <div className="easel-footer-links"><Link to="/features">Product</Link><Link to="/pricing">Pricing</Link><Link to="/blog">Blog</Link><Link to="/help">Docs</Link><Link to="/privacy-policy">Privacy</Link></div>
-            <div className="easel-copy">© 2026 Easel Mode. All rights reserved.</div>
+            <div className="easel-copy">© 2026 Easel. All rights reserved.</div>
           </div>
         </footer>
       </div>

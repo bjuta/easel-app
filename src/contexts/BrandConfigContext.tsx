@@ -8,7 +8,7 @@ import {
   useRef,
 } from "react";
 import { easelClient } from "@/lib/easel-api";
-import { OrganizationService } from "@/lib/easel-api";
+import { OrganizationService, ContentService } from "@/lib/easel-api";
 import { apiFetch } from "@/lib/easel-api/http";
 
 export interface BrandConfig {
@@ -37,7 +37,7 @@ export interface Organization {
 }
 
 const DEFAULT_CONFIG: BrandConfig = {
-  brand_name: "Acme",
+  brand_name: "Easel",
   primary_color: "#c45d3a",
   secondary_color: "#2a1810",
   text_dark: "#2a1810",
@@ -51,12 +51,18 @@ const DEFAULT_CONFIG: BrandConfig = {
   font_secondary: "EB Garamond",
   font_url_primary: null,
   font_url_secondary: null,
-  logo_url_light: null,
-  logo_url_dark: null,
+  logo_url_light: "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/56bb4682-7b95-4cf7-8fc1-32181406b6d8_Easel-Logo_Light-mode.svg?v=7a83fecd20c73115564df2e8502116c6",
+  logo_url_dark: "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/9fa74af9-7f47-47a8-a23c-9a97d55fe21e_Easel-Logo_Dark-Mode.svg?v=bfc05640db675f9bddf42a203bd7310b",
 };
 
-const DEFAULT_LOGO_LIGHT = "";
-const DEFAULT_LOGO_DARK = "";
+export const DEFAULT_LOGO_LIGHT =
+  "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/56bb4682-7b95-4cf7-8fc1-32181406b6d8_Easel-Logo_Light-mode.svg?v=7a83fecd20c73115564df2e8502116c6";
+export const DEFAULT_LOGO_DARK =
+  "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/9fa74af9-7f47-47a8-a23c-9a97d55fe21e_Easel-Logo_Dark-Mode.svg?v=bfc05640db675f9bddf42a203bd7310b";
+export const DEFAULT_LOGO_ICON =
+  "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/8d270e27-d803-4049-8f9e-b3879b8da06b_Easel-Icon.svg?v=0d0ddeb7971bb3a43b016ba2c7ad794b";
+export const DEFAULT_LOGO_MINT =
+  "https://storage.readdy-site.link/project_files/a3023a7d-3391-4071-be29-826882582584/cca6a240-f5af-49b0-9035-5004290c3c0a_Easel-on-Mint.svg?v=cf4e6bb0e2f8576e1d33d73921f3eec2";
 
 interface BrandConfigContextValue {
   config: BrandConfig;
@@ -160,6 +166,43 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     setConfig(DEFAULT_CONFIG);
   }, [activeOrgId]);
+
+  // ── Sync brand config logos to CMS site settings ──
+  useEffect(() => {
+    if (isLoading) return;
+
+    async function syncToCMS() {
+      try {
+        const promises = [];
+        if (config.logo_url_light) {
+          promises.push(
+            ContentService.upsertSiteSetting("logo_url", {
+              url: config.logo_url_light,
+            }),
+          );
+        }
+        if (config.logo_url_dark) {
+          promises.push(
+            ContentService.upsertSiteSetting("logo_dark_url", {
+              url: config.logo_url_dark,
+            }),
+          );
+        }
+        if (config.brand_name) {
+          promises.push(
+            ContentService.upsertSiteSetting("brand_name", {
+              text: config.brand_name,
+            }),
+          );
+        }
+        await Promise.all(promises);
+      } catch {
+        // CMS sync is best-effort; silently fail so UI isn't blocked
+      }
+    }
+
+    syncToCMS();
+  }, [config.logo_url_light, config.logo_url_dark, config.brand_name, isLoading]);
 
   // Inject custom font faces when URLs change
   useEffect(() => {

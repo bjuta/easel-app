@@ -44,6 +44,7 @@ import {
   Menu,
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
+import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useSubscription } from "@/hooks/useSubscription";
 import PlanBadge from "@/components/feature/PlanBadge";
@@ -453,9 +454,7 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
               {config.logo_url_dark ? (
                 <img src={config.logo_url_dark} alt={config.brand_name} className="h-5 w-auto" />
               ) : (
-                <span className="font-inter text-sm font-bold text-ink-black tracking-tight">
-                  {config.brand_name}
-                </span>
+                <img src={DEFAULT_LOGO_DARK} alt="Easel" className="h-5 w-auto" />
               )}
             </Link>
 
