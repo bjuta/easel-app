@@ -1,1376 +1,501 @@
-import { useState, useEffect, useRef } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Play,
-  Sparkles,
-  Palette,
-  Layers,
-  Zap,
-  CheckCircle2,
-  BarChart3,
-  Users,
-  Lock,
-  PenTool,
-  Image,
-  BookOpen,
-  Share2,
-  ChevronDown,
-  Star,
-  Mail,
-  ArrowUpRight,
-  MessageSquare,
-  Wand2,
-  Clock,
-  Target,
-  GitCompare,
-  Bell,
-  Download,
-  TrendingUp,
-  X,
-  FileText,
-  Type,
-  Smartphone,
-  Newspaper,
-  ShoppingBag,
-  Tag,
-  Send,
-  AlertTriangle,
-  Search,
-  Copy,
-  RefreshCw,
-  Check,
-  Loader2,
-  SendHorizontal,
-  Calendar,
-} from "lucide-react";
 import SiteMeta from "@/components/feature/SiteMeta";
-import PublicNav from "@/components/feature/PublicNav";
-import PublicFooter from "@/components/feature/PublicFooter";
-import AnimatedStudioPreview from "./components/AnimatedStudioPreview";
-import DemoModal from "./components/DemoModal";
-import FeatureDemoViewer from "./components/FeatureDemoViewer";
-import InteractiveDemoModal from "./components/InteractiveDemoModal";
-import { usePageSections, getSectionData } from "@/hooks/useCMS";
 
-/* ================================================================
-   SCROLL REVEAL HOOK
-   ================================================================ */
-function useScrollReveal(threshold = 0.12) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [threshold]);
-  return { ref, visible };
-}
+type AssetCopy = [headline: string, body: string];
+type Theme = "dark" | "light";
 
-function Reveal({
-  children,
-  className = "",
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const { ref, visible } = useScrollReveal();
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out ${className} ${
-        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-      }`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/* ================================================================
-   ICON HELPER
-   ================================================================ */
-function iconFromName(name: string, className = "w-5 h-5"): React.ReactNode {
-  const icons: Record<string, React.ReactNode> = {
-    "pen-tool": <PenTool className={className} />,
-    "target": <Target className={className} />,
-    "palette": <Palette className={className} />,
-    "layers": <Layers className={className} />,
-    "image": <Image className={className} />,
-    "book-open": <BookOpen className={className} />,
-    "users": <Users className={className} />,
-    "git-compare": <GitCompare className={className} />,
-    "clock": <Clock className={className} />,
-    "trending-up": <TrendingUp className={className} />,
-    "bar-chart-3": <BarChart3 className={className} />,
-    "check-circle-2": <CheckCircle2 className={className} />,
-    "zap": <Zap className={className} />,
-    "lock": <Lock className={className} />,
-    "download": <Download className={className} />,
-    "sparkles": <Sparkles className={className} />,
-    "star": <Star className={className} />,
-  };
-  return icons[name] || <Sparkles className={className} />;
-}
-
-/* ================================================================
-   FLOATING COPY CARDS — Hero background visual
-   ================================================================ */
-const FLOATING_COPIES = [
-  { text: "The edit you\u2019ve been waiting for", label: "Email Subject", top: "12%", left: "3%", anim: "float-gentle", delay: "0s", duration: "7s" },
-  { text: "Made for mornings like this.", label: "Social Caption", top: "20%", right: "5%", anim: "float-gentle-alt", delay: "1s", duration: "8s" },
-  { text: "The summer starts now. So do the savings.", label: "Ad Headline", top: "55%", left: "2%", anim: "float-gentle-slow", delay: "2s", duration: "9s" },
-  { text: "Curated for the season. Crafted for you.", label: "SMS Copy", top: "65%", right: "3%", anim: "float-gentle", delay: "3s", duration: "6s" },
-  { text: "Quality that earns its place in your routine", label: "Product Description", top: "38%", left: "6%", anim: "float-gentle-alt", delay: "1.5s", duration: "7s" },
-  { text: "Open to see what\u2019s new", label: "Campaign Tagline", top: "72%", left: "10%", anim: "float-gentle-slow", delay: "2.5s", duration: "8s" },
-  { text: "Shop the new collection", label: "Email Subject", top: "78%", right: "8%", anim: "float-gentle", delay: "0.5s", duration: "9s" },
-  { text: "Up to 40% off, this week and only.", label: "Ad Headline", top: "45%", right: "4%", anim: "float-gentle-alt", delay: "3.5s", duration: "6s" },
+const heroCards: AssetCopy[][] = [
+  [
+    ["Summer starts now. So do the savings.", "Shop the season's best looks — up to 40% off, this weekend only."],
+    ["The sale that earns its buzz.", "Sustainably made, sensibly priced. Your summer wardrobe — refreshed."],
+    ["Craft over clout.", "Every piece in the summer edit is built to last longer than the trend."],
+  ],
+  [
+    ["The edit you've been waiting for", "Curated for the season. Crafted for you. Open to see what's new."],
+    ["Summer, done right.", "Open to see why 12,000 customers made the switch to slow fashion."],
+    ["Your wardrobe, but better.", "Pieces that work harder, last longer, and look exactly like you."],
+  ],
+  [
+    ["Made for mornings like this.", "Quality that earns its place in your routine. Shop the new collection."],
+    ["Less trend. More character.", "Clothes that grow with your story, not against it."],
+    ["You'll still be wearing this in 2030.", "That's the point. Sustainable fashion that outlasts the season."],
+  ],
 ];
 
-/* ================================================================
-   HERO — Editorial with floating copy
-   ================================================================ */
-function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const [demoOpen, setDemoOpen] = useState(false);
-  const [interactiveOpen, setInteractiveOpen] = useState(false);
-  const [count1, setCount1] = useState(0);
-  const [count2, setCount2] = useState(0);
-  const [count3, setCount3] = useState(0);
-  const heroRef = useRef<HTMLDivElement>(null);
-  const [heroVisible, setHeroVisible] = useState(false);
+const marqueeItems = [
+  "Social Captions",
+  "Email Subjects",
+  "Ad Headlines",
+  "Press Releases",
+  "Product Descriptions",
+  "Blog Intros",
+  "Campaign Taglines",
+  "SMS Copy",
+  "Landing Page Headers",
+  "Brand Voice Guides",
+];
 
-  const badge = (cmsData?.badge as string) || "BRAND PRODUCTION STUDIO";
-  const headline = (cmsData?.headline as string) || "Your brand";
-  const headlineAccent = (cmsData?.headlineAccent as string) || "at any speed.";
-  const subheadline = (cmsData?.subheadline as string) || "Easel turns campaign briefs into beautiful, on-brand assets \u2014 instantly. Built for marketing teams who refuse to choose between craft and velocity.";
-  const primaryCta = (cmsData?.primaryCta as string) || "See it work";
-  const secondaryCta = (cmsData?.secondaryCta as string) || "How it works";
-  const cmsStats = (cmsData?.stats as Array<{ value: string; label: string }>) || [];
+const demoSamples: Record<"all" | "social" | "email" | "ads", Array<[string, string]>> = {
+  all: [
+    ["Instagram Caption", "Summer, made slower. Discover responsibly crafted pieces designed for sunlit weekends, late dinners, and years of repeat wear."],
+    ["Email Subject", "The summer edit with staying power"],
+    ["Google Ad Headline", "Wear Summer Longer"],
+    ["SMS Message", "The limited summer edit is live — consciously made, beautifully priced, and ready when you are."],
+  ],
+  social: [
+    ["Instagram Caption", "A lighter wardrobe, a longer point of view. Meet the summer pieces made to outlast the season."],
+    ["Twitter/X Post", "The summer edit is here: fewer impulse buys, better everyday pieces, and a limited-time offer worth opening."],
+    ["LinkedIn Opener", "Sustainable fashion moves faster when the craft is already built in."],
+  ],
+  email: [
+    ["Email Subject", "The edit you've been waiting for"],
+    ["Email Preheader", "Limited-time savings on pieces made to last."],
+    ["Opening Line", "Your summer wardrobe deserves fewer compromises and more staying power."],
+  ],
+  ads: [
+    ["Google Headline", "Summer Styles, Built To Last"],
+    ["Facebook Ad Headline", "Meet The Sustainable Summer Edit"],
+    ["Display Tagline", "Buy Better. Wear Longer."],
+  ],
+};
 
-  const stat1 = cmsStats[0] || { value: "70%", label: "Faster production" };
-  const stat2 = cmsStats[1] || { value: "4x", label: "More assets shipped" };
-  const stat3 = cmsStats[2] || { value: "12K+", label: "Creators trust us" };
+const styles = `
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
+.easel-home {
+  --bg: #0B0A08;
+  --bg-surface: #161410;
+  --bg-raised: #1E1C18;
+  --text: #F2EDE3;
+  --text-muted: #8A8476;
+  --text-faint: #4A4640;
+  --accent: #E8952A;
+  --accent-dim: rgba(232,149,42,0.12);
+  --accent-hover: #F5A840;
+  --border: rgba(242,237,227,0.08);
+  --border-strong: rgba(242,237,227,0.16);
+  --radius: 10px;
+  --radius-lg: 16px;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+.easel-home[data-theme="light"] {
+  --bg: #F7F4EF;
+  --bg-surface: #FFFFFF;
+  --bg-raised: #EFEBE4;
+  --text: #1A1814;
+  --text-muted: #6B6660;
+  --text-faint: #B8B3AC;
+  --accent: #C97820;
+  --accent-dim: rgba(201,120,32,0.10);
+  --accent-hover: #B56A18;
+  --border: rgba(26,24,20,0.08);
+  --border-strong: rgba(26,24,20,0.16);
+}
+.easel-home *, .easel-home *::before, .easel-home *::after { box-sizing: border-box; }
+.easel-home a { color: inherit; text-decoration: none; }
+.easel-container { max-width: 1100px; margin: 0 auto; padding: 0 28px; }
+.easel-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: var(--bg); border-bottom: 1px solid var(--border); }
+.easel-nav-inner { display: flex; align-items: center; justify-content: space-between; max-width: 1100px; margin: 0 auto; padding: 0 28px; height: 60px; }
+.easel-logo { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+.easel-logo span { color: var(--accent); }
+.easel-nav-right { display: flex; align-items: center; gap: 12px; }
+.easel-theme-toggle { width: 36px; height: 36px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; justify-content: center; font-size: 15px; transition: all 0.2s; }
+.easel-theme-toggle:hover { background: var(--bg-raised); color: var(--text); }
+.easel-btn-nav, .easel-btn-primary, .easel-btn-secondary, .easel-btn-generate { border: 0; font-family: 'DM Sans', sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.2s, transform 0.15s, border-color 0.2s; }
+.easel-btn-nav { padding: 8px 18px; background: var(--accent); color: #fff; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.easel-btn-nav:hover, .easel-btn-primary:hover, .easel-btn-generate:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.easel-section { padding: 100px 0; }
+.easel-hero { padding: 140px 0 80px; text-align: center; position: relative; overflow: hidden; }
+.easel-hero::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 700px; height: 500px; background: radial-gradient(ellipse at 50% 20%, rgba(232,149,42,0.08) 0%, transparent 65%); pointer-events: none; }
+.easel-eyebrow { display: inline-flex; align-items: center; gap: 8px; background: var(--accent-dim); border: 1px solid rgba(232,149,42,0.25); color: var(--accent); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 14px; border-radius: 100px; margin-bottom: 28px; }
+.easel-eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: easel-pulse 2s ease-in-out infinite; }
+@keyframes easel-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+.easel-h1, .easel-h2 { font-family: 'Cormorant Garamond', serif; font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; color: var(--text); }
+.easel-h1 { font-size: clamp(48px, 7vw, 84px); margin: 0 0 24px; }
+.easel-h2 { font-size: clamp(36px, 5vw, 58px); line-height: 1.1; margin: 0 0 20px; }
+.easel-h1 em, .easel-h2 em { font-style: italic; color: var(--accent); }
+.easel-hero-sub, .easel-section-sub, .easel-pitch-sub { color: var(--text-muted); font-weight: 300; line-height: 1.65; }
+.easel-hero-sub { font-size: 18px; max-width: 520px; margin: 0 auto 40px; }
+.easel-hero-ctas, .easel-pitch-ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.easel-btn-primary { padding: 14px 28px; background: var(--accent); color: #fff; border-radius: 10px; font-size: 15px; font-weight: 500; }
+.easel-btn-secondary { padding: 14px 28px; background: transparent; color: var(--text); border: 1px solid var(--border-strong); border-radius: 10px; font-size: 15px; font-weight: 400; }
+.easel-btn-secondary:hover { background: var(--bg-raised); border-color: var(--text-faint); }
+.easel-hero-preview { margin: 60px auto 0; max-width: 860px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 40px 80px rgba(0,0,0,0.25); animation: easel-fade-up 0.7s ease both; }
+.easel-window-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
+.easel-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.easel-window-title { flex: 1; text-align: center; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.easel-preview-canvas { padding: 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; min-height: 220px; }
+.easel-asset-card, .easel-problem-point, .easel-feature-row, .easel-output-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-raised); }
+.easel-asset-card { padding: 16px; font-size: 12px; text-align: left; cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+.easel-asset-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.easel-asset-tag, .easel-output-type { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); font-weight: 500; margin-bottom: 10px; }
+.easel-asset-headline { font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 600; color: var(--text); line-height: 1.3; margin-bottom: 8px; }
+.easel-asset-body { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+.easel-asset-pill { display: inline-block; margin-top: 10px; padding: 3px 8px; border-radius: 4px; background: var(--accent-dim); color: var(--accent); font-size: 10px; font-weight: 500; }
+.easel-marquee-section { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 16px 0; overflow: hidden; background: var(--bg-surface); }
+.easel-marquee-track { display: flex; animation: easel-marquee 28s linear infinite; white-space: nowrap; width: max-content; }
+.easel-marquee-item { display: inline-flex; align-items: center; gap: 10px; padding: 0 28px; font-size: 13px; color: var(--text-muted); font-weight: 300; letter-spacing: 0.03em; }
+.easel-marquee-item strong { color: var(--text); font-weight: 500; }
+.easel-marquee-sep { color: var(--accent); font-size: 10px; }
+@keyframes easel-marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.easel-section-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 500; margin-bottom: 16px; }
+.easel-section-sub { font-size: 17px; max-width: 560px; }
+.easel-problem-section, .easel-solution-section, .easel-proof-section { background: var(--bg); }
+.easel-expo-section, .easel-demo-section, .easel-pitch-section { background: var(--bg-surface); }
+.easel-problem-grid, .easel-solution-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; margin-top: 60px; }
+.easel-chaos-board { position: relative; height: 360px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-surface); overflow: hidden; }
+.easel-chaos-item { position: absolute; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--text-muted); white-space: nowrap; animation: easel-chaos-float linear infinite; opacity: 0.7; }
+@keyframes easel-chaos-float { 0%,100% { transform: translateY(0px) rotate(var(--rot)); } 50% { transform: translateY(-8px) rotate(calc(var(--rot) * -1)); } }
+.easel-chaos-badge { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(226, 79, 74, 0.15); color: #E24F4A; border: 1px solid rgba(226, 79, 74, 0.3); border-radius: 100px; padding: 6px 16px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.easel-problem-points, .easel-solution-features { display: flex; flex-direction: column; gap: 20px; }
+.easel-problem-point, .easel-feature-row { display: flex; gap: 16px; align-items: flex-start; padding: 20px; background: var(--bg-surface); transition: all 0.2s; text-align: left; color: inherit; width: 100%; }
+.easel-feature-row { cursor: pointer; }
+.easel-problem-point:hover { border-color: var(--border-strong); }
+.easel-feature-row:hover, .easel-feature-row.active { border-color: var(--accent); background: var(--accent-dim); }
+.easel-problem-icon, .easel-feature-icon { width: 38px; height: 38px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.easel-problem-icon { background: rgba(226, 79, 74, 0.12); color: #E24F4A; }
+.easel-feature-icon { background: var(--accent-dim); color: var(--accent); }
+.easel-home h3 { font-size: 15px; font-weight: 500; margin: 0 0 4px; color: var(--text); }
+.easel-home p { margin-top: 0; }
+.easel-small-copy { font-size: 13px; color: var(--text-muted); line-height: 1.55; margin-bottom: 0; }
+.easel-expo-cards, .easel-proof-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; }
+.easel-expo-card, .easel-proof-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; background: var(--bg); transition: border-color 0.2s, transform 0.2s; }
+.easel-proof-card { background: var(--bg-surface); }
+.easel-expo-card:hover { border-color: var(--border-strong); transform: translateY(-3px); }
+.easel-expo-number { font-family: 'Cormorant Garamond', serif; font-size: 56px; font-weight: 400; color: var(--text-faint); line-height: 1; margin-bottom: 16px; }
+.easel-expo-tag { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 500; background: rgba(226,79,74,0.1); color: #E24F4A; }
+.easel-solution-header { max-width: 680px; margin-bottom: 60px; }
+.easel-ba-container { position: relative; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-surface); user-select: none; height: 400px; }
+.easel-ba-before, .easel-ba-after { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 24px; }
+.easel-ba-before { background: var(--bg-raised); }
+.easel-ba-after { background: var(--bg-surface); }
+.easel-ba-divider { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 5; cursor: ew-resize; transform: translateX(-1px); }
+.easel-ba-handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+.easel-ba-label { position: absolute; bottom: 14px; z-index: 10; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; }
+.easel-ba-label-before { left: 14px; background: rgba(226,79,74,0.2); color: #E24F4A; }
+.easel-ba-label-after { right: 14px; background: rgba(232,149,42,0.2); color: var(--accent); }
+.easel-before-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.easel-before-item, .easel-after-item { padding: 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 11px; }
+.easel-after-item { border-color: rgba(232,149,42,0.2); background: rgba(232,149,42,0.04); font-family: 'Cormorant Garamond', serif; }
+.easel-swatches { display: flex; gap: 4px; margin-top: 8px; align-items: center; }
+.easel-swatch { width: 16px; height: 16px; border-radius: 3px; }
+.easel-demo-box { max-width: 820px; margin: 52px auto 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg); }
+.easel-demo-body { padding: 24px; }
+.easel-demo-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 400; }
+.easel-demo-textarea { width: 100%; min-height: 80px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 14px 16px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.5; resize: vertical; outline: none; }
+.easel-demo-textarea:focus, .easel-demo-select:focus { border-color: var(--accent); }
+.easel-demo-controls { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 20px; flex-wrap: wrap; gap: 12px; }
+.easel-demo-selects { display: flex; gap: 8px; flex-wrap: wrap; }
+.easel-demo-select { padding: 7px 12px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; outline: none; }
+.easel-btn-generate { padding: 10px 22px; background: var(--accent); color: #fff; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.easel-demo-output { display: flex; flex-direction: column; gap: 10px; min-height: 40px; }
+.easel-output-card { padding: 16px 18px; background: var(--bg-surface); animation: easel-fade-in 0.4s ease forwards; }
+.easel-output-text { font-size: 14px; color: var(--text); line-height: 1.55; }
+.easel-demo-hint, .easel-pitch-note { font-size: 12px; color: var(--text-faint); margin-top: 14px; text-align: center; }
+.easel-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-top: 60px; }
+.easel-stat-item { padding: 32px 28px; background: var(--bg-surface); text-align: center; }
+.easel-stat-num { font-family: 'Cormorant Garamond', serif; font-size: 52px; font-weight: 500; color: var(--accent); line-height: 1; margin-bottom: 8px; }
+.easel-stat-label, .easel-author-role { font-size: 13px; color: var(--text-muted); }
+.easel-proof-quote { font-family: 'Cormorant Garamond', serif; font-size: 19px; font-style: italic; line-height: 1.5; color: var(--text); margin-bottom: 20px; }
+.easel-author { display: flex; align-items: center; gap: 10px; }
+.easel-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-dim); border: 1px solid rgba(232,149,42,0.3); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--accent); }
+.easel-author-name { font-size: 13px; font-weight: 500; }
+.easel-pitch-inner { max-width: 680px; margin: 0 auto; text-align: center; }
+.easel-pitch-sub { font-size: 17px; margin-bottom: 40px; }
+.easel-footer { border-top: 1px solid var(--border); padding: 32px 0; background: var(--bg); }
+.easel-footer-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0 28px; }
+.easel-footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
+.easel-footer-links a, .easel-copy { font-size: 13px; color: var(--text-muted); }
+.easel-copy { color: var(--text-faint); }
+.easel-reveal { animation: easel-fade-up 0.7s ease both; }
+@keyframes easel-fade-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes easel-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 768px) {
+  .easel-problem-grid, .easel-solution-grid, .easel-expo-cards, .easel-proof-grid, .easel-stats-row, .easel-preview-canvas { grid-template-columns: 1fr; }
+  .easel-problem-grid, .easel-solution-grid { gap: 32px; }
+  .easel-section { padding: 76px 0; }
+  .easel-h1 { font-size: 42px; }
+  .easel-nav-inner, .easel-container, .easel-footer-inner { padding-left: 20px; padding-right: 20px; }
+  .easel-ba-container { height: 470px; }
+  .easel-before-grid { grid-template-columns: 1fr; }
+}
+`;
 
-  useEffect(() => {
-    const el = heroRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setHeroVisible(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.2 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!heroVisible) return;
-    const d1 = setInterval(() => setCount1((c) => (c < 70 ? c + 1 : 70)), 20);
-    const d2 = setInterval(() => setCount2((c) => (c < 4 ? c + 1 : 4)), 400);
-    const d3 = setInterval(() => setCount3((c) => (c < 12 ? c + 1 : 12)), 150);
-    return () => {
-      clearInterval(d1);
-      clearInterval(d2);
-      clearInterval(d3);
-    };
-  }, [heroVisible]);
-
+function WindowDots() {
   return (
-    <section
-      ref={heroRef}
-      className="relative min-h-screen flex items-center overflow-hidden bg-wk-paper-warm dark:bg-[#1D1D2C]"
-    >
-      {/* Subtle warm texture */}
-      <div className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: "radial-gradient(circle at 1px 1px, var(--wk-ink) 1px, transparent 0)",
-          backgroundSize: "64px 64px",
-        }}
-      />
-
-      {/* Floating copy cards — desktop only */}
-      <div className="hidden lg:block absolute inset-0 pointer-events-none overflow-hidden">
-        {FLOATING_COPIES.map((fc, i) => (
-          <div
-            key={i}
-            className="absolute rounded-xl border border-wk-line/50 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm p-3 shadow-sm max-w-[200px]"
-            style={{
-              top: fc.top,
-              left: fc.left,
-              right: fc.right,
-              animation: `${fc.anim} ${fc.duration} ease-in-out ${fc.delay} infinite`,
-            }}
-          >
-            <span className="text-[9px] font-inter font-semibold text-wk-green uppercase tracking-wider block mb-1">
-              {fc.label}
-            </span>
-            <p className="text-sm font-garamond text-wk-ink/70 dark:text-white/60 leading-tight">
-              {fc.text}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div className="relative max-w-7xl mx-auto px-4 md:px-6 w-full pt-28 pb-16 md:pt-32 md:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-wk-green/10 dark:bg-wk-green/8 border border-wk-green/15 mb-6">
-              <Sparkles className="w-3.5 h-3.5 text-wk-green" />
-              <span className="text-xs font-inter font-medium text-wk-green/80 tracking-wider uppercase">
-                {badge}
-              </span>
-            </div>
-            <h1 className="font-garamond text-4xl md:text-5xl lg:text-[64px] font-semibold text-wk-ink dark:text-white leading-[1.05] tracking-tight mb-6">
-              {headline}
-              <br />
-              <span className="text-wk-green">{headlineAccent}</span>
-            </h1>
-            <p className="text-base md:text-lg text-wk-meta-grey/80 dark:text-white/35 leading-relaxed mb-10 max-w-md">
-              {subheadline}
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 mb-12">
-              <button
-                onClick={() => setDemoOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
-              >
-                <Play className="w-4 h-4" />
-                {primaryCta}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setInteractiveOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Wand2 className="w-4 h-4" />
-                {secondaryCta}
-              </button>
-            </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-6 pt-8 border-t border-wk-line/60 dark:border-white/5">
-              <div>
-                <p className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white mb-1">
-                  {count1}%
-                </p>
-                <p className="text-xs text-wk-meta-grey/70 dark:text-white/30 font-inter">
-                  {stat1.label}
-                </p>
-              </div>
-              <div>
-                <p className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white mb-1">
-                  {count2}x
-                </p>
-                <p className="text-xs text-wk-meta-grey/70 dark:text-white/30 font-inter">
-                  {stat2.label}
-                </p>
-              </div>
-              <div>
-                <p className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white mb-1">
-                  {count3}K+
-                </p>
-                <p className="text-xs text-wk-meta-grey/70 dark:text-white/30 font-inter">
-                  {stat3.label}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative hidden lg:block">
-            <AnimatedStudioPreview />
-          </div>
-        </div>
-      </div>
-
-      <DemoModal open={demoOpen} onClose={() => setDemoOpen(false)} />
-      <InteractiveDemoModal
-        open={interactiveOpen}
-        onClose={() => setInteractiveOpen(false)}
-      />
-    </section>
+    <>
+      <span className="easel-dot" style={{ background: "#E24F4A" }} />
+      <span className="easel-dot" style={{ background: "#F5C842" }} />
+      <span className="easel-dot" style={{ background: "#29C940" }} />
+    </>
   );
 }
 
-/* ================================================================
-   COPY MARQUEE — Shows all copy types Easel generates
-   ================================================================ */
-function CopyMarqueeSection() {
-  const copyTypes = [
-    { icon: <Share2 className="w-4 h-4" />, label: "Social Captions", example: "Made for mornings like this." },
-    { icon: <Mail className="w-4 h-4" />, label: "Email Subjects", example: "The edit you\u2019ve been waiting for" },
-    { icon: <Target className="w-4 h-4" />, label: "Ad Headlines", example: "The summer starts now. So do the savings." },
-    { icon: <Smartphone className="w-4 h-4" />, label: "SMS Copy", example: "Curated for the season. Crafted for you." },
-    { icon: <Newspaper className="w-4 h-4" />, label: "Press Releases", example: "We are pleased to announce our summer event." },
-    { icon: <ShoppingBag className="w-4 h-4" />, label: "Product Descriptions", example: "Quality that earns its place in your routine." },
-    { icon: <FileText className="w-4 h-4" />, label: "Blog Intros", example: "The story behind the collection you\u2019ll wear all season." },
-    { icon: <Tag className="w-4 h-4" />, label: "Campaign Taglines", example: "Open to see what\u2019s new." },
-  ];
-
-  return (
-    <section className="bg-wk-ink dark:bg-[#0f0f1a] py-12 md:py-16 overflow-hidden border-y border-white/5">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 mb-8">
-        <Reveal>
-          <p className="text-center text-xs font-inter font-semibold text-wk-meta-grey/40 dark:text-white/20 uppercase tracking-widest">
-            Every format your team needs
-          </p>
-        </Reveal>
-      </div>
-      <div className="relative">
-        <div className="flex gap-4 animate-[marquee-scroll_40s_linear_infinite] w-max">
-          {[...copyTypes, ...copyTypes, ...copyTypes].map((ct, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-3 px-5 py-3 rounded-xl border border-white/8 bg-white/[0.03] shrink-0"
-            >
-              <div className="text-wk-green/60">{ct.icon}</div>
-              <div>
-                <p className="text-[10px] font-inter font-semibold text-white/30 uppercase tracking-wider">
-                  {ct.label}
-                </p>
-                <p className="text-sm font-garamond text-white/70 whitespace-nowrap">
-                  {ct.example}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   01 — THE PROBLEM
-   ================================================================ */
-function ProblemSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const sectionTitle = (cmsData?.sectionTitle as string) || "Your brand is bleeding consistency";
-  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Every campaign, a new firefight. Assets that don\u2019t match. Copy that doesn\u2019t sound like you. Teams drowning in Slack threads and revision cycles.";
-
-  const painPoints = [
-    {
-      icon: <Clock className="w-5 h-5" />,
-      title: "Creative bottlenecks kill campaigns",
-      desc: "Your designers are buried in resize requests and copy tweaks. Strategic work waits while production queues pile up.",
-      marks: [
-        { icon: <X className="w-3.5 h-3.5" />, text: "Arial 12pt \u2014 wrong font" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "Tone copy \u2014 too formal" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "#FF5500 \u2014 not in palette" },
-      ],
-    },
-    {
-      icon: <Users className="w-5 h-5" />,
-      title: "Brand consistency breaks at scale",
-      desc: "Six campaigns, four agencies, three interns. Your brand starts sounding like it has multiple personalities.",
-      marks: [
-        { icon: <X className="w-3.5 h-3.5" />, text: "V4 FINAL final (2).docx" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "No brand guidelines enforced" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "Looks different on every channel" },
-      ],
-    },
-    {
-      icon: <AlertTriangle className="w-5 h-5" />,
-      title: "Agencies cost time and money",
-      desc: "Two-week turnarounds on copy decks. $4k for a social package. You need velocity \u2014 they charge for process.",
-      marks: [
-        { icon: <X className="w-3.5 h-3.5" />, text: "$4k for a social package" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "Two-week turnaround" },
-        { icon: <X className="w-3.5 h-3.5" />, text: "Revision cycles burn budget" },
-      ],
-    },
-  ];
-
-  return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
-        <Reveal>
-          <div className="mb-16 md:mb-20 relative">
-            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-wk-ink/[0.03] dark:text-white/[0.03] leading-none select-none">
-              01
-            </span>
-            <span className="wk-label mb-3 block relative">The Problem</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5 max-w-2xl relative">
-              {sectionTitle}
-            </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter max-w-xl relative">
-              {sectionSubtitle}
-            </p>
-          </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
-          {painPoints.map((point, idx) => (
-            <Reveal key={point.title} delay={idx * 100}>
-              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 md:p-7 hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300 h-full flex flex-col">
-                <div className="w-10 h-10 rounded-xl bg-wk-rust/10 dark:bg-wk-rust/8 flex items-center justify-center text-wk-rust mb-5">
-                  {point.icon}
-                </div>
-                <h3 className="font-garamond text-lg font-semibold text-wk-ink dark:text-white mb-3">
-                  {point.title}
-                </h3>
-                <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter mb-5 flex-1">
-                  {point.desc}
-                </p>
-                <div className="space-y-2 pt-4 border-t border-wk-line/40 dark:border-white/5">
-                  {point.marks.map((mark, mIdx) => (
-                    <div key={mIdx} className="flex items-center gap-2 text-wk-rust/70">
-                      {mark.icon}
-                      <span className="text-xs font-inter text-wk-meta-grey/60 dark:text-white/25">{mark.text}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   02 — WHY EVERYTHING ELSE FAILS
-   ================================================================ */
-function WhyFailsSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const sectionTitle = (cmsData?.sectionTitle as string) || "The tools you tried weren\u2019t built for brands";
-  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Templates are too rigid. Generic AI is too random. Brief-to-asset workflows are too manual. None of them know your brand.";
-
-  const failures = [
-    {
-      num: "01",
-      title: "Template tools",
-      desc: "You can spot a Canva template from 50 feet. They force your brand into someone else\u2019s mould. Every asset looks borrowed.",
-      failMarks: [
-        { text: "No brand DNA" },
-        { text: "Looks templated" },
-      ],
-    },
-    {
-      num: "02",
-      title: "Generic AI writers",
-      desc: "ChatGPT doesn\u2019t know your voice. It writes for everyone, so it sounds like no one. You spend more time editing than you saved generating.",
-      failMarks: [
-        { text: "Glacially slow" },
-        { text: "Sounds like everyone" },
-      ],
-    },
-    {
-      num: "03",
-      title: "Manual workflows",
-      desc: "Brief \u2192 briefing \u2192 design \u2192 revision \u2192 approval. Four days for a tweet. Your campaign ships cold.",
-      failMarks: [
-        { text: "Four days for a tweet" },
-        { text: "No brand guardrails" },
-      ],
-    },
-  ];
-
-  return (
-    <section className="bg-wk-charcoal dark:bg-[#141420] py-24 md:py-32 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
-        <Reveal>
-          <div className="mb-16 md:mb-20 relative">
-            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-white/[0.03] leading-none select-none">
-              02
-            </span>
-            <span className="wk-label mb-3 block relative text-wk-green/80">Why Everything Else Fails</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-white leading-tight mb-5 max-w-2xl relative">
-              {sectionTitle}
-            </h2>
-            <p className="text-base text-white/35 leading-relaxed font-inter max-w-xl relative">
-              {sectionSubtitle}
-            </p>
-          </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-          {failures.map((fail, idx) => (
-            <Reveal key={fail.title} delay={idx * 120}>
-              <div className="relative">
-                <span className="font-garamond text-5xl font-semibold text-white/10 leading-none mb-4 block">
-                  {fail.num}
-                </span>
-                <h3 className="font-garamond text-xl font-semibold text-white mb-3">
-                  {fail.title}
-                </h3>
-                <p className="text-sm text-white/40 leading-relaxed font-inter mb-6">
-                  {fail.desc}
-                </p>
-                <div className="space-y-2">
-                  {fail.failMarks.map((mark, mIdx) => (
-                    <div key={mIdx} className="flex items-center gap-2 text-wk-rust/70">
-                      <X className="w-3.5 h-3.5 shrink-0" />
-                      <span className="text-xs font-inter text-white/30">{mark.text}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   03 — THE SOLUTION
-   ================================================================ */
-function SolutionSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
+function Home() {
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [cardState, setCardState] = useState([0, 0, 0]);
   const [activeFeature, setActiveFeature] = useState(0);
+  const [sliderPct, setSliderPct] = useState(50);
+  const [brief, setBrief] = useState("");
+  const [assetType, setAssetType] = useState<keyof typeof demoSamples>("all");
+  const [generated, setGenerated] = useState<Array<[string, string]>>([]);
 
-  const sectionTitle = (cmsData?.sectionTitle as string) || "A studio that knows your brand by heart";
-  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Easel learns your voice, visual rules, and campaign patterns. Every asset it generates could have come from your best creative director \u2014 on demand.";
+  const marquee = useMemo(() => [...marqueeItems, ...marqueeItems], []);
 
-  const capabilities = [
-    {
-      icon: <BookOpen className="w-5 h-5" />,
-      title: "Brand DNA ingestion",
-      desc: "Feed Easel your guidelines, past campaigns, and tone-of-voice docs. It learns the rules so you don\u2019t have to enforce them.",
-      stat: "0",
-      statLabel: "manual brand checks needed",
-      color: "var(--wk-green)",
-      before: "Scattered PDFs, no enforcement",
-      after: "One brand profile, always enforced",
-    },
-    {
-      icon: <Zap className="w-5 h-5" />,
-      title: "One-prompt production",
-      desc: "Type a brief. Get a full asset suite \u2014 social, email, ads, blog \u2014 all on-brand, in seconds.",
-      stat: "3 min",
-      statLabel: "per campaign vs. 4 days",
-      color: "var(--wk-lime)",
-      before: "Brief \u2192 design \u2192 revision \u2192 approval",
-      after: "One prompt \u2192 full asset suite",
-    },
-    {
-      icon: <GitCompare className="w-5 h-5" />,
-      title: "Smart variant testing",
-      desc: "Generate A/B/C variants tuned for different audiences and moments. Test before you invest.",
-      stat: "3x",
-      statLabel: "variants per campaign",
-      color: "var(--wk-rust)",
-      before: "One version, hope it works",
-      after: "Tested variants, data-backed",
-    },
-    {
-      icon: <Lock className="w-5 h-5" />,
-      title: "Brand compliance guardrails",
-      desc: "Nothing ships without passing your brand rules. Tone, claims, formatting \u2014 all checked automatically.",
-      stat: "100%",
-      statLabel: "compliance rate",
-      color: "var(--wk-rust-deep)",
-      before: "Manual review, human error",
-      after: "Auto-check, zero off-brand",
-    },
-  ];
-
-  return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
-        <Reveal>
-          <div className="mb-16 md:mb-20 relative">
-            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-wk-ink/[0.03] dark:text-white/[0.03] leading-none select-none">
-              03
-            </span>
-            <span className="wk-label mb-3 block relative">The Solution</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5 max-w-2xl relative">
-              {sectionTitle}
-            </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter max-w-xl relative">
-              {sectionSubtitle}
-            </p>
-          </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Capability list */}
-          <div className="lg:col-span-1 space-y-2">
-            {capabilities.map((cap, idx) => (
-              <Reveal key={cap.title} delay={idx * 60}>
-                <button
-                  onClick={() => setActiveFeature(idx)}
-                  className={`w-full text-left px-4 py-3.5 rounded-xl transition-all duration-300 group ${
-                    activeFeature === idx
-                      ? "bg-white dark:bg-white/[0.06] border border-wk-line dark:border-white/10"
-                      : "bg-transparent border border-transparent hover:bg-white dark:bg-white/[0.02]"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors duration-300 ${
-                        activeFeature === idx
-                          ? "bg-wk-green/20 dark:bg-wk-green/15 text-wk-green"
-                          : "bg-white dark:bg-white/[0.03] text-wk-meta-grey/70 dark:text-white/30 group-hover:text-wk-meta-grey/70 dark:group-hover:text-white/50"
-                      }`}
-                    >
-                      {cap.icon}
-                    </div>
-                    <div className="flex-1">
-                      <p
-                        className={`text-sm font-inter font-medium transition-colors ${
-                          activeFeature === idx
-                            ? "text-wk-ink dark:text-white"
-                            : "text-wk-meta-grey dark:text-white/40 group-hover:text-wk-ink/60 dark:text-white/60"
-                        }`}
-                      >
-                        {cap.title}
-                      </p>
-                    </div>
-                    <ArrowRight
-                      className={`w-4 h-4 transition-all duration-300 ${
-                        activeFeature === idx
-                          ? "text-wk-green translate-x-0 opacity-100"
-                          : "text-wk-meta-grey/30 dark:text-white/10 -translate-x-2 opacity-0"
-                      }`}
-                    />
-                  </div>
-                </button>
-              </Reveal>
-            ))}
-          </div>
-
-          {/* Detail panel */}
-          <div className="lg:col-span-2">
-            <Reveal delay={100}>
-              <div className="relative bg-white dark:bg-white/[0.02] border border-wk-line/70 dark:border-white/8 rounded-2xl p-8 md:p-10 h-full">
-                <div className="flex items-start gap-4 mb-6">
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{
-                      backgroundColor: `${capabilities[activeFeature].color}15`,
-                      color: capabilities[activeFeature].color,
-                    }}
-                  >
-                    {capabilities[activeFeature].icon}
-                  </div>
-                  <div>
-                    <h3 className="font-garamond text-2xl font-semibold text-wk-ink dark:text-white mb-1">
-                      {capabilities[activeFeature].title}
-                    </h3>
-                    <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 font-inter">
-                      {capabilities[activeFeature].stat} \u2014{" "}
-                      {capabilities[activeFeature].statLabel}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-base text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-6 max-w-lg">
-                  {capabilities[activeFeature].desc}
-                </p>
-
-                {/* Before / After */}
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="flex-1 rounded-lg border border-wk-rust/20 bg-wk-rust/[0.03] p-3">
-                    <span className="text-[9px] font-inter font-semibold text-wk-rust/70 uppercase tracking-wider block mb-2">
-                      Before
-                    </span>
-                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
-                      {capabilities[activeFeature].before}
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-wk-meta-grey/30 dark:text-white/10 shrink-0" />
-                  <div className="flex-1 rounded-lg border border-wk-green/20 bg-wk-green/[0.03] p-3">
-                    <span className="text-[9px] font-inter font-semibold text-wk-green/70 uppercase tracking-wider block mb-2">
-                      After
-                    </span>
-                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
-                      {capabilities[activeFeature].after}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="relative bg-wk-soft-black border border-white/10 rounded-2xl overflow-hidden h-[320px] md:h-[380px]">
-                  <FeatureDemoViewer
-                    activeIndex={activeFeature}
-                    color={capabilities[activeFeature].color}
-                  />
-                </div>
-
-                <div className="mt-6 flex items-center gap-2">
-                  <div
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: capabilities[activeFeature].color }}
-                  />
-                  <span className="text-xs font-inter text-wk-meta-grey/50 dark:text-white/20">
-                    Feature {activeFeature + 1} of {capabilities.length}
-                  </span>
-                </div>
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   LIVE DEMO — Interactive brand engine preview
-   ================================================================ */
-function LiveDemoSection() {
-  const [brief, setBrief] = useState("A summer campaign for our fashion brand launching a new collection");
-  const [generating, setGenerating] = useState(false);
-  const [generated, setGenerated] = useState(false);
-  const [activeFormat, setActiveFormat] = useState("all");
-
-  const formats = [
-    { key: "all", label: "All Formats" },
-    { key: "social", label: "Social" },
-    { key: "email", label: "Email" },
-    { key: "ad", label: "Ad" },
-    { key: "sms", label: "SMS" },
-  ];
-
-  const outputs = [
-    { label: "Social Caption", text: "Made for mornings like this. The new collection drops Tuesday." },
-    { label: "Email Subject", text: "The edit you\u2019ve been waiting for is here" },
-    { label: "Ad Headline", text: "The summer starts now. So do the savings." },
-    { label: "SMS Copy", text: "New collection drops Tuesday. Early access: link in bio." },
-  ];
-
-  const handleGenerate = () => {
-    setGenerating(true);
-    setGenerated(false);
-    setTimeout(() => {
-      setGenerating(false);
-      setGenerated(true);
-    }, 1800);
+  const setSliderFromPointer = (clientX: number, target: EventTarget & HTMLDivElement) => {
+    const rect = target.getBoundingClientRect();
+    const pct = Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100));
+    setSliderPct(pct);
   };
 
-  return (
-    <section className="bg-wk-ink dark:bg-[#0f0f1a] py-24 md:py-32">
-      <div className="max-w-5xl mx-auto px-4 md:px-6">
-        <Reveal>
-          <div className="text-center mb-12 md:mb-16">
-            <span className="wk-label mb-3 block text-wk-green/80">Live Demo</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-white leading-tight mb-5">
-              Type a brief. Get campaign-ready copy.
-            </h2>
-            <p className="text-base text-white/35 leading-relaxed font-inter max-w-lg mx-auto">
-              This is a live preview of Easel\u2019s brand engine. Describe your campaign and watch on-brand assets appear.
-            </p>
-          </div>
-        </Reveal>
-
-        <Reveal delay={100}>
-          <div className="rounded-2xl border border-white/10 bg-wk-soft-black/50 p-6 md:p-8">
-            {/* Header */}
-            <div className="flex items-center gap-2 mb-6">
-              <span className="text-wk-green text-sm font-bold">&#9670;</span>
-              <span className="text-xs font-inter text-white/40">Easel Brand Engine \u2014 Live Preview</span>
-            </div>
-
-            {/* Input */}
-            <div className="mb-4">
-              <label className="text-[10px] font-inter text-white/30 uppercase tracking-wider block mb-2">
-                Campaign Brief
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={brief}
-                  onChange={(e) => setBrief(e.target.value)}
-                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/20 font-inter focus:outline-none focus:border-wk-green/30"
-                  placeholder="Describe your campaign..."
-                />
-                <button
-                  onClick={handleGenerate}
-                  disabled={generating}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                >
-                  {generating ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Wand2 className="w-4 h-4" />
-                      Generate
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Format toggles */}
-            <div className="flex gap-2 mb-6 flex-wrap">
-              {formats.map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setActiveFormat(f.key)}
-                  className={`px-3 py-1.5 rounded-md text-[10px] font-inter font-medium border transition-all whitespace-nowrap ${
-                    activeFormat === f.key
-                      ? "border-wk-green/40 bg-wk-green/10 text-wk-green"
-                      : "border-white/10 bg-white/5 text-white/30"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Output */}
-            {generated && (
-              <div className="space-y-3 animate-scale-in-soft">
-                {outputs.map((out, idx) => (
-                  <div
-                    key={out.label}
-                    className="rounded-lg border border-white/10 bg-white/[0.03] p-4 flex items-start gap-3"
-                    style={{ animationDelay: `${idx * 100}ms` }}
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-wk-green/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-4 h-4 text-wk-green" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-[9px] font-inter font-semibold text-wk-green uppercase tracking-wider block mb-1">
-                        {out.label}
-                      </span>
-                      <p className="text-sm font-garamond text-white/80 leading-relaxed">
-                        {out.text}
-                      </p>
-                    </div>
-                    <button className="text-white/20 hover:text-white/40 transition-colors shrink-0">
-                      <Copy className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Empty state hint */}
-            {!generated && !generating && (
-              <div className="text-center py-8">
-                <p className="text-xs text-white/20 font-inter">
-                  Enter a brief above and click Generate to see on-brand copy in every format.
-                </p>
-              </div>
-            )}
-
-            {/* Loading state */}
-            {generating && (
-              <div className="space-y-3 py-4">
-                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" />
-                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "150ms" }} />
-                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "300ms" }} />
-                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "450ms" }} />
-              </div>
-            )}
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   STATS + TESTIMONIALS
-   ================================================================ */
-function StatsTestimonialsSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const cmsStats = (cmsData?.stats as Array<{ value: string; label: string }>) || [];
-
-  const stats = cmsStats.length > 0 ? cmsStats : [
-    { value: "94%", label: "Faster asset production" },
-    { value: "80%", label: "Reduction in revision cycles" },
-    { value: "12x", label: "More content shipped" },
-  ];
-
-  const cmsQuotes = (cmsData?.quotes as Array<{ quote: string; author: string; role: string }>) || [];
-
-  const defaultQuotes = [
-    {
-      quote: "We shipped a full campaign suite in 40 minutes. That used to take a week.",
-      author: "Sarah R.",
-      role: "Creative Director, Pattern Studio",
-    },
-    {
-      quote: "Our designers stopped being a bottleneck. Now they focus on what actually needs a human.",
-      author: "Anika L.",
-      role: "Head of Brand, Arc & Line",
-    },
-    {
-      quote: "Finally an AI tool that sounds like us. Not a robot. Not a generic LinkedIn post.",
-      author: "Jordan Chen",
-      role: "Content Lead, Field & Frame",
-    },
-  ];
-
-  const quotes = cmsQuotes.length > 0 ? cmsQuotes : defaultQuotes;
-
-  return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
-        <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-            <span className="wk-label mb-3 block">What Teams Say</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-              Built for the brands that move fast
-            </h2>
-          </div>
-        </Reveal>
-
-        {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 mb-20 md:mb-24">
-          {stats.map((stat, idx) => (
-            <Reveal key={stat.label} delay={idx * 80}>
-              <div className="text-center">
-                <p className="font-garamond text-4xl md:text-5xl font-semibold text-wk-ink dark:text-white mb-2">
-                  {stat.value}
-                </p>
-                <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter uppercase tracking-wider">
-                  {stat.label}
-                </p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        {/* Testimonials */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
-          {quotes.map((q, idx) => (
-            <Reveal key={q.author} delay={idx * 100}>
-              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 md:p-7 flex flex-col hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300 h-full">
-                <div className="flex items-center gap-1 mb-5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="w-4 h-4 text-wk-lime fill-wk-lime" />
-                  ))}
-                </div>
-                <p className="text-sm text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-6 flex-1">
-                  &ldquo;{q.quote}&rdquo;
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-wk-green/12 dark:bg-wk-green/10 flex items-center justify-center">
-                    <span className="text-xs font-inter font-semibold text-wk-green">
-                      {q.author.split(" ").map((n) => n[0]).join("")}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-inter font-medium text-wk-ink/70 dark:text-white/70">
-                      {q.author}
-                    </p>
-                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
-                      {q.role}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   PRICING PREVIEW
-   ================================================================ */
-function PricingPreview() {
-  return (
-    <section id="pricing" className="bg-wk-paper-warm dark:bg-[#181828] py-24 md:py-32">
-      <div className="max-w-5xl mx-auto px-4 md:px-6">
-        <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="wk-label mb-3 block">Pricing</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-              Simple pricing. No surprises.
-            </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter">
-              Start free, upgrade when you need more. Every paid plan includes a 14-day trial \u2014 no credit card, no surprises.
-            </p>
-          </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
-          {[
-            {
-              name: "Starter",
-              price: "Free",
-              period: "forever",
-              desc: "5 assets/month. Basic formats. Watermarked.",
-              cta: "Get started",
-              highlight: false,
-            },
-            {
-              name: "Creator",
-              price: "$19",
-              period: "/month",
-              desc: "Unlimited. Full AI. All formats. No watermark.",
-              cta: "Start 14-day trial",
-              highlight: true,
-            },
-            {
-              name: "Team",
-              price: "$39",
-              period: "/month",
-              desc: "5 members. Approvals. Shared library. Dedicated support.",
-              cta: "Start 14-day trial",
-              highlight: false,
-            },
-          ].map((tier, idx) => (
-            <Reveal key={tier.name} delay={idx * 100}>
-              <div
-                className={`relative rounded-2xl border p-6 md:p-7 flex flex-col transition-all duration-300 hover-lift-glow ${
-                  tier.highlight
-                    ? "border-wk-green/25 bg-wk-green/[0.02]"
-                    : "border-wk-line/60 dark:border-white/5 bg-white/[0.01]"
-                }`}
-              >
-                {tier.highlight && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-wk-green text-wk-ink text-[11px] font-inter font-semibold rounded-full">
-                      <Star className="w-3 h-3" />
-                      Most popular
-                    </span>
-                  </div>
-                )}
-                <h3 className="font-garamond text-xl font-semibold text-wk-ink dark:text-white mb-1">
-                  {tier.name}
-                </h3>
-                <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 font-inter mb-4">
-                  {tier.desc}
-                </p>
-                <div className="flex items-baseline gap-1 mb-6">
-                  <span className="font-garamond text-3xl font-semibold text-wk-ink dark:text-white">
-                    {tier.price}
-                  </span>
-                  <span className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter">
-                    {tier.period}
-                  </span>
-                </div>
-                <Link
-                  to="/pricing"
-                  className={`mt-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-inter font-medium transition-all whitespace-nowrap ${
-                    tier.highlight
-                      ? "bg-wk-green text-wk-ink hover:opacity-90"
-                      : "bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white hover:bg-wk-soft-grey dark:hover:bg-white/[0.08]"
-                  }`}
-                >
-                  {tier.cta}
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        <Reveal delay={300}>
-          <div className="mt-8 text-center">
-            <p className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter">
-              Annual billing saves 20%.{" "}
-              <Link
-                to="/pricing"
-                className="text-wk-green hover:text-wk-green/80 transition-colors"
-              >
-                View full pricing
-              </Link>
-            </p>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   FAQ
-   ================================================================ */
-function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
-
-  const sectionTitle = (cmsData?.sectionTitle as string) || "Questions? Answered.";
-  const cmsFaqs = (cmsData?.faqs as Array<{ q: string; a: string }>) || [];
-
-  const defaultFaqs = [
-    {
-      q: "What happens after my 14-day trial ends?",
-      a: "You can upgrade to any paid plan, or stay on the free Starter tier. Your work \u2014 assets, campaigns, version history \u2014 stays right where it is. We never delete anything.",
-    },
-    {
-      q: "Do I need design experience to use Easel?",
-      a: "Nope. The studio is built for content teams, marketers, and anyone who publishes brand work \u2014 not just designers. AI handles copy, compositions handle layout, and brand configs keep everything consistent.",
-    },
-    {
-      q: "Can I connect my own AI API keys?",
-      a: "Yes \u2014 you can add your own OpenAI or Anthropic keys in brand settings. They are stored securely and scoped to your organization.",
-    },
-    {
-      q: "What file formats can I export?",
-      a: "PNG, JPEG, and PDF at platform-native resolutions. Story and portrait exports are optimized for Instagram, TikTok, and everywhere else your content lives. Watermark-free on paid plans.",
-    },
-    {
-      q: "How does the approval workflow work?",
-      a: "Team plan and above: send assets for review via a shareable link. Reviewers comment, approve, or request changes \u2014 no Easel account needed. You get real-time notifications and a full comment thread inside the studio.",
-    },
-  ];
-
-  const faqs = cmsFaqs.length > 0 ? cmsFaqs : defaultFaqs;
-
-  return (
-    <section id="faq" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
-      <div className="max-w-3xl mx-auto px-4 md:px-6">
-        <Reveal>
-          <div className="text-center mb-12 md:mb-16">
-            <span className="wk-label mb-3 block">FAQ</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight">
-              {sectionTitle}
-            </h2>
-          </div>
-        </Reveal>
-
-        <div className="space-y-3">
-          {faqs.map((faq, idx) => (
-            <Reveal key={idx} delay={idx * 60}>
-              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-xl overflow-hidden hover-glow transition-all duration-200">
-                <button
-                  onClick={() =>
-                    setOpenIndex(openIndex === idx ? null : idx)
-                  }
-                  className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left cursor-pointer"
-                >
-                  <span className="text-sm font-inter font-medium text-wk-ink/60 dark:text-white/60">
-                    {faq.q}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-wk-meta-grey/50 dark:text-white/20 shrink-0 transition-transform duration-200 ${
-                      openIndex === idx ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {openIndex === idx && (
-                  <div className="px-5 pb-4">
-                    <p className="text-sm text-wk-meta-grey/80 dark:text-white/35 font-inter leading-relaxed">
-                      {faq.a}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   BOOK WALKTHROUGH MODAL
-   ================================================================ */
-function BookWalkthroughModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    if (!open) {
-      setSubmitted(false);
-      return;
-    }
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="absolute inset-0 bg-wk-ink/80 backdrop-blur-sm" />
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-6 py-5 border-b border-wk-soft-grey">
-          <div className="flex items-center justify-between">
-            <h3 className="font-garamond text-lg font-semibold text-wk-ink">Book a Walkthrough</h3>
-            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center text-wk-meta-grey hover:text-wk-ink transition-colors">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <p className="text-sm text-wk-meta-grey/70 font-inter mt-1">
-            Get a 15-minute demo tailored to your team.
-          </p>
-        </div>
-        {submitted ? (
-          <div className="px-6 py-10 text-center">
-            <div className="w-12 h-12 rounded-full bg-wk-green/10 flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-6 h-6 text-wk-green" />
-            </div>
-            <h4 className="font-garamond text-lg font-semibold text-wk-ink mb-2">You\u2019re on the list</h4>
-            <p className="text-sm text-wk-meta-grey/70 font-inter">
-              We\u2019ll reach out within 24 hours to schedule your walkthrough.
-            </p>
-          </div>
-        ) : (
-          <form
-            data-readdy-form
-            action="https://readdy.ai/api/form/d8ca4sdktk0chtul1bug"
-            method="POST"
-            className="px-6 py-5 space-y-4"
-            onSubmit={() => setSubmitted(true)}
-          >
-            <div>
-              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
-                Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                required
-                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
-                placeholder="Your name"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
-                Email
-              </label>
-              <input
-                type="email"
-                name="email"
-                required
-                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
-                placeholder="you@company.com"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
-                Company
-              </label>
-              <input
-                type="text"
-                name="company"
-                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
-                placeholder="Your company"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
-                Team Size
-              </label>
-              <select
-                name="team_size"
-                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink font-inter focus:outline-none focus:border-wk-green/30"
-              >
-                <option value="1-5">1-5 people</option>
-                <option value="6-20">6-20 people</option>
-                <option value="21-100">21-100 people</option>
-                <option value="100+">100+ people</option>
-              </select>
-            </div>
-            <button
-              type="submit"
-              className="w-full py-3 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity"
-            >
-              Request Walkthrough
-            </button>
-          </form>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================
-   FINAL CTA
-   ================================================================ */
-function CTASection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const [interactiveOpen, setInteractiveOpen] = useState(false);
-  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
-  const headline = (cmsData?.headline as string) || "Ship your first campaign this afternoon.";
-  const subheadline = (cmsData?.subheadline as string) || "Setup takes 10 minutes. Your brand voice is live in one session. No agency. No retainer. No waiting.";
-  const primaryCta = (cmsData?.primaryCta as string) || "Start for free";
-  const secondaryCta = (cmsData?.secondaryCta as string) || "Book a walkthrough";
-
-  return (
-    <section className="bg-wk-paper-warm dark:bg-[#181828] py-24 md:py-32 border-t border-wk-line/60 dark:border-white/5">
-      <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
-        <Reveal>
-          <span className="wk-label mb-3 block">Start Today</span>
-          <h2 className="font-garamond text-3xl md:text-4xl lg:text-[56px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-            {headline}
-          </h2>
-          <p className="text-base text-wk-meta-grey/70 dark:text-white/30 leading-relaxed mb-10 max-w-lg mx-auto font-inter">
-            {subheadline}
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
-            <Link
-              to="/auth"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
-            >
-              <Zap className="w-4 h-4" />
-              {primaryCta}
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <button
-              onClick={() => setWalkthroughOpen(true)}
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-white dark:bg-white/[0.05] text-wk-ink dark:text-white border border-wk-line dark:border-white/10 rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Calendar className="w-4 h-4" />
-              {secondaryCta}
-            </button>
-          </div>
-          <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
-            No credit card required. 14-day free trial. Cancel anytime.
-          </p>
-        </Reveal>
-      </div>
-      <InteractiveDemoModal
-        open={interactiveOpen}
-        onClose={() => setInteractiveOpen(false)}
-      />
-      <BookWalkthroughModal
-        open={walkthroughOpen}
-        onClose={() => setWalkthroughOpen(false)}
-      />
-    </section>
-  );
-}
-
-/* ================================================================
-   PAGE
-   ================================================================ */
-export default function Home() {
-  const { sections } = usePageSections("home");
+  const generateDemo = () => {
+    if (!brief.trim()) return;
+    setGenerated(demoSamples[assetType]);
+  };
 
   return (
     <>
-      <SiteMeta />
-      <div className="min-h-screen bg-wk-paper dark:bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
-        <PublicNav />
-        <HeroSection cmsData={getSectionData(sections, "hero")} />
-        <CopyMarqueeSection />
-        <ProblemSection cmsData={getSectionData(sections, "problem")} />
-        <WhyFailsSection cmsData={getSectionData(sections, "whyFails")} />
-        <SolutionSection cmsData={getSectionData(sections, "solution")} />
-        <LiveDemoSection />
-        <StatsTestimonialsSection cmsData={getSectionData(sections, "testimonials")} />
-        <PricingPreview />
-        <FAQSection cmsData={getSectionData(sections, "faq")} />
-        <CTASection cmsData={getSectionData(sections, "cta")} />
-        <PublicFooter />
+      <SiteMeta
+        pageTitle="Brand Production Studio"
+        pageDescription="Easel turns campaign briefs into beautiful, on-brand assets instantly."
+      />
+      <style>{styles}</style>
+      <div className="easel-home" data-theme={theme}>
+        <nav className="easel-nav" aria-label="Primary navigation">
+          <div className="easel-nav-inner">
+            <a href="#top" className="easel-logo">Ease<span>l</span></a>
+            <div className="easel-nav-right">
+              <button
+                className="easel-theme-toggle"
+                type="button"
+                aria-label="Toggle theme"
+                onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+              >
+                {theme === "dark" ? "☀" : "🌙"}
+              </button>
+              <a href="#demo" className="easel-btn-nav">Try the demo</a>
+            </div>
+          </div>
+        </nav>
+
+        <main id="top">
+          <section className="easel-hero">
+            <div className="easel-container">
+              <div className="easel-eyebrow"><span className="easel-eyebrow-dot" />Brand Production Studio</div>
+              <h1 className="easel-h1">Your brand,<br />at <em>any speed.</em></h1>
+              <p className="easel-hero-sub">Easel turns campaign briefs into beautiful, on-brand assets — instantly. Built for marketing teams who refuse to choose between craft and velocity.</p>
+              <div className="easel-hero-ctas">
+                <a href="#demo" className="easel-btn-primary">See it work →</a>
+                <a href="#solution" className="easel-btn-secondary">How it works</a>
+              </div>
+
+              <div className="easel-hero-preview">
+                <div className="easel-window-bar">
+                  <WindowDots />
+                  <span className="easel-window-title">easel.studio — brand workspace</span>
+                </div>
+                <div className="easel-preview-canvas">
+                  {["Social Caption", "Email Subject", "Ad Headline"].map((label, index) => {
+                    const [headline, body] = heroCards[index][cardState[index]];
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        className="easel-asset-card"
+                        onClick={() => setCardState((state) => state.map((value, i) => (i === index ? (value + 1) % heroCards[index].length : value)))}
+                      >
+                        <div className="easel-asset-tag">{label}</div>
+                        <div className="easel-asset-headline">{headline}</div>
+                        <div className="easel-asset-body">{body}</div>
+                        <div className="easel-asset-pill">{index === 0 ? "Instagram" : index === 1 ? "Email" : "Paid Social"} · On-brand ✓</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="easel-marquee-section" aria-label="Supported asset types">
+            <div className="easel-marquee-track">
+              {marquee.map((item, index) => (
+                <div className="easel-marquee-item" key={`${item}-${index}`}><strong>{item}</strong> <span className="easel-marquee-sep">◆</span></div>
+              ))}
+            </div>
+          </div>
+
+          <section className="easel-section easel-problem-section" id="problem">
+            <div className="easel-container">
+              <div className="easel-section-label">01 — The Problem</div>
+              <h2 className="easel-h2">Your brand is<br /><em>bleeding consistency.</em></h2>
+              <p className="easel-section-sub">Every campaign, a new firefight. Assets that don't match. Copy that doesn't sound like you. Teams drowning in Slack threads and revision cycles.</p>
+              <div className="easel-problem-grid">
+                <div className="easel-chaos-board" aria-label="Examples of brand chaos">
+                  <span className="easel-chaos-item" style={{ top: "14%", left: "8%", "--rot": "-3deg", animationDuration: "5.2s" } as React.CSSProperties}>❌ Arial 12pt — wrong font</span>
+                  <span className="easel-chaos-item" style={{ top: "30%", left: "22%", "--rot": "2deg", animationDuration: "4.8s" } as React.CSSProperties}>🎨 #FF5500 — not in palette</span>
+                  <span className="easel-chaos-item" style={{ top: "48%", left: "5%", "--rot": "-5deg", animationDuration: "6.1s" } as React.CSSProperties}>📋 V4 FINAL final (2).docx</span>
+                  <span className="easel-chaos-item" style={{ top: "18%", right: "6%", "--rot": "3deg", animationDuration: "5.5s" } as React.CSSProperties}>⚠️ Off-tone copy — too formal</span>
+                  <span className="easel-chaos-item" style={{ top: "60%", right: "8%", "--rot": "-2deg", animationDuration: "4.4s" } as React.CSSProperties}>🔁 Waiting on design review</span>
+                  <span className="easel-chaos-item" style={{ top: "72%", left: "18%", "--rot": "4deg", animationDuration: "5.8s" } as React.CSSProperties}>📐 Wrong aspect ratio</span>
+                  <span className="easel-chaos-item" style={{ top: "42%", right: "12%", "--rot": "-4deg", animationDuration: "6.3s" } as React.CSSProperties}>🗓 Campaign ships in 2 hours</span>
+                  <span className="easel-chaos-badge">Brand chaos detected</span>
+                </div>
+                <div className="easel-problem-points">
+                  {[
+                    ["⏳", "Creative bottlenecks kill campaigns", "Your designers are buried in resize requests and copy tweaks. Strategic work waits while production queues pile up."],
+                    ["🎭", "Brand consistency breaks at scale", "Six campaigns, four agencies, three interns. Your brand starts sounding like it has multiple personalities."],
+                    ["💸", "Agencies cost time and money", "Two-week turnarounds on copy decks. $4k for a social package. You need velocity — they charge for process."],
+                  ].map(([icon, title, copy]) => (
+                    <div className="easel-problem-point" key={title}>
+                      <div className="easel-problem-icon">{icon}</div>
+                      <div><h3>{title}</h3><p className="easel-small-copy">{copy}</p></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="easel-section easel-expo-section">
+            <div className="easel-container">
+              <div className="easel-section-label">02 — Why Everything Else Fails</div>
+              <h2 className="easel-h2">The tools you tried<br /><em>weren't built for brands.</em></h2>
+              <p className="easel-section-sub">Templates are too rigid. Generic AI is too random. Brief-to-asset workflows are too manual. None of them know your brand.</p>
+              <div className="easel-expo-cards">
+                {[
+                  ["01", "Template tools", "You can spot a template from 50 feet. They force your brand into someone else's mould. Every asset looks borrowed.", "❌ Looks templated"],
+                  ["02", "Generic AI writers", "Generic assistants don't know your voice. They write for everyone, so they sound like no one.", "❌ No brand context"],
+                  ["03", "Manual workflows", "Brief → design → copy → review → revision → approval. Four days for a tweet. Your campaign ships cold.", "❌ Glacially slow"],
+                ].map(([number, title, copy, tag]) => (
+                  <article className="easel-expo-card" key={title}>
+                    <div className="easel-expo-number">{number}</div>
+                    <h3>{title}</h3>
+                    <p className="easel-small-copy">{copy}</p>
+                    <div className="easel-expo-tag">{tag}</div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="easel-section easel-solution-section" id="solution">
+            <div className="easel-container">
+              <div className="easel-solution-header">
+                <div className="easel-section-label">03 — The Solution</div>
+                <h2 className="easel-h2">A studio that<br />knows your brand <em>by heart.</em></h2>
+                <p className="easel-section-sub">Easel learns your voice, visual rules, and campaign patterns. Every asset it generates could have come from your best creative director — on demand.</p>
+              </div>
+              <div className="easel-solution-grid">
+                <div className="easel-solution-features">
+                  {[
+                    ["🧬", "Brand DNA ingestion", "Feed Easel your guidelines, past campaigns, and tone-of-voice docs. It learns the rules — and when to break them."],
+                    ["⚡", "One-prompt production", "Type a brief. Get a full asset suite — social, email, display, search — all on-brand, in seconds."],
+                    ["🔄", "Smart variant testing", "Generate A/B/C variants tuned for different audiences, channels, and moments. Test before you invest."],
+                    ["🛡️", "Brand compliance guardrails", "Nothing ships without passing your brand rules. Tone, vocabulary, claims, formatting — all checked automatically."],
+                  ].map(([icon, title, copy], index) => (
+                    <button type="button" className={`easel-feature-row ${activeFeature === index ? "active" : ""}`} key={title} onClick={() => setActiveFeature(index)}>
+                      <div className="easel-feature-icon">{icon}</div>
+                      <div><h3>{title}</h3><p className="easel-small-copy">{copy}</p></div>
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className="easel-ba-container"
+                  onPointerDown={(event) => setSliderFromPointer(event.clientX, event.currentTarget)}
+                  onPointerMove={(event) => {
+                    if (event.buttons === 1) setSliderFromPointer(event.clientX, event.currentTarget);
+                  }}
+                >
+                  <div className="easel-ba-before">
+                    <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12, fontWeight: 500 }}>Without Easel</div>
+                    <div className="easel-before-grid">
+                      <div className="easel-before-item"><strong style={{ color: "#E24F4A" }}>BRAND X</strong><div style={{ fontStyle: "italic", fontSize: 13 }}>Big summer sale is here!! Don't miss out lol 🔥🔥🔥</div><div className="easel-swatches"><span className="easel-swatch" style={{ background: "#FF0099" }} /><span className="easel-swatch" style={{ background: "#00FF00" }} /><span className="easel-swatch" style={{ background: "#0000FF" }} /><small>← wrong palette</small></div></div>
+                      <div className="easel-before-item"><strong style={{ color: "#E24F4A", fontFamily: "monospace" }}>BRANDX MARKETING</strong><div style={{ fontFamily: "monospace", fontSize: 10 }}>We are pleased to announce our promotional event featuring discounted merchandise.</div></div>
+                      <div className="easel-before-item" style={{ gridColumn: "1 / -1" }}><small>Email subject attempt 4:</small><div style={{ fontFamily: "Georgia, serif", fontSize: 12 }}>July Sale!!!! Open now (Please read)</div></div>
+                    </div>
+                  </div>
+                  <div className="easel-ba-after" style={{ clipPath: `inset(0 ${100 - sliderPct}% 0 0)` }}>
+                    <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 12, fontWeight: 500 }}>With Easel</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div className="easel-after-item"><div className="easel-asset-tag">Instagram Caption</div><strong style={{ fontSize: 15, color: "var(--text)" }}>Summer starts now.</strong><p className="easel-small-copy">The season's most wanted styles, refreshed and ready. Shop the summer edit — this week only.</p><div className="easel-swatches"><span className="easel-swatch" style={{ background: "var(--accent)" }} /><span className="easel-swatch" style={{ background: "#1A1814" }} /><span className="easel-swatch" style={{ background: "#F7F4EF" }} /><small style={{ color: "var(--accent)" }}>✓ brand palette</small></div></div>
+                      <div className="easel-after-item"><div className="easel-asset-tag">Email Subject</div><strong style={{ fontSize: 15, color: "var(--text)" }}>The edit you've been waiting for</strong></div>
+                      <div className="easel-after-item"><div className="easel-asset-tag">Ad Headline</div><strong style={{ fontSize: 15, color: "var(--text)" }}>Made to be worn, not just owned.</strong></div>
+                    </div>
+                  </div>
+                  <div className="easel-ba-divider" style={{ left: `${sliderPct}%` }}><div className="easel-ba-handle">⇔</div></div>
+                  <div className="easel-ba-label easel-ba-label-before">Before</div>
+                  <div className="easel-ba-label easel-ba-label-after">After</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="easel-section easel-demo-section" id="demo">
+            <div className="easel-container">
+              <div style={{ textAlign: "center" }}>
+                <div className="easel-section-label">04 — Live Demo</div>
+                <h2 className="easel-h2">Type a brief.<br />Get <em>campaign-ready</em> copy.</h2>
+                <p className="easel-section-sub" style={{ margin: "0 auto" }}>This is a live preview of Easel's brand engine. Describe your campaign and watch on-brand assets appear.</p>
+              </div>
+              <div className="easel-demo-box">
+                <div className="easel-window-bar"><WindowDots /><span className="easel-window-title">Easel Brand Engine — Live Preview</span></div>
+                <div className="easel-demo-body">
+                  <div className="easel-demo-label">Describe your campaign brief</div>
+                  <textarea className="easel-demo-textarea" value={brief} onChange={(event) => setBrief(event.target.value)} placeholder="e.g. Summer sale campaign for a sustainable fashion brand targeting eco-conscious millennials." />
+                  <div className="easel-demo-controls">
+                    <div className="easel-demo-selects">
+                      <select className="easel-demo-select" aria-label="Brand voice"><option>Warm editorial</option><option>Bold & direct</option><option>Luxury & refined</option></select>
+                      <select className="easel-demo-select" aria-label="Asset type" value={assetType} onChange={(event) => setAssetType(event.target.value as keyof typeof demoSamples)}><option value="all">All formats</option><option value="social">Social only</option><option value="email">Email only</option><option value="ads">Ad copy only</option></select>
+                    </div>
+                    <button type="button" className="easel-btn-generate" onClick={generateDemo}>Generate assets →</button>
+                  </div>
+                  <div className="easel-demo-output">
+                    {generated.length === 0 ? <div style={{ padding: "12px 0", fontSize: 13, color: "var(--text-faint)", textAlign: "center" }}>Enter a brief above and hit Generate to see Easel in action.</div> : generated.map(([type, text]) => <div className="easel-output-card" key={type}><div className="easel-output-type">{type}</div><div className="easel-output-text">{text}</div></div>)}
+                  </div>
+                  <div className="easel-demo-hint">Illustrative results generated in-browser for this preview.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="easel-section easel-proof-section">
+            <div className="easel-container">
+              <div className="easel-section-label">What teams say</div>
+              <h2 className="easel-h2">Built for the<br />brands that <em>move fast.</em></h2>
+              <div className="easel-stats-row">
+                {[["12×", "faster asset production"], ["94%", "brand consistency score"], ["80%", "reduction in revision cycles"]].map(([number, label]) => <div className="easel-stat-item" key={label}><div className="easel-stat-num">{number}</div><div className="easel-stat-label">{label}</div></div>)}
+              </div>
+              <div className="easel-proof-grid" style={{ marginTop: 40 }}>
+                {[
+                  ["We shipped a full campaign suite in 40 minutes. That used to take a week.", "SR", "Sarah R.", "Head of Brand, Volta Commerce"],
+                  ["Finally an AI tool that sounds like us. Not a robot. Not a generic LinkedIn post.", "MK", "Marcus K.", "Creative Director, Northfield Agency"],
+                  ["Our designers stopped being a bottleneck. Now they focus on what actually needs a human.", "AL", "Anika L.", "VP Marketing, Fenix Health"],
+                ].map(([quote, initials, name, role]) => <article className="easel-proof-card" key={name}><div className="easel-proof-quote">“{quote}”</div><div className="easel-author"><div className="easel-avatar">{initials}</div><div><div className="easel-author-name">{name}</div><div className="easel-author-role">{role}</div></div></div></article>)}
+              </div>
+            </div>
+          </section>
+
+          <section className="easel-section easel-pitch-section" id="pitch">
+            <div className="easel-container"><div className="easel-pitch-inner"><div className="easel-section-label">Start today</div><h2 className="easel-h2">Ship your first campaign<br /><em>this afternoon.</em></h2><p className="easel-pitch-sub">Set up takes 10 minutes. Your brand voice is live in one session. No agency. No retainer. No waiting.</p><div className="easel-pitch-ctas"><Link to="/auth" className="easel-btn-primary">Start for free →</Link><a href="mailto:hello@easel.app" className="easel-btn-secondary">Book a walkthrough</a></div><p className="easel-pitch-note">Free plan available · No credit card required · Cancel anytime</p></div></div>
+          </section>
+        </main>
+
+        <footer className="easel-footer">
+          <div className="easel-footer-inner">
+            <a href="#top" className="easel-logo" style={{ fontSize: 18 }}>Ease<span>l</span></a>
+            <div className="easel-footer-links"><Link to="/features">Product</Link><Link to="/pricing">Pricing</Link><Link to="/blog">Blog</Link><Link to="/help">Docs</Link><Link to="/privacy-policy">Privacy</Link></div>
+            <div className="easel-copy">© 2026 Easel Mode. All rights reserved.</div>
+          </div>
+        </footer>
       </div>
     </>
   );
 }
+
+export default Home;
