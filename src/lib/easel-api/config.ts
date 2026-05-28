@@ -25,10 +25,10 @@ export const easelApiConfig = {
     (import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
       import.meta.env.VITE_EASEL_API_TRANSPORT ||
       "supabase") === "http",
-  templatesTransport:
-    import.meta.env.VITE_EASEL_TEMPLATES_TRANSPORT || "supabase",
-  isTemplatesHttp:
-    import.meta.env.VITE_EASEL_TEMPLATES_TRANSPORT === "http",
+  templatesTransport: "http",
+  isTemplatesHttp: true,
+  enableOfflineTemplateFallback:
+    import.meta.env.VITE_ENABLE_OFFLINE_TEMPLATE_FALLBACK === "true",
   specimensTransport:
     import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
     import.meta.env.VITE_EASEL_API_TRANSPORT ||

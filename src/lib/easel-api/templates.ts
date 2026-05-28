@@ -1,18 +1,17 @@
 import { easelClient } from "./client";
-import { easelApiConfig } from "./config";
 import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 import {
-  computeDNAMatch,
-  entityTypeToContentTypes,
   compositionToIntents,
+  entityTypeToContentTypes,
   getMatchTier,
   type DNAMatchResult,
 } from "../dnaMatchEngine";
 
 export interface EaselTemplateFamily {
-  id: number;
-  organization_id: number | null;
+  id: string | number;
+  organization_id: string | number | null;
+  family_key: string;
   display_name: string;
   description: string;
   composition_type: string;
@@ -30,7 +29,7 @@ export interface EaselTemplateFamily {
 
 export interface DNATemplateCard {
   id: string;
-  familyId: number;
+  familyId: string | number;
   name: string;
   description: string;
   composition: string;
@@ -52,145 +51,135 @@ export interface DNATemplateCard {
   styleTags: string[];
 }
 
-const HTTP_ENABLED = easelApiConfig.isTemplatesHttp;
-
 function safeError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+function metadataValue(row: Record<string, unknown>, key: string): unknown {
+  const metadata = row.metadata;
+  if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
+    return (metadata as Record<string, unknown>)[key];
+  }
+  return undefined;
+}
+
+function rowValue(row: Record<string, unknown>, snakeKey: string, camelKey?: string): unknown {
+  return row[snakeKey] ?? (camelKey ? row[camelKey] : undefined) ?? metadataValue(row, snakeKey) ?? (camelKey ? metadataValue(row, camelKey) : undefined);
+}
+
+function normalizeRules(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+function normalizeMatchedSpecimens(value: unknown): DNAMatchResult["matchedSpecimens"] {
+  return Array.isArray(value) ? value as DNAMatchResult["matchedSpecimens"] : [];
+}
+
+function normalizeMatchedAtoms(value: unknown): DNAMatchResult["matchedAtoms"] {
+  return Array.isArray(value) ? value as DNAMatchResult["matchedAtoms"] : [];
+}
+
+function normalizeTemplateCard(row: Record<string, unknown>): DNATemplateCard {
+  const family = normalizeTemplateFamily(row);
+  const score = Number(rowValue(row, "dnaMatchScore", "dnaMatchScore") ?? rowValue(row, "dna_match_score", "dnaMatchScore") ?? 0);
+  return {
+    id: String(row.id || `tmpl-${family.id}`),
+    familyId: (rowValue(row, "familyId", "familyId") as string | number | undefined) ?? family.id,
+    name: String(rowValue(row, "name") || family.display_name || "Untitled Template"),
+    description: String(row.description || family.description || "A production-ready template."),
+    composition: String(rowValue(row, "composition") || family.composition_type || "default"),
+    format: String(rowValue(row, "format") || family.format || "feed"),
+    entityType: String(rowValue(row, "entityType", "entityType") || rowValue(row, "entity_type", "entityType") || family.entity_type || "universal"),
+    colorMode: String(rowValue(row, "colorMode", "colorMode") || rowValue(row, "color_mode", "colorMode") || family.color_mode || "Clean Editorial White"),
+    typographyMode: String(rowValue(row, "typographyMode", "typographyMode") || rowValue(row, "typography_mode", "typographyMode") || family.typography_mode || "Mixed"),
+    compositionRules: normalizeRules(rowValue(row, "compositionRules", "compositionRules") || rowValue(row, "composition_rules", "compositionRules") || family.composition_rules),
+    typographyRules: normalizeRules(rowValue(row, "typographyRules", "typographyRules") || rowValue(row, "typography_rules", "typographyRules") || family.typography_rules),
+    sortOrder: Number(rowValue(row, "sortOrder", "sortOrder") || rowValue(row, "sort_order", "sortOrder") || family.sort_order || 0),
+    dnaMatchScore: score,
+    matchTier: getMatchTier(score),
+    matchReasons: stringArray(rowValue(row, "matchReasons", "matchReasons") || rowValue(row, "match_reasons", "matchReasons")),
+    provenanceSpecimens: normalizeMatchedSpecimens(rowValue(row, "provenanceSpecimens", "provenanceSpecimens") || rowValue(row, "provenance_specimens", "provenanceSpecimens")),
+    provenanceAtoms: normalizeMatchedAtoms(rowValue(row, "provenanceAtoms", "provenanceAtoms") || rowValue(row, "provenance_atoms", "provenanceAtoms")),
+    supportedContentTypes: stringArray(rowValue(row, "supportedContentTypes", "supportedContentTypes") || rowValue(row, "supported_content_types", "supportedContentTypes") || entityTypeToContentTypes(family.entity_type)),
+    supportedIntents: stringArray(rowValue(row, "supportedIntents", "supportedIntents") || rowValue(row, "supported_intents", "supportedIntents") || compositionToIntents(family.composition_type)),
+    industryTags: stringArray(rowValue(row, "industryTags", "industryTags") || rowValue(row, "industry_tags", "industryTags")),
+    styleTags: stringArray(rowValue(row, "styleTags", "styleTags") || rowValue(row, "style_tags", "styleTags")),
+  };
+}
+
+function normalizeTemplateFamily(row: Record<string, unknown>): EaselTemplateFamily {
+  const key = String(rowValue(row, "family_key", "key") || row.id || "");
+  const displayName = String(rowValue(row, "display_name", "name") || key || "Untitled Template");
+  return {
+    id: (row.id as string | number | undefined) ?? key,
+    organization_id: (rowValue(row, "organization_id", "organizationId") as string | number | null | undefined) ?? null,
+    family_key: key,
+    display_name: displayName,
+    description: String(row.description || metadataValue(row, "description") || ""),
+    composition_type: String(rowValue(row, "composition_type", "compositionType") || "default"),
+    format: String(rowValue(row, "format") || "feed"),
+    entity_type: String(rowValue(row, "entity_type", "entityType") || "universal"),
+    color_mode: String(rowValue(row, "color_mode", "colorMode") || ""),
+    typography_mode: String(rowValue(row, "typography_mode", "typographyMode") || ""),
+    composition_rules: normalizeRules(rowValue(row, "composition_rules", "compositionRules")),
+    typography_rules: normalizeRules(rowValue(row, "typography_rules", "typographyRules")),
+    sort_order: Number(rowValue(row, "sort_order", "sortOrder") || 0),
+    status: String(row.status || "active"),
+    created_at: String(row.created_at || row.createdAt || ""),
+    updated_at: String(row.updated_at || row.updatedAt || ""),
+  };
 }
 
 export const TemplateService = {
   // === Template Families ===
 
   async getTemplateFamilies(
-    orgId: number | null
+    orgId: number | string | null
   ): Promise<ApiListResult<EaselTemplateFamily>> {
-    if (HTTP_ENABLED) {
-      const qs = orgId ? `?organizationId=${orgId}` : "";
-      try {
-        return await apiFetch<ApiListResult<EaselTemplateFamily>>(
-          `/v1/templates/families${qs}`
-        );
-      } catch (error) {
-        return { data: [], error: safeError(error, "Could not load template families."), count: 0 };
-      }
+    const qs = orgId ? `?organizationId=${encodeURIComponent(String(orgId))}` : "";
+    try {
+      const result = await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/templates/families${qs}`
+      );
+      const families = (result.data || []).map(normalizeTemplateFamily);
+      return { data: families, error: result.error ?? null, count: result.count ?? families.length };
+    } catch (error) {
+      return { data: [], error: safeError(error, "Template family API unavailable."), count: 0 };
     }
-
-    const { data, error } = await easelClient.list<EaselTemplateFamily>(
-      "studio_template_families",
-      {
-        eq: { status: "active" },
-        orderColumn: "sort_order",
-        orderAscending: true,
-        limit: 200,
-      }
-    );
-
-    if (error) return { data: [], error };
-
-    // Filter org-owned + global templates
-    const filtered = (data || []).filter(
-      (f) => !f.organization_id || f.organization_id === orgId
-    );
-
-    return { data: filtered, error: null };
   },
 
   async getTemplateFamily(
-    familyId: number
+    familyId: number | string
   ): Promise<ApiResult<EaselTemplateFamily>> {
-    if (HTTP_ENABLED) {
-      try {
-        return await apiFetch<ApiResult<EaselTemplateFamily>>(
-          `/v1/templates/families/${familyId}`
-        );
-      } catch (error) {
-        return { data: null, error: safeError(error, "Could not load template family.") };
-      }
+    try {
+      const result = await apiFetch<ApiResult<Record<string, unknown>>>(
+        `/v1/templates/families/${encodeURIComponent(String(familyId))}`
+      );
+      return { data: result.data ? normalizeTemplateFamily(result.data) : null, error: result.error ?? null };
+    } catch (error) {
+      return { data: null, error: safeError(error, "Template family API unavailable.") };
     }
-
-    return easelClient.get<EaselTemplateFamily>(
-      "studio_template_families",
-      familyId
-    );
   },
 
   // === DNA-Matched Template Directory ===
 
   async getMatchedTemplates(
-    orgId: number | null
+    orgId: number | string | null
   ): Promise<ApiListResult<DNATemplateCard>> {
-    if (HTTP_ENABLED) {
-      const qs = orgId ? `?organizationId=${orgId}` : "";
-      try {
-        return await apiFetch<ApiListResult<DNATemplateCard>>(
-          `/v1/templates/matched${qs}`
-        );
-      } catch (error) {
-        return { data: [], error: safeError(error, "Could not load matched templates."), count: 0 };
-      }
-    }
-
+    const qs = orgId ? `?organizationId=${encodeURIComponent(String(orgId))}` : "";
     try {
-      // Fetch all pieces in parallel
-      const [familiesRes, brandDNA, specimensRes, atomsRes] = await Promise.all([
-        this.getTemplateFamilies(orgId),
-        this._getBrandDNA(orgId),
-        easelClient.list("admin_specimens", {
-          eq: { status: "approved", founder_review_status: "approved" },
-          limit: 500,
-        }),
-        easelClient.list("admin_library_atoms", { limit: 1000 }),
-      ]);
-
-      const families = familiesRes.data || [];
-      const specimens = (specimensRes.data || []) as Record<string, unknown>[];
-      const atoms = (atomsRes.data || []) as Record<string, unknown>[];
-
-      const cards: DNATemplateCard[] = families.map((family) => {
-        const match: DNAMatchResult = computeDNAMatch(
-          family as unknown as Record<string, unknown>,
-          brandDNA,
-          specimens,
-          atoms
-        );
-
-        const comp = family.composition_type || "default";
-        const entity = family.entity_type || "universal";
-
-        return {
-          id: `tmpl-${family.id}`,
-          familyId: family.id,
-          name: family.display_name || "Untitled Template",
-          description: family.description || "A production-ready template.",
-          composition: comp,
-          format: family.format || "feed",
-          entityType: entity,
-          colorMode: family.color_mode || "Clean Editorial White",
-          typographyMode: family.typography_mode || "Mixed",
-          compositionRules: family.composition_rules || {},
-          typographyRules: family.typography_rules || {},
-          sortOrder: family.sort_order || 0,
-          dnaMatchScore: match.score,
-          matchTier: getMatchTier(match.score),
-          matchReasons: match.reasons,
-          provenanceSpecimens: match.matchedSpecimens,
-          provenanceAtoms: match.matchedAtoms,
-          supportedContentTypes: entityTypeToContentTypes(entity),
-          supportedIntents: compositionToIntents(comp),
-          industryTags: match.industryTags.length > 0 ? match.industryTags : [entity],
-          styleTags: match.styleTags.length > 0 ? match.styleTags : ["Universal"],
-        };
-      });
-
-      // Sort by DNA score descending, then sort order
-      cards.sort((a, b) => {
-        if (b.dnaMatchScore !== a.dnaMatchScore) return b.dnaMatchScore - a.dnaMatchScore;
-        return a.sortOrder - b.sortOrder;
-      });
-
-      return { data: cards, error: null };
-    } catch (err) {
-      return { data: [], error: err instanceof Error ? err.message : "Failed to load templates" };
+      const result = await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/templates/matched${qs}`
+      );
+      const cards = (result.data || []).map(normalizeTemplateCard);
+      return { data: cards, error: result.error ?? null, count: result.count ?? cards.length };
+    } catch (error) {
+      return { data: [], error: safeError(error, "Could not load matched templates."), count: 0 };
     }
   },
 

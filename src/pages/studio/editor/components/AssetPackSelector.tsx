@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X, Package, PackageOpen, ArrowRight, Users, BarChart3, BookOpen, Building2, Radio, Film, MapPin, Languages, Utensils, Sparkles, Loader2 } from "lucide-react";
 import { supabase, checkDbReachable } from "@/lib/supabase";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
+import { TemplateService } from "@/lib/easel-api/templates";
 
 interface AssetPack {
   id: number;
@@ -115,12 +116,11 @@ function useOrgAssetPacks() {
 
         let familyKeyMap: Record<number, string> = {};
         if (allFamilyIds.length > 0) {
-          const { data: familiesData } = await supabase
-            .from("studio_template_families")
-            .select("id, family_key")
-            .in("id", allFamilyIds);
-          for (const f of familiesData || []) {
-            familyKeyMap[f.id] = f.family_key;
+          const familiesResult = await TemplateService.getTemplateFamilies(organizationId);
+          for (const family of familiesResult.data || []) {
+            const numericId = Number(family.id);
+            if (!Number.isFinite(numericId) || !allFamilyIds.includes(numericId)) continue;
+            familyKeyMap[numericId] = family.family_key;
           }
         }
 

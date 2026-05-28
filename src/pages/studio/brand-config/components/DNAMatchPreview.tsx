@@ -17,6 +17,7 @@ import {
   getTierLabel,
   type DNAMatchResult,
 } from "@/lib/dnaMatchEngine";
+import { TemplateService } from "@/lib/easel-api/templates";
 
 /* ─── Types ───────────────────────────────────────────────────────── */
 
@@ -57,20 +58,7 @@ export default function DNAMatchPreview({
     async function load() {
       setLoading(true);
       try {
-        // Template families
-        let familyQuery = supabase
-          .from("studio_template_families")
-          .select("*")
-          .eq("status", "active")
-          .order("sort_order", { ascending: true });
-        if (organizationId) {
-          familyQuery = familyQuery.or(
-            `organization_id.eq.${organizationId},organization_id.is.null`
-          );
-        } else {
-          familyQuery = familyQuery.is("organization_id", null);
-        }
-        const { data: famData } = await familyQuery;
+        const familiesResult = await TemplateService.getTemplateFamilies(organizationId);
 
         // Specimens
         const { data: spData } = await supabase
@@ -88,7 +76,7 @@ export default function DNAMatchPreview({
             "id, axis, value, label, specimen_ids, discipline_tags, role, confidence"
           );
 
-        setFamilies((famData || []) as Record<string, unknown>[]);
+        setFamilies((familiesResult.data || []) as unknown as Record<string, unknown>[]);
         setSpecimens((spData || []) as Record<string, unknown>[]);
         setAtoms((atData || []) as Record<string, unknown>[]);
       } catch {

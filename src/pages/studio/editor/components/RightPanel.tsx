@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import {
   Lock,
   Unlock,
@@ -27,13 +27,14 @@ import AssetPickerModal from "./AssetPickerModal";
 import FormatVariantsPanel from "./FormatVariantsPanel";
 import MotionPanel from "./MotionPanel";
 import PluginManagerPanel from "./PluginManagerPanel";
-import { supabase, checkDbReachable } from "@/lib/supabase";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
 import type { DNASuggestion } from "@/types/dna";
 import { PresenceFieldBadge } from "./PresenceOverlay";
 import type { PresenceUser } from "@/hooks/usePresence";
 import { detectFocalPoint } from "@/lib/focalPointDetect";
+import { easelApiConfig } from "@/lib/easel-api/config";
+import { TemplateService } from "@/lib/easel-api/templates";
 
 interface RightPanelProps {
   state: EditorState;
@@ -51,7 +52,7 @@ interface RightPanelProps {
 }
 
 interface TemplateFamily {
-  id: number;
+  id: string | number;
   family_key: string;
   display_name: string;
   entity_type: string;
@@ -187,136 +188,120 @@ export default function RightPanel({ state, presenceUsers, assetId, animControls
     { key: "plugins", label: "Plugins", icon: Plug },
   ];
 
-  // Fetch template families, colors, and typography from DB
-  // ... existing code ...
+  const offlineFallbackEnabled = easelApiConfig.enableOfflineTemplateFallback;
 
-  // ── existing fetchAll useEffect ──
-  useEffect(() => {
+  const applyTemplateFamilies = useCallback((families: TemplateFamily[]) => {
+    const seen = new Set<string>();
+    const deduped: TemplateFamily[] = [];
+    for (const family of families) {
+      if (seen.has(family.family_key)) continue;
+      seen.add(family.family_key);
+      deduped.push(family);
+    }
+
+    setTemplateFamilies(deduped);
+
+    const seenColors = new Set<string>();
+    const colors: ColorMode[] = [];
+    for (const family of deduped) {
+      if (!family.color_mode || seenColors.has(family.color_mode)) continue;
+      seenColors.add(family.color_mode);
+      colors.push({ color_mode: family.color_mode, description: "" });
+    }
+    setColorModes(colors.length > 0 ? colors : FALLBACK_COLOR_MODES);
+
+    const seenTypos = new Set<string>();
+    const typos: TypographyMode[] = [];
+    for (const family of deduped) {
+      if (!family.typography_mode || seenTypos.has(family.typography_mode)) continue;
+      seenTypos.add(family.typography_mode);
+      typos.push({ typography_mode: family.typography_mode, description: "" });
+    }
+    setTypographyModes(typos.length > 0 ? typos : FALLBACK_TYPOGRAPHY_MODES);
+  }, []);
+
+  const loadTemplateFamilies = useCallback(async () => {
     const entityType = state.entityType;
     const outputFormat = state.outputFormat;
 
+    setLoading(true);
+    setDbError(null);
+    setUsingFallback(false);
+
     if (!entityType || !outputFormat) {
-      setTemplateFamilies(selectFallbackTemplates(entityType || "universal", outputFormat || "feed"));
-      setColorModes(FALLBACK_COLOR_MODES);
-      setTypographyModes(FALLBACK_TYPOGRAPHY_MODES);
-      setUsingFallback(true);
+      if (offlineFallbackEnabled) {
+        applyTemplateFamilies(selectFallbackTemplates(entityType || "universal", outputFormat || "feed"));
+        setUsingFallback(true);
+        setDbError("Offline template fallback enabled for local/dev/demo mode.");
+      } else {
+        setTemplateFamilies([]);
+        setColorModes([]);
+        setTypographyModes([]);
+        setDbError("Template family API unavailable: editor template parameters are missing.");
+      }
       setLoading(false);
-      setDbError("Offline mode — missing params.");
       return;
     }
 
-    let cancelled = false;
-
-    async function fetchAll() {
-      setLoading(true);
-      setDbError(null);
-      setUsingFallback(false);
-
-      const reachable = await checkDbReachable();
-      if (!reachable) {
-        if (cancelled) return;
-        setDbError("Offline mode — DB unreachable.");
-        setTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
-        setColorModes(FALLBACK_COLOR_MODES);
-        setTypographyModes(FALLBACK_TYPOGRAPHY_MODES);
+    const result = await TemplateService.getTemplateFamilies(organizationId);
+    if (result.error) {
+      if (offlineFallbackEnabled) {
+        applyTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
         setUsingFallback(true);
-        setLoading(false);
-        return;
+        setDbError(`Template family API unavailable (${result.error}). Offline fallback enabled for local/dev/demo mode.`);
+      } else {
+        setTemplateFamilies([]);
+        setColorModes([]);
+        setTypographyModes([]);
+        setDbError(`Template family API unavailable: ${result.error}`);
       }
-
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-        let query = supabase
-          .from("studio_template_families")
-          .select("id, family_key, display_name, entity_type, format, composition_type, description, color_mode, typography_mode, sort_order")
-          .eq("status", "active")
-          .eq("format", outputFormat)
-          .in("entity_type", [entityType, "universal"])
-          .order("sort_order", { ascending: true })
-          .abortSignal(controller.signal);
-
-        if (organizationId) {
-          query = query.or(`organization_id.eq.${organizationId},organization_id.is.null`);
-        } else {
-          query = query.is("organization_id", null);
-        }
-
-        const { data, error } = await query;
-        clearTimeout(timeoutId);
-        if (cancelled) return;
-
-        if (error) {
-          console.error("[RightPanel] Template families fetch error:", error);
-          setDbError(`DB error: ${error.message}. Using offline fallback.`);
-          setTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
-          setColorModes(FALLBACK_COLOR_MODES);
-          setTypographyModes(FALLBACK_TYPOGRAPHY_MODES);
-          setUsingFallback(true);
-        } else if (data && data.length > 0) {
-          const families: TemplateFamily[] = (data as Record<string, unknown>[]).map((row) => ({
-            id: Number(row.id),
-            family_key: String(row.family_key || ""),
-            display_name: String(row.display_name || row.family_key || ""),
-            entity_type: String(row.entity_type || ""),
-            format: String(row.format || ""),
-            composition_type: String(row.composition_type || ""),
-            description: String(row.description || ""),
-            color_mode: row.color_mode ? String(row.color_mode) : null,
-            typography_mode: row.typography_mode ? String(row.typography_mode) : null,
-          }));
-
-          const seen = new Set<string>();
-          const deduped: TemplateFamily[] = [];
-          for (const f of families) {
-            if (seen.has(f.family_key)) continue;
-            seen.add(f.family_key);
-            deduped.push(f);
-          }
-
-          setTemplateFamilies(deduped);
-
-          const seenColors = new Set<string>();
-          const colors: ColorMode[] = [];
-          for (const f of deduped) {
-            if (!f.color_mode || seenColors.has(f.color_mode)) continue;
-            seenColors.add(f.color_mode);
-            colors.push({ color_mode: f.color_mode, description: "" });
-          }
-          setColorModes(colors.length > 0 ? colors : FALLBACK_COLOR_MODES);
-
-          const seenTypos = new Set<string>();
-          const typos: TypographyMode[] = [];
-          for (const f of deduped) {
-            if (!f.typography_mode || seenTypos.has(f.typography_mode)) continue;
-            seenTypos.add(f.typography_mode);
-            typos.push({ typography_mode: f.typography_mode, description: "" });
-          }
-          setTypographyModes(typos.length > 0 ? typos : FALLBACK_TYPOGRAPHY_MODES);
-        } else {
-          setDbError("No template families found in DB. Using offline fallback.");
-          setTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
-          setColorModes(FALLBACK_COLOR_MODES);
-          setTypographyModes(FALLBACK_TYPOGRAPHY_MODES);
-          setUsingFallback(true);
-        }
-      } catch (err) {
-        if (cancelled) return;
-        const errMsg = err instanceof Error ? err.message : String(err);
-        setDbError(`Network error: ${errMsg}. Using offline fallback.`);
-        setTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
-        setColorModes(FALLBACK_COLOR_MODES);
-        setTypographyModes(FALLBACK_TYPOGRAPHY_MODES);
-        setUsingFallback(true);
-      }
-
       setLoading(false);
+      return;
     }
 
-    fetchAll();
+    const families = (result.data || [])
+      .filter((row) => row.status === "active")
+      .filter((row) => row.format === outputFormat)
+      .filter((row) => row.entity_type === entityType || row.entity_type === "universal")
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((row) => ({
+        id: row.id,
+        family_key: row.family_key || String(row.id),
+        display_name: row.display_name || row.family_key || "Untitled Template",
+        entity_type: row.entity_type || "universal",
+        format: row.format || "feed",
+        composition_type: row.composition_type || "default",
+        description: row.description || "",
+        color_mode: row.color_mode || null,
+        typography_mode: row.typography_mode || null,
+      }));
+
+    if (families.length === 0) {
+      if (offlineFallbackEnabled) {
+        applyTemplateFamilies(selectFallbackTemplates(entityType, outputFormat));
+        setUsingFallback(true);
+        setDbError("No template families returned by the API for this selection. Offline fallback enabled for local/dev/demo mode.");
+      } else {
+        setTemplateFamilies([]);
+        setColorModes([]);
+        setTypographyModes([]);
+        setDbError(`Template family API returned no active templates for ${entityType} / ${outputFormat}.`);
+      }
+      setLoading(false);
+      return;
+    }
+
+    applyTemplateFamilies(families);
+    setLoading(false);
+  }, [applyTemplateFamilies, offlineFallbackEnabled, organizationId, state.entityType, state.outputFormat]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadTemplateFamilies().finally(() => {
+      if (cancelled) return;
+    });
     return () => { cancelled = true; };
-  }, [state.entityType, state.outputFormat, organizationId]);
+  }, [loadTemplateFamilies]);
 
   // Auto-select first options when available if current selection not in list
   useEffect(() => {
@@ -404,22 +389,39 @@ export default function RightPanel({ state, presenceUsers, assetId, animControls
             </h3>
 
             {dbError && (
-              <div className="px-3 py-2 rounded-md bg-amber-50 border border-amber-200 text-[11px] text-amber-700 font-inter">
-                {dbError}
+              <div className="px-3 py-2 rounded-md bg-amber-50 border border-amber-200 text-[11px] text-amber-700 font-inter space-y-2">
+                <div>{dbError}</div>
+                {!usingFallback && (
+                  <button
+                    type="button"
+                    onClick={loadTemplateFamilies}
+                    disabled={loading}
+                    className="rounded border border-amber-300 px-2 py-1 font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 
             {usingFallback && (
-              <div className="px-3 py-2 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 font-inter">
-                Showing offline templates — studio is fully functional without DB.
+              <div className="px-3 py-2 rounded-md bg-sky-50 border border-sky-200 text-[11px] text-sky-700 font-inter">
+                Offline template fallback is enabled for local/dev/demo mode. Production uses the Easel template family API only.
               </div>
             )}
 
             {loading ? (
               <div className="text-center py-6 text-wk-metaGrey text-xs font-inter">Loading templates...</div>
             ) : templateFamilies.length === 0 ? (
-              <div className="text-center py-6 text-wk-metaGrey text-xs font-inter">
-                No templates found for {state.entityType} / {state.outputFormat}
+              <div className="text-center py-6 text-wk-metaGrey text-xs font-inter space-y-3">
+                <div>Template family API unavailable.</div>
+                <button
+                  type="button"
+                  onClick={loadTemplateFamilies}
+                  className="rounded border border-wk-softGrey px-3 py-1.5 text-wk-ink hover:border-wk-green/50"
+                >
+                  Retry
+                </button>
               </div>
             ) : (
               templateFamilies.map((t) => (

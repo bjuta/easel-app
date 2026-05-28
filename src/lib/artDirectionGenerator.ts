@@ -2,6 +2,8 @@
 // Generates brand-scoped template families and asset packs based on industry + vibe
 
 import { supabase } from "./supabase";
+import { apiFetch } from "./easel-api/http";
+import type { ApiResult } from "./easel-api/types";
 
 export type Industry =
   | "cultural_platform"
@@ -1492,45 +1494,46 @@ export async function generateBrandArtDirection(
   organizationId: number,
   industry: Industry,
   _vibe?: ArtDirectionVibe
-): Promise<{ templateFamilies: number[]; assetPacks: number[] }> {
+): Promise<{ templateFamilies: Array<string | number>; assetPacks: number[] }> {
   const templateKey = industryToTemplateKey(industry);
   const templates = INDUSTRY_TEMPLATES[templateKey] || INDUSTRY_TEMPLATES.universal || [];
   const packs = INDUSTRY_PACKS[templateKey] || [];
 
-  const createdFamilyIds: number[] = [];
-  const familyKeyToId: Record<string, number> = {};
+  const createdFamilyIds: Array<string | number> = [];
+  const familyKeyToId: Record<string, string | number> = {};
 
   // 1. Insert template families
   for (const t of templates) {
-    const { data, error } = await supabase
-      .from("studio_template_families")
-      .insert({
-        organization_id: organizationId,
-        family_key: t.family_key,
-        display_name: t.display_name,
-        entity_type: t.entity_type,
-        format: t.format,
-        composition_type: t.composition_type,
+    const result = await apiFetch<ApiResult<{ id: string | number }>>("/v1/templates/families", {
+      method: "POST",
+      body: {
+        organizationId: String(organizationId),
+        key: t.family_key,
+        name: t.display_name,
         description: t.description,
-        composition_rules: t.composition_rules,
-        typography_rules: t.typography_rules,
-        color_mode: t.color_mode,
-        typography_mode: t.typography_mode,
         status: "active",
-        sort_order: t.sort_order,
-      })
-      .select("id")
-      .single();
+        metadata: {
+          family_key: t.family_key,
+          display_name: t.display_name,
+          entity_type: t.entity_type,
+          format: t.format,
+          composition_type: t.composition_type,
+          composition_rules: t.composition_rules,
+          typography_rules: t.typography_rules,
+          color_mode: t.color_mode,
+          typography_mode: t.typography_mode,
+          sort_order: t.sort_order,
+        },
+      },
+    }).catch((error) => ({ data: null, error: error instanceof Error ? error.message : String(error) }));
 
-    if (error) {
-      console.error(`Failed to insert template family ${t.family_key}:`, error);
+    if (result.error || !result.data) {
+      console.error(`Failed to create template family ${t.family_key}:`, result.error);
       continue;
     }
 
-    if (data) {
-      createdFamilyIds.push(data.id);
-      familyKeyToId[t.family_key] = data.id;
-    }
+    createdFamilyIds.push(result.data.id);
+    familyKeyToId[t.family_key] = result.data.id;
   }
 
   // 2. Insert asset packs referencing template families
@@ -1539,7 +1542,7 @@ export async function generateBrandArtDirection(
     const defaultFamilyId = familyKeyToId[p.default_family_key] || null;
     const familyIds = p.family_keys
       .map((k) => familyKeyToId[k])
-      .filter((id): id is number => !!id);
+      .filter((id): id is string | number => !!id);
 
     const { data, error } = await supabase
       .from("studio_brand_asset_packs")

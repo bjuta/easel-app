@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { getWave1Repositories } from '../../repositories/index.js';
 import { z } from 'zod';
 import { assetCompleteSchema, assetUploadUrlSchema, basicBodySchema, brandBodySchema, idParamSchema, listQuerySchema, orgBodySchema } from '../../services/wave1-schemas.js';
+import type { BasicEntity } from '../../repositories/wave1-types.js';
 import { listFailure, listSuccess, mutationSuccess, singleFailure, singleSuccess } from '../../utils/api-response.js';
 import { getStorageService } from '../../storage/client.js';
 import { addOwnerMembership, getMemberships, hasOrganizationAccess, isProductAdmin } from '../../services/authz.js';
@@ -13,6 +14,61 @@ const PENDING_UPLOAD_TTL_MS = 60 * 60 * 1000;
 
 export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   const repos = await getWave1Repositories();
+
+  const templateFamilyValue = (family: BasicEntity, key: string, fallback?: unknown) => {
+    const metadata = family.metadata;
+    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+      const value = (metadata as Record<string, unknown>)[key];
+      if (value !== undefined && value !== null) return value;
+    }
+    return fallback;
+  };
+
+  const activeTemplateFamilies = async (filters: z.infer<typeof listQuerySchema>) => {
+    const { data } = await repos.templateFamilies.list({ ...filters, organizationId: undefined });
+    const organizationId = filters.organizationId;
+    return data
+      .filter((family) => family.status === undefined || family.status === 'active')
+      .filter((family) => !organizationId || !family.organizationId || family.organizationId === organizationId)
+      .sort((a, b) => Number(templateFamilyValue(a, 'sort_order', a.sortOrder ?? 0)) - Number(templateFamilyValue(b, 'sort_order', b.sortOrder ?? 0)));
+  };
+
+  const listTemplateFamilies = async (req: FastifyRequest, reply: FastifyReply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const filtered = await activeTemplateFamilies(q.data);
+    return listSuccess(reply, filtered, filtered.length);
+  };
+
+  const toMatchedTemplate = (family: BasicEntity) => {
+    const composition = String(templateFamilyValue(family, 'composition_type', family.compositionType ?? 'default'));
+    const entityType = String(templateFamilyValue(family, 'entity_type', family.entityType ?? 'universal'));
+    return {
+      id: `tmpl-${family.id}`,
+      familyId: family.id,
+      name: String(templateFamilyValue(family, 'display_name', family.displayName ?? family.name ?? family.key ?? 'Untitled Template')),
+      description: String(templateFamilyValue(family, 'description', family.description ?? '')),
+      composition,
+      format: String(templateFamilyValue(family, 'format', family.format ?? 'feed')),
+      entityType,
+      colorMode: String(templateFamilyValue(family, 'color_mode', family.colorMode ?? 'Clean Editorial White')),
+      typographyMode: String(templateFamilyValue(family, 'typography_mode', family.typographyMode ?? 'Mixed')),
+      compositionRules: templateFamilyValue(family, 'composition_rules', family.compositionRules ?? {}),
+      typographyRules: templateFamilyValue(family, 'typography_rules', family.typographyRules ?? {}),
+      sortOrder: Number(templateFamilyValue(family, 'sort_order', family.sortOrder ?? 0)),
+      dnaMatchScore: 0,
+      matchTier: 'none',
+      matchReasons: [],
+      provenanceSpecimens: [],
+      provenanceAtoms: [],
+      supportedContentTypes: [entityType],
+      supportedIntents: [composition],
+      industryTags: [],
+      styleTags: [],
+    };
+  };
+
   const cleanupPendingUploads = async () => {
     const expiryThreshold = new Date(Date.now() - PENDING_UPLOAD_TTL_MS).toISOString();
     await repos.assets.deleteWhere((asset) => {
@@ -141,15 +197,22 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   app.get('/v1/brand-sources/connectors/:id/sync-runs', async (_req, reply) => listSuccess(reply, []));
   app.get('/v1/brand-sources/readiness-dimensions', async (_req, reply) => listSuccess(reply, []));
 
-  app.get('/v1/templates/families', async (req, reply) => {
-    const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
-    const { data, count } = await repos.templateFamilies.list(q.data); return listSuccess(reply, data, count);
+  app.get('/v1/templates/families', listTemplateFamilies);
+  app.get('/v1/template-families', listTemplateFamilies);
+  app.post('/v1/templates/families', async (req, reply) => {
+    const b = basicBodySchema.safeParse(req.body); if (!b.success) return singleFailure(reply, b.error.message, 400);
+    return singleSuccess(reply, await repos.templateFamilies.create(b.data));
   });
   app.get('/v1/templates/families/:id', async (req, reply) => {
     const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
     const item = await repos.templateFamilies.get(p.data.id); return item ? singleSuccess(reply, item) : singleFailure(reply, 'Template family not found.');
   });
-  app.get('/v1/templates/matched', async (_req, reply) => listSuccess(reply, []));
+  app.get('/v1/templates/matched', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
+    const filtered = await activeTemplateFamilies(q.data);
+    const matched = filtered.map(toMatchedTemplate);
+    return listSuccess(reply, matched, matched.length);
+  });
 
   app.get('/v1/specimens', async (req, reply) => {
     const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
