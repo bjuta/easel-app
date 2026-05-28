@@ -48,6 +48,9 @@ export async function apiFetch<T>(
     // Get Supabase access token for API auth
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData?.session?.access_token ?? null;
+    if (path.startsWith('/v1/') && !accessToken) {
+      throw new Error('Authentication required. Please log in to continue.');
+    }
 
     const response = await fetch(`${easelApiConfig.apiBaseUrl}${path}`, {
       method: options.method || "GET",

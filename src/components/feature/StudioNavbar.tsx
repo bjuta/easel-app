@@ -49,7 +49,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import PlanBadge from "@/components/feature/PlanBadge";
 import { supabase } from "@/lib/supabase";
 import { easelClient } from "@/lib/easel-api";
-import { hasAnyCapability } from "@/lib/easelAdminApi";
+import { useSessionContext } from "@/contexts/SessionContext";
 import { useChecklistAutoComplete } from "@/hooks/useChecklistAutoComplete";
 
 // Deferred onboarding checklist auto-complete
@@ -143,6 +143,7 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
     user,
   } = useBrandConfig();
   const { profile } = useProfile();
+  const { isProductAdmin } = useSessionContext();
   const { effectivePlan, loading: subLoading } = useSubscription(organizationId);
 
   const [mountChecklist, setMountChecklist] = useState(false);
@@ -153,7 +154,7 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
 
   const activeOrg = organizations.find((o) => o.id === organizationId);
   const hasMultipleOrgs = organizations.length > 1;
-  const isAdmin = hasAnyCapability(["view_system_readiness"]);
+  const isAdmin = isProductAdmin;
   const pageTitle = getPageTitle(location.pathname);
 
   // ── Org switcher ──
