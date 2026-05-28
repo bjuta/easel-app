@@ -22,6 +22,7 @@ import { supabase } from "@/lib/supabase";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useProfile } from "@/hooks/useProfile";
 import { workflowTriggers } from "@/lib/workflowEngine";
+import { AssetService } from "@/lib/easel-api";
 
 interface ApprovalRequest {
   id: number;
@@ -168,15 +169,9 @@ function ApprovalDetailContent() {
     setRequest(reqData as ApprovalRequest);
 
     // Fetch asset
-    const { data: assetData } = await supabase
-      .from("studio_assets")
-      .select(
-        "id, title, copy_headline, copy_subline, entity_type, template_family, color_mode, image_url, approval_status, format"
-      )
-      .eq("id", reqData.asset_id)
-      .maybeSingle();
+    const { data: assetData } = await AssetService.getAsset(reqData.asset_id);
 
-    setAsset(assetData as StudioAsset | null);
+    setAsset(assetData as unknown as StudioAsset | null);
 
     // Fetch comments
     const { data: commentData } = await supabase
@@ -250,14 +245,7 @@ function ApprovalDetailContent() {
 
     // If approved, also update asset status
     if (newStatus === "approved" && asset) {
-      let assetQuery = supabase
-        .from("studio_assets")
-        .update({ approval_status: "approved" })
-        .eq("id", request.asset_id);
-      if (organizationId) {
-        assetQuery = assetQuery.eq("organization_id", organizationId);
-      }
-      await assetQuery;
+      await AssetService.updateAssetStatus(request.asset_id, { approval_status: "approved" });
 
       // Fire workflow engine for asset approval
       if (organizationId) {
@@ -274,14 +262,7 @@ function ApprovalDetailContent() {
 
     // If rejected, revert asset to draft
     if (newStatus === "rejected" && asset) {
-      let assetQuery = supabase
-        .from("studio_assets")
-        .update({ approval_status: "draft" })
-        .eq("id", request.asset_id);
-      if (organizationId) {
-        assetQuery = assetQuery.eq("organization_id", organizationId);
-      }
-      await assetQuery;
+      await AssetService.updateAssetStatus(request.asset_id, { approval_status: "draft" });
     }
 
     // ---- Notification + Digest for the request creator ----

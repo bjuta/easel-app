@@ -1,5 +1,7 @@
 import { supabase } from "./supabase";
 import { logAudit } from "./auditLog";
+import { AssetService, WorkflowService } from "./easel-api";
+import { apiFetch } from "./easel-api/http";
 
 export type WorkflowTriggerEvent =
   | { type: "asset_approved"; assetId: string; assetName: string; actorId?: string }
@@ -31,18 +33,13 @@ export async function fetchMatchingRules(
   organizationId: number,
   triggerType: string
 ): Promise<WorkflowRuleRecord[]> {
-  const { data, error } = await supabase
-    .from("studio_workflow_rules")
-    .select("*")
-    .eq("organization_id", organizationId)
-    .eq("enabled", true)
-    .eq("trigger_type", triggerType);
+  const { data, error } = await WorkflowService.getRules(organizationId);
 
   if (error) {
-    console.error("Failed to fetch workflow rules:", error.message);
+    console.error("Failed to fetch workflow rules:", error);
     return [];
   }
-  return (data || []) as WorkflowRuleRecord[];
+  return ((data || []) as unknown as WorkflowRuleRecord[]).filter((rule) => rule.enabled && rule.trigger_type === triggerType);
 }
 
 /**
@@ -116,11 +113,7 @@ export async function executeAction(
         }
 
         // Fetch the asset to know its current format
-        const { data: asset } = await supabase
-          .from("studio_assets")
-          .select("format, copy_headline, copy_subline, copy_cta, image_url, template_family, color_mode, typography_mode, entity_type, primary_intent, composition_type, logo_position, density, locked_fields, copy_metadata")
-          .eq("id", assetId)
-          .maybeSingle();
+        const { data: asset } = await AssetService.getAsset(assetId);
 
         if (!asset) {
           return { success: false, error: "Asset not found" };
@@ -154,18 +147,16 @@ export async function executeAction(
             metadata: asset.copy_metadata,
           };
 
-          const { data: inserted, error: insertErr } = await supabase
-            .from("studio_format_variants")
-            .insert([
-              {
-                parent_asset_id: parseInt(assetId, 10),
-                format: fmt,
-                composition_type: asset.composition_type || "editorial_split",
-                snapshot: JSON.stringify(snapshot),
-              },
-            ])
-            .select("id")
-            .single();
+          const { data: inserted, error: insertErr } = await apiFetch<{ data: { id: number } | null; error: string | null }>("/v1/format-variants", {
+            method: "POST",
+            body: {
+              parent_asset_id: parseInt(assetId, 10),
+              format: fmt,
+              composition_type: asset.composition_type || "editorial_split",
+              snapshot: JSON.stringify(snapshot),
+              organization_id: rule.organization_id,
+            },
+          });
 
           if (!insertErr && inserted) {
             createdVariants.push(inserted.id);
@@ -230,14 +221,10 @@ export async function executeAction(
           return { success: false, error: "No asset ID for folder move" };
         }
 
-        const { error: updErr } = await supabase
-          .from("studio_assets")
-          .update({ folder_id: folderId })
-          .eq("id", assetId)
-          .eq("organization_id", rule.organization_id);
+        const { error: updErr } = await AssetService.updateAsset(assetId, { folder_id: folderId } as Record<string, unknown>);
 
         if (updErr) {
-          return { success: false, error: updErr.message };
+          return { success: false, error: updErr };
         }
 
         return { success: true, result: { folder_id: folderId } };

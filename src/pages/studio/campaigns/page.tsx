@@ -23,6 +23,7 @@ import {
   BellOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { AssetService, CampaignService } from "@/lib/easel-api";
 import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 
@@ -116,22 +117,14 @@ function CampaignsContent() {
       return;
     }
 
-    const { data: campaignsData } = await supabase
-      .from("studio_campaigns")
-      .select("*")
-      .eq("organization_id", organizationId)
-      .order("created_at", { ascending: false });
+    const { data: campaignsData } = await CampaignService.getCampaigns(organizationId);
 
-    const campaignsList = campaignsData || [];
-    setCampaigns(campaignsList);
+    const campaignsList = (campaignsData || []).sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+    setCampaigns(campaignsList as unknown as Campaign[]);
 
     // Fetch asset counts per campaign scoped to this org
     if (campaignsList.length > 0) {
-      const { data: assetsData } = await supabase
-        .from("studio_assets")
-        .select("campaign_id, id")
-        .eq("organization_id", organizationId)
-        .not("campaign_id", "is", null);
+      const { data: assetsData } = await AssetService.getAssets(organizationId);
 
       const counts: Record<number, number> = {};
       campaignsList.forEach((c) => (counts[c.id] = 0));

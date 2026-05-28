@@ -24,6 +24,7 @@ import {
 import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { supabase } from "@/lib/supabase";
+import { ProfileService } from "@/lib/easel-api";
 
 interface AuditLogEntry {
   id: number;
@@ -289,11 +290,7 @@ export default function AssetActivityLog({
       if (actorId === "anonymous") return "Anonymous";
 
       try {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name, display_name, email")
-          .eq("id", actorId)
-          .maybeSingle();
+        const { data: profile } = await ProfileService.getProfile(actorId);
 
         if (profile) {
           const name =

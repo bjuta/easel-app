@@ -21,6 +21,10 @@ export { SupportService } from "./support";
 export { ChecklistService } from "./checklist";
 export { DisciplineService } from "./disciplines";
 export { PaymentService } from "./payments";
+export { PerformanceService } from "./performance";
+export { TeamCapacityService } from "./team-capacity";
+export { ScheduledJobsService } from "./scheduled-jobs";
+export { WorkflowService } from "./workflow";
 
 export type {
   EaselOrganization,

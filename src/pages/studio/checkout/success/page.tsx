@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { ProfileService } from "@/lib/easel-api";
 import ConfettiCelebration from "@/components/feature/ConfettiCelebration";
 
 interface OrderDetails {
@@ -118,11 +119,7 @@ export default function CheckoutSuccessPage() {
         // Refresh profile subscription state
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          await supabase
-            .from("profiles")
-            .select("plan, plan_status")
-            .eq("id", user.id)
-            .maybeSingle();
+          await ProfileService.getProfile(user.id);
         }
 
         setStatus("success");

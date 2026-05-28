@@ -102,7 +102,7 @@ Return ONLY a JSON object matching this exact shape:
 
 // ── Schema Registry ────────────────────────────────────────────────
 
-const schemaRegistry: Record<string, z.ZodSchema> = {
+const schemaRegistry: Record<string, z.ZodObject<z.ZodRawShape>> = {
   campaign_plan: campaignPlanOutputSchema,
   source_pack_enrichment: sourcePackEnrichmentOutputSchema,
   specimen_extraction: specimenExtractionOutputSchema,
@@ -208,7 +208,7 @@ export async function runAiJob(
     await createAiArtifact({
       organizationId,
       aiJobId: jobId,
-      artifactType: jobType === 'image_generation' ? 'image' : 'suggestion',
+      artifactType: 'suggestion',
       payloadJson: parsed,
       reviewStatus: 'needs_review',
       provenanceJson: {

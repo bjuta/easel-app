@@ -12,6 +12,7 @@ import {
   Info,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { ProfileService } from "@/lib/easel-api";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { humanizeAction, actionIcon, severityColor, type AuditAction, type AuditSeverity, type AuditResourceType } from "@/lib/auditLog";
 
@@ -172,14 +173,11 @@ export function EnterpriseAuditLogPanel({ limit = 100 }: { limit?: number }) {
     const uids = [...new Set((data ?? []).map((e) => e.actor_id).filter(Boolean))];
     let profileMap: Record<string, string> = {};
     if (uids.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, full_name, display_name")
-        .in("id", uids);
+      const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
       profileMap = Object.fromEntries(
-        (profiles ?? []).map((p) => [
-          p.id,
-          p.display_name || p.full_name || "User",
+        profiles.filter((result) => result.data).map((result) => [
+          result.data!.id,
+          result.data!.display_name || result.data!.full_name || "User",
         ])
       );
     }

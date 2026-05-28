@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useSiteLogo } from "@/hooks/useCMS";
-import { OrganizationService } from "@/lib/easel-api";
+import { AssetService, OrganizationService, ProfileService } from "@/lib/easel-api";
 
 interface OnboardingStep {
   id: number;
@@ -117,17 +117,14 @@ export default function OnboardingPage() {
       return;
     }
 
-    await supabase.from("profiles").upsert(
-      {
-        id: user.id,
-        display_name:
-          (user.user_metadata?.full_name as string) ||
-          user.email?.split("@")[0] ||
-          "",
-        full_name: (user.user_metadata?.full_name as string) || "",
-      },
-      { onConflict: "id" }
-    );
+    await ProfileService.updateProfile({
+      id: user.id,
+      display_name:
+        (user.user_metadata?.full_name as string) ||
+        user.email?.split("@")[0] ||
+        "",
+      full_name: (user.user_metadata?.full_name as string) || "",
+    });
 
     // Organizations are HTTP-only — use OrganizationService, never supabase.from("studio_organizations")
     const slug = orgName
@@ -204,25 +201,23 @@ export default function OnboardingPage() {
       return;
     }
 
-    const { error: assetError } = await supabase.from("studio_assets").insert([
-      {
-        organization_id: orgId,
-        title: template.headline,
-        entity_type: template.entityType,
-        template_family: template.templateFamily,
-        color_mode: template.colorMode,
-        approval_status: "draft",
-        quality_status: "strong",
-        copy_headline: template.headline,
-        copy_subline: template.subline,
-        format: template.templateFamily,
-        updated_at: new Date().toISOString(),
-      },
-    ]);
+    const { error: assetError } = await AssetService.createAsset({
+      organization_id: orgId,
+      title: template.headline,
+      entity_type: template.entityType,
+      template_family: template.templateFamily,
+      color_mode: template.colorMode,
+      approval_status: "draft",
+      quality_status: "strong",
+      copy_headline: template.headline,
+      copy_subline: template.subline,
+      format: template.templateFamily,
+      updated_at: new Date().toISOString(),
+    });
 
     if (assetError) {
       setLoading(false);
-      setError(assetError.message);
+      setError(assetError);
       return;
     }
 

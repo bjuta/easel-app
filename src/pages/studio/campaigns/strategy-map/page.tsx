@@ -23,6 +23,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { AssetService } from "@/lib/easel-api";
 
 interface StrategyNode {
   id: number;
@@ -300,7 +301,8 @@ export default function StrategyMap() {
       };
     });
 
-    const { error } = await supabase.from("studio_assets").insert(assets);
+    const results = await Promise.all(assets.map((asset) => AssetService.createAsset(asset as unknown as { organization_id: number | string; title: string })));
+    const error = results.find((result) => result.error)?.error;
 
     if (error) {
       setGenerating(false);

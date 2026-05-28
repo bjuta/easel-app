@@ -21,20 +21,23 @@ export const AssetService = {
     options: {
       limit?: number;
       pipelineStage?: PipelineStage;
-      campaignId?: number | string;
+      campaignId?: number | string | null;
       folderId?: number | string;
+      unassigned?: boolean;
     } = {}
   ): Promise<ApiListResult<EaselAsset>> {
     try {
       const qs = new URLSearchParams();
       qs.append("organizationId", String(orgId));
       if (options.limit) qs.append("limit", String(options.limit));
+      if (options.campaignId) qs.append("campaignId", String(options.campaignId));
       const result = await apiFetch<ApiListResult<EaselAsset>>(
         `/v1/assets?${qs.toString()}`
       );
       let data = result.data || [];
       if (options.pipelineStage) data = data.filter((asset) => asset.pipeline_stage === options.pipelineStage);
-      if (options.campaignId) data = data.filter((asset) => asset.campaign_id === options.campaignId);
+      if (options.campaignId) data = data.filter((asset) => String(asset.campaign_id) === String(options.campaignId));
+      if (options.unassigned) data = data.filter((asset) => asset.campaign_id == null);
       if (options.folderId) data = data.filter((asset) => (asset as EaselAsset & { folder_id?: number }).folder_id === options.folderId);
       if (options.limit) data = data.slice(0, options.limit);
       return { ...result, data };
@@ -51,13 +54,9 @@ export const AssetService = {
     }
   },
 
-  async createAsset(data: {
+  async createAsset(data: Partial<EaselAsset> & {
     organization_id: number | string;
     title: string;
-    format?: string;
-    campaign_id?: number | string;
-    template_family?: string;
-    pipeline_stage?: PipelineStage;
   }): Promise<ApiResult<EaselAsset>> {
     try {
       return await apiFetch<ApiResult<EaselAsset>>("/v1/assets", { method: "POST", body: data });
@@ -88,6 +87,30 @@ export const AssetService = {
     }
   },
 
+  async updateAssetStatus(
+    assetId: number | string,
+    data: { approval_status?: ApprovalStatus | string; pipeline_stage?: PipelineStage | string; quality_status?: string; status?: string }
+  ): Promise<ApiResult<EaselAsset>> {
+    try {
+      return await apiFetch<ApiResult<EaselAsset>>(`/v1/assets/${encodeURIComponent(String(assetId))}/status`, {
+        method: "PATCH",
+        body: data,
+      });
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
+
+  async incrementVersion(assetId: number | string): Promise<ApiResult<EaselAsset>> {
+    try {
+      return await apiFetch<ApiResult<EaselAsset>>(`/v1/assets/${encodeURIComponent(String(assetId))}/version`, {
+        method: "POST",
+      });
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
+
   async moveToPipelineStage(
     assetId: number | string,
     stage: PipelineStage
@@ -105,7 +128,7 @@ export const AssetService = {
     if (status === "approved") {
       payload.pipeline_stage = "approved";
     }
-    return this.updateAsset(assetId, payload as Partial<EaselAsset>);
+    return this.updateAssetStatus(assetId, payload as { approval_status: ApprovalStatus; pipeline_stage?: PipelineStage });
   },
 
   // === Asset Versions ===

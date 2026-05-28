@@ -98,7 +98,7 @@ export default function AISuggestionReviewPanel({
                 {artifact.artifactType.replace("_", " ")}
               </span>
               <span className="text-[10px] font-inter text-metadata-grey">
-                {artifact.provenanceJson?.provider ?? "unknown"} / {artifact.provenanceJson?.model ?? "default"}
+                {String(artifact.provenanceJson?.provider ?? "unknown")} / {String(artifact.provenanceJson?.model ?? "default")}
               </span>
             </div>
             <span
