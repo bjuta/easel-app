@@ -19,7 +19,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         ? "dark"
         : "light";
     }
-    return "dark";
+    // Server-side or initial render — default to light to avoid dark flash
+    return "light";
   });
 
   useEffect(() => {

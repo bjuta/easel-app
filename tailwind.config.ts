@@ -72,4 +72,15 @@ export default {
       },
     },
     plugins: [],
+    safelist: [
+      // Dynamic color classes used in runtime string construction
+      { pattern: /^(bg|text|border|ring)-(wk|easel|ink|soft|paper|metadata|deep|soft-grey|metadata-grey)/ },
+      { pattern: /^(bg|text|border)-(wk-green|wk-ink|wk-softBlack|wk-charcoal|wk-paper|wk-softGrey|wk-metaGrey|wk-rust|wk-line)/ },
+      // z-index values used in mobile overlays
+      'z-[90]', 'z-[95]', 'z-[100]',
+      // Transition classes
+      'transition-[margin-left]',
+      // Dynamic rotate/translate used in animations
+      'rotate-180', '-rotate-90',
+    ],
   }

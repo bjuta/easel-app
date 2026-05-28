@@ -1,62 +1,105 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, LayoutTemplate, Users, Megaphone, Palette, ImageUp, X, ChevronRight, Sparkles } from "lucide-react";
+import { Building2, CheckCircle2, Radio, Sparkles } from "lucide-react";
+import { easelClient } from "@/lib/easel-api";
+import { OrganizationService } from "@/lib/easel-api";
 
-interface OrgChecklistState {
-  exploreTemplates: boolean;
-  inviteMember: boolean;
-  createCampaign: boolean;
-  setupBrand: boolean;
-  uploadAssets: boolean;
-  dismissed: boolean;
+interface ChecklistItem {
+  label: string;
+  done: boolean;
+  path: string;
+  icon: React.ElementType;
 }
 
-function defaultState(): OrgChecklistState {
-  return { exploreTemplates:false, inviteMember:false, createCampaign:false, setupBrand:false, uploadAssets:false, dismissed:false };
-}
-
-export default function OnboardingChecklist({ orgId, orgName, memberCount }: { orgId:number; orgName:string; memberCount:number }) {
-  const [state, setState] = useState<OrgChecklistState>(defaultState());
+export default function OnboardingChecklist({
+  orgId,
+  orgName,
+  memberCount,
+}: {
+  orgId: number;
+  orgName: string;
+  memberCount: number;
+}) {
+  const [items, setItems] = useState<ChecklistItem[]>([
+    { label: "Create organization", done: true, path: "#", icon: Building2 },
+    { label: "Connect source", done: false, path: "/studio/brand-sources", icon: Radio },
+    { label: "Build first asset", done: false, path: "/studio/editor", icon: Sparkles },
+  ]);
   const [loading, setLoading] = useState(true);
-  const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`easel_org_checklist_${orgId}`);
-      const parsed = raw ? JSON.parse(raw) as Partial<OrgChecklistState> : {};
-      setState({ ...defaultState(), ...parsed, inviteMember: parsed.inviteMember ?? memberCount > 1 });
-    } catch {
-      setState(defaultState());
-    } finally {
+    async function check() {
+      setLoading(true);
+      const { count: sourceCount } = await easelClient.list<{ id: number }>(
+        "studio_connectors",
+        { eq: { organization_id: orgId }, limit: 1 }
+      );
+      const { count: assetCount } = await easelClient.list<{ id: number }>(
+        "studio_assets",
+        { eq: { organization_id: orgId }, limit: 1 }
+      );
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.label === "Connect source") {
+            return { ...item, done: (sourceCount || 0) > 0 };
+          }
+          if (item.label === "Build first asset") {
+            return { ...item, done: (assetCount || 0) > 0 };
+          }
+          return item;
+        })
+      );
       setLoading(false);
     }
-  }, [orgId, memberCount]);
-
-  const persist = useCallback((next: OrgChecklistState) => {
-    setState(next);
-    try { localStorage.setItem(`easel_org_checklist_${orgId}`, JSON.stringify(next)); } catch {}
+    check();
   }, [orgId]);
 
-  const completion = useMemo(() => {
-    const done = [state.exploreTemplates, state.inviteMember, state.createCampaign, state.setupBrand, state.uploadAssets].filter(Boolean).length;
-    return Math.round((done/5)*100);
-  }, [state]);
+  const doneCount = items.filter((i) => i.done).length;
+  const pct = Math.round((doneCount / items.length) * 100);
 
-  if (loading || state.dismissed || completion === 100) return null;
+  if (doneCount === items.length) {
+    return null;
+  }
 
-  const items = [
-    { key:'exploreTemplates', label:'Explore templates', icon:LayoutTemplate, link:'/studio/templates' },
-    { key:'inviteMember', label:'Invite team member', icon:Users, link:'/studio/organizations' },
-    { key:'createCampaign', label:'Create campaign', icon:Megaphone, link:'/studio/campaigns' },
-    { key:'setupBrand', label:'Set up brand', icon:Palette, link:'/studio/brand-config' },
-    { key:'uploadAssets', label:'Upload assets', icon:ImageUp, link:'/studio/assets' },
-  ] as const;
-
-  return <div className="mb-6 border border-soft-grey rounded-lg bg-white">
-    <div className="p-4 flex items-center justify-between">
-      <div><p className="text-sm font-medium">Onboarding · {orgName}</p><p className="text-xs text-metadata-grey">{completion}% complete</p></div>
-      <div className="flex gap-2"><button onClick={() => setIsCollapsed(!isCollapsed)}><ChevronRight className={`w-4 h-4 ${isCollapsed ? '' : 'rotate-90'}`} /></button><button onClick={() => persist({ ...state, dismissed:true })}><X className="w-4 h-4" /></button></div>
+  return (
+    <div className="mb-6 bg-white rounded-lg border border-soft-grey p-4">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <h3 className="font-garamond text-lg font-semibold text-ink-black">{orgName}</h3>
+          <p className="text-xs text-metadata-grey font-inter">
+            {memberCount} member{memberCount !== 1 ? "s" : ""} · {doneCount} of {items.length} setup steps done
+          </p>
+        </div>
+        <span className="text-sm font-inter font-semibold text-easel-green">{pct}%</span>
+      </div>
+      <div className="w-full bg-soft-grey rounded-full h-1.5 mb-3">
+        <div className="bg-easel-green h-1.5 rounded-full transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="space-y-2">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              to={item.done ? "#" : item.path}
+              className={`flex items-center gap-3 p-2 rounded-md transition-colors ${
+                item.done ? "opacity-50" : "hover:bg-paper"
+              }`}
+            >
+              <div
+                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                  item.done ? "bg-easel-green text-white" : "bg-soft-grey/40 text-metadata-grey"
+                }`}
+              >
+                {item.done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Icon className="w-3 h-3" />}
+              </div>
+              <span className={`text-xs font-medium font-inter ${item.done ? "line-through text-metadata-grey" : "text-ink-black"}`}>
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
     </div>
-    {!isCollapsed && <div className="px-4 pb-4 space-y-2">{items.map((item)=>{const done=state[item.key]; const Icon=item.icon; return <Link key={item.key} to={item.link} className="flex items-center gap-2 text-sm"><span>{done ? <Check className="w-4 h-4 text-easel-green"/> : <Icon className="w-4 h-4 text-metadata-grey"/>}</span>{item.label}</Link>;})}</div>}
-  </div>;
+  );
 }

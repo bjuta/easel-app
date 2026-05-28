@@ -8,7 +8,11 @@ const effectiveUrl = supabaseUrl || "https://invalid-missing-url.supabase.co";
 const effectiveKey = supabaseAnonKey || "missing-key";
 
 export const supabase = createClient(effectiveUrl, effectiveKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    storageKey: "easel-auth",
+  },
 });
 
 // Detect preview mode and run a lightweight connectivity check

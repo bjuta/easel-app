@@ -110,7 +110,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex">
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 w-52 bg-white border-r border-soft-grey pt-16 pb-6 flex flex-col overflow-y-auto transition-transform duration-200 lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 w-52 bg-white border-r border-soft-grey pt-12 pb-6 flex flex-col overflow-y-auto transition-transform duration-200 lg:translate-x-0 ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
@@ -182,7 +182,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* Main content */}
-        <main className="flex-1 lg:ml-52 min-h-[calc(100vh-3.5rem)] pt-12 lg:pt-0">
+        <main className="flex-1 lg:ml-52 min-h-[calc(100vh-3rem)] pt-12 lg:pt-0">
           {/* Mobile toggle — replaced by sticky top bar, remove old one */}
           <div className="hidden lg:hidden px-4 pt-4">
             <button
