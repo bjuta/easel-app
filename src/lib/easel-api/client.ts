@@ -1,6 +1,10 @@
 import { supabase, checkDbReachable } from "@/lib/supabase";
 import type { ApiResult, ApiListResult } from "./types";
 
+// ═══════════════════════════════════════════════════════════════
+//  HARD BLOCK — All product tables must route through Easel API.
+//  No direct Supabase product-table access from the frontend.
+// ═══════════════════════════════════════════════════════════════
 const FRONTEND_SUPABASE_PRODUCT_TABLES = new Set([
   "profiles",
   "studio_connectors",
@@ -11,6 +15,74 @@ const FRONTEND_SUPABASE_PRODUCT_TABLES = new Set([
   "studio_onboarding_checklists",
   "studio_brand_configs",
   "studio_template_families",
+  "studio_templates",
+  "studio_campaigns",
+  "studio_campaign_belief_paths",
+  "studio_campaign_ctas",
+  "studio_campaign_strategy_nodes",
+  "studio_campaign_strategy_edges",
+  "studio_campaign_message_pillars",
+  "studio_campaign_message_rules",
+  "studio_source_packs",
+  "studio_source_assets",
+  "studio_source_entities",
+  "studio_source_claims",
+  "studio_dna_suggestions",
+  "studio_sync_runs",
+  "studio_readiness_dimensions",
+  "studio_brand_rulebooks",
+  "studio_brand_asset_packs",
+  "studio_asset_versions",
+  "studio_folders",
+  "studio_media_assets",
+  "studio_notification_settings",
+  "studio_notification_campaign_filters",
+  "studio_email_digest_queue",
+  "studio_workflow_rules",
+  "studio_workflow_executions",
+  "studio_scheduled_jobs",
+  "studio_content_calendar_events",
+  "studio_brief_requests",
+  "studio_format_variants",
+  "studio_plugins",
+  "studio_org_policies",
+  "studio_audit_log",
+  "studio_approval_requests",
+  "studio_approval_comments",
+  "studio_canvas_comments",
+  "studio_performance_metrics",
+  "studio_publish_connectors",
+  "studio_publish_logs",
+  "studio_analytics_events",
+  "admin_settings",
+  "admin_settings_audit",
+  "admin_notifications",
+  "admin_learning_loop",
+  "admin_rollout_phases",
+  "admin_library_versions",
+  "admin_specimens",
+  "admin_test_harness",
+  "admin_test_reviews",
+  "admin_test_shadow_diffs",
+  "admin_disciplines",
+  "admin_matrix_rows",
+  "admin_library_atoms",
+  "admin_golden_set_runs",
+  "cms_site_settings",
+  "cms_pages",
+  "cms_articles",
+  "cms_article_categories",
+  "support_tickets",
+  "support_avoided_tickets",
+  "payment_providers",
+  "product_categories",
+  "product_items",
+  "product_variants",
+  "product_skus",
+  "product_custom_fields",
+  "product_custom_values",
+  "order_headers",
+  "order_items",
 ]);
 
 const PRODUCT_TABLE_MESSAGE =
@@ -32,7 +104,8 @@ class EaselApiClient {
     id: number | string,
     columns = "*"
   ): Promise<ApiResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
+    if (this.isBlockedProductTable(table))
+      return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -56,7 +129,8 @@ class EaselApiClient {
       limit?: number;
     } = {}
   ): Promise<ApiListResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: [], error: null, count: 0 };
+    if (this.isBlockedProductTable(table))
+      return { data: [], error: null, count: 0 };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: [], error: "Database unreachable" };
 
@@ -86,7 +160,8 @@ class EaselApiClient {
     table: string,
     payload: Record<string, unknown> | Record<string, unknown>[]
   ): Promise<ApiResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
+    if (this.isBlockedProductTable(table))
+      return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -104,7 +179,8 @@ class EaselApiClient {
     table: string,
     payload: Record<string, unknown>[]
   ): Promise<ApiListResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: [], error: PRODUCT_TABLE_MESSAGE, count: 0 };
+    if (this.isBlockedProductTable(table))
+      return { data: [], error: PRODUCT_TABLE_MESSAGE, count: 0 };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: [], error: "Database unreachable" };
 
@@ -122,7 +198,8 @@ class EaselApiClient {
     id: number | string,
     payload: Record<string, unknown>
   ): Promise<ApiResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
+    if (this.isBlockedProductTable(table))
+      return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -142,7 +219,8 @@ class EaselApiClient {
     eq: Record<string, string | number | boolean | null>,
     payload: Record<string, unknown>
   ): Promise<ApiResult<T>> {
-    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
+    if (this.isBlockedProductTable(table))
+      return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 
@@ -164,7 +242,8 @@ class EaselApiClient {
     table: string,
     id: number | string
   ): Promise<ApiResult<null>> {
-    if (this.isBlockedProductTable(table)) return { data: null, error: PRODUCT_TABLE_MESSAGE };
+    if (this.isBlockedProductTable(table))
+      return { data: null, error: PRODUCT_TABLE_MESSAGE };
     const reachable = await this.ensureDb();
     if (!reachable) return { data: null, error: "Database unreachable" };
 

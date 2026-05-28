@@ -1,4 +1,4 @@
-import { easelClient } from "./client";
+import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 
 export interface EaselProfileExtended {
@@ -14,57 +14,47 @@ export interface EaselProfileExtended {
   updated_at: string;
 }
 
+function safeError(err: unknown): string {
+  return err instanceof Error ? err.message : "Network request failed";
+}
+
 export const ProfileService = {
   async getProfile(userId?: string): Promise<ApiResult<EaselProfileExtended>> {
-    const uid = userId || (await easelClient.getCurrentUserId());
-    if (!uid) return { data: null, error: "Not authenticated" };
-
-    return easelClient.get<EaselProfileExtended>("profiles", uid);
+    try {
+      const uid = userId || "me";
+      return await apiFetch<ApiResult<EaselProfileExtended>>(`/v1/profiles/${uid}`);
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateProfile(
     data: Partial<EaselProfileExtended>
   ): Promise<ApiResult<EaselProfileExtended>> {
-    const uid = await easelClient.getCurrentUserId();
-    if (!uid) return { data: null, error: "Not authenticated" };
-
-    return easelClient.update<EaselProfileExtended>(
-      "profiles",
-      uid,
-      data as Record<string, unknown>
-    );
+    try {
+      const result = await apiFetch<ApiResult<EaselProfileExtended>>(
+        "/v1/me",
+        { method: "PATCH", body: data }
+      );
+      return result;
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async completeOnboarding(): Promise<ApiResult<EaselProfileExtended>> {
-    const uid = await easelClient.getCurrentUserId();
-    if (!uid) return { data: null, error: "Not authenticated" };
-
-    return easelClient.update<EaselProfileExtended>("profiles", uid, {
-      onboarding_completed: true,
-    });
+    return this.updateProfile({ onboarding_completed: true });
   },
 
   async getMembersForOrg(
-    orgId: number
+    orgId: string | number
   ): Promise<ApiListResult<{ user_id: string; email: string; full_name: string | null; avatar_url: string | null }>> {
-    const { data, error } = await easelClient.list<{
-      user_id: string;
-      email: string;
-      profiles: { full_name: string | null; avatar_url: string | null } | null;
-    }>("studio_organization_members", {
-      eq: { organization_id: orgId },
-    });
-
-    if (error) return { data: [], error };
-
-    return {
-      data: (data || []).map((m) => ({
-        user_id: m.user_id,
-        email: m.email,
-        full_name: m.profiles?.full_name || null,
-        avatar_url: m.profiles?.avatar_url || null,
-      })),
-      error: null,
-    };
+    try {
+      return await apiFetch<ApiListResult<{ user_id: string; email: string; full_name: string | null; avatar_url: string | null }>>(
+        `/v1/organizations/${encodeURIComponent(String(orgId))}/members`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 };

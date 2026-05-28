@@ -16,7 +16,6 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
     timestamp: new Date().toISOString()
   }));
 
-
   app.get('/v1/me', async (request, reply) => {
     if (!request.user?.userId) {
       reply.code(401);

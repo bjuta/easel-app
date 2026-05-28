@@ -8,7 +8,10 @@ export async function registerCors(app: FastifyInstance): Promise<void> {
       // Server-to-server requests and health checks may not send Origin.
       if (!origin) return cb(null, true);
       const isLocalWildcard = appEnv.NODE_ENV === 'development' && appEnv.allowedOrigins.includes('*');
-      const isAllowed = isLocalWildcard || appEnv.allowedOrigins.includes(origin);
+      // Support GitHub Codespaces preview origins: https://*.app.github.dev
+      const isCodespaces = /^https:\/\/[a-zA-Z0-9-]+-[0-9]+-[a-zA-Z0-9]+\.app\.github\.dev$/.test(origin) ||
+        /^https:\/\/.*\.preview\.app\.github\.dev$/.test(origin);
+      const isAllowed = isLocalWildcard || appEnv.allowedOrigins.includes(origin) || isCodespaces;
       return cb(isAllowed ? null : new Error('Origin not allowed by CORS'), isAllowed);
     },
     credentials: true,

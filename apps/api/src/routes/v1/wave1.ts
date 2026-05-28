@@ -33,14 +33,6 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
       .sort((a, b) => Number(templateFamilyValue(a, 'sort_order', a.sortOrder ?? 0)) - Number(templateFamilyValue(b, 'sort_order', b.sortOrder ?? 0)));
   };
 
-  const listTemplateFamilies = async (req: FastifyRequest, reply: FastifyReply) => {
-    const q = listQuerySchema.safeParse(req.query);
-    if (!q.success) return listFailure(reply, q.error.message);
-
-    const filtered = await activeTemplateFamilies(q.data);
-    return listSuccess(reply, filtered, filtered.length);
-  };
-
   const toMatchedTemplate = (family: BasicEntity) => {
     const composition = String(templateFamilyValue(family, 'composition_type', family.compositionType ?? 'default'));
     const entityType = String(templateFamilyValue(family, 'entity_type', family.entityType ?? 'universal'));
@@ -107,6 +99,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     });
   };
 
+  // ── Organizations ──
   app.get('/v1/organizations', async (req, reply) => {
     const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
     if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401);
@@ -128,22 +121,116 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     return singleSuccess(reply, created);
   });
   app.get('/v1/organizations/:id', async (req, reply) => { const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400); const item = await repos.organizations.get(p.data.id); if (!item) return singleFailure(reply, '/v1/organizations record not found.'); if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401); if (!isProductAdmin(req.user) && !(await hasOrganizationAccess(req.user.userId, p.data.id))) return singleFailure(reply, 'Forbidden.', 403); return singleSuccess(reply, item); });
+  app.patch('/v1/organizations/:id', async (req, reply) => { const p = idParamSchema.safeParse(req.params); const b = orgBodySchema.partial().safeParse(req.body); if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400); if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401); if (!isProductAdmin(req.user) && !(await hasOrganizationAccess(req.user.userId, p.data.id))) return singleFailure(reply, 'Forbidden.', 403); const item = await repos.organizations.update(p.data.id, b.data); return item ? singleSuccess(reply, item) : singleFailure(reply, 'Organization not found.'); });
+
+  // ── Organization Members ──
+  app.get('/v1/organizations/:id/members', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return listFailure(reply, p.error.message);
+    if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401);
+    if (!isProductAdmin(req.user) && !(await hasOrganizationAccess(req.user.userId, p.data.id))) return singleFailure(reply, 'Forbidden.', 403);
+
+    const pool = (await import('../../db/client.js')).getDbClient();
+    if (pool) {
+      try {
+        const rows = await pool.query(
+          `select id, user_id as "userId", user_email as "userEmail", organization_id as "organizationId", role, status, metadata, created_at as "createdAt", updated_at as "updatedAt" from organization_memberships where organization_id = $1`,
+          [p.data.id]
+        );
+        return listSuccess(reply, rows.rows, rows.rowCount ?? 0);
+      } catch (err) {
+        return listFailure(reply, (err as Error).message);
+      }
+    }
+    return listSuccess(reply, [], 0);
+  });
+
+  // ── Organization Invites ──
+  app.get('/v1/organizations/:id/invites', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return listFailure(reply, p.error.message);
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+    const { data, count } = await repos.orgInvites.list({ ...q.data, organizationId: p.data.id });
+    return listSuccess(reply, data, count);
+  });
+  app.post('/v1/organizations/:id/invites', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    const b = basicBodySchema.safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const created = await repos.orgInvites.create({ ...b.data, organizationId: p.data.id });
+    return singleSuccess(reply, created);
+  });
+
+  // ── Onboarding Checklists ──
+  registerCrud('/v1/onboarding-checklists', repos.onboardingChecklists, basicBodySchema);
+
+  // ── Brands ──
   registerCrud('/v1/brands', repos.brands, brandBodySchema);
+  app.get('/v1/brands/rulebook', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return singleFailure(reply, q.error.message, 400);
+    const { data } = await repos.brandRulebooks.list(q.data);
+    return singleSuccess(reply, data[0] ?? null);
+  });
+  app.post('/v1/brands/rulebook', async (req, reply) => {
+    const b = basicBodySchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+    const created = await repos.brandRulebooks.create(b.data);
+    return singleSuccess(reply, created);
+  });
+  app.patch('/v1/brands/rulebook', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    const b = basicBodySchema.partial().safeParse(req.body);
+    if (!q.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const { data } = await repos.brandRulebooks.list(q.data);
+    const existing = data[0];
+    if (existing) {
+      const updated = await repos.brandRulebooks.update(existing.id, b.data);
+      return updated ? singleSuccess(reply, updated) : singleFailure(reply, 'Rulebook not found.');
+    }
+    const created = await repos.brandRulebooks.create(b.data);
+    return singleSuccess(reply, created);
+  });
+  app.get('/v1/brands/config', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return singleFailure(reply, q.error.message, 400);
+    const { data } = await repos.brandConfigs.list(q.data);
+    return singleSuccess(reply, data[0] ?? null);
+  });
+  app.patch('/v1/brands/config', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    const b = basicBodySchema.partial().safeParse(req.body);
+    if (!q.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const { data } = await repos.brandConfigs.list(q.data);
+    const existing = data[0];
+    if (existing) {
+      const updated = await repos.brandConfigs.update(existing.id, b.data);
+      return updated ? singleSuccess(reply, updated) : singleFailure(reply, 'Brand config not found.');
+    }
+    const created = await repos.brandConfigs.create(b.data);
+    return singleSuccess(reply, created);
+  });
+  app.get('/v1/brands/performance-insights', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+    const { data, count } = await repos.performanceMetrics.list(q.data);
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Assets ──
   registerCrud('/v1/assets', repos.assets, basicBodySchema, {
     delete: async (id, reply) => {
       const asset = await repos.assets.get(id);
       if (!asset) return singleFailure(reply, 'Asset not found.');
-
       if (asset.storageKey) {
         const storage = getStorageService();
         if (storage) await storage.deleteObject(String(asset.storageKey)).catch(() => undefined);
       }
-
       const updated = await repos.assets.update(id, { status: 'deleted', deletedAt: new Date().toISOString() });
       return updated ? mutationSuccess(reply) : singleFailure(reply, 'Asset not found.');
     },
   });
-  registerCrud('/v1/design-schools', repos.designSchools, basicBodySchema);
 
   app.post('/v1/assets/upload-url', async (req, reply) => {
     await cleanupPendingUploads();
@@ -178,24 +265,29 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     const asset = await repos.assets.update(p.data.id, { width: b.data.width ?? null, height: b.data.height ?? null, status: 'uploaded', metadata: b.data.metadata ?? {} });
     return asset ? singleSuccess(reply, asset) : singleFailure(reply, 'Asset not found.');
   });
+
+  // ── Asset Folders ──
   registerCrud('/v1/assets/folders', repos.assetFolders, basicBodySchema);
 
-  registerCrud('/v1/brand-sources/connectors', repos.connectors, basicBodySchema);
-  registerCrud('/v1/brand-sources/source-packs', repos.sourcePacks, basicBodySchema);
-  app.post('/v1/brand-sources/source-packs/:id/duplicate', async (req, reply) => {
-    const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
-    const source = await repos.sourcePacks.get(p.data.id); if (!source) return singleFailure(reply, 'Source pack not found.');
-    const { id: _ignored, ...rest } = source; const created = await repos.sourcePacks.create({ ...(rest as Record<string, unknown>) });
-    return singleSuccess(reply, created);
-  });
-  app.get('/v1/brand-sources/source-packs/:id/assets', async (req, reply) => {
-    const p = idParamSchema.safeParse(req.params); if (!p.success) return listFailure(reply, p.error.message, 400);
-    const { data } = await repos.assets.list({});
-    return listSuccess(reply, data.filter((a) => a.sourcePackId === p.data.id));
-  });
-  app.get('/v1/brand-sources/dna-suggestions', async (_req, reply) => listSuccess(reply, []));
-  app.get('/v1/brand-sources/connectors/:id/sync-runs', async (_req, reply) => listSuccess(reply, []));
-  app.get('/v1/brand-sources/readiness-dimensions', async (_req, reply) => listSuccess(reply, []));
+  // ── Asset Versions ──
+  registerCrud('/v1/assets/versions', repos.assetVersions, basicBodySchema);
+
+  // ── Media Assets ──
+  registerCrud('/v1/media-assets', repos.mediaAssets, basicBodySchema);
+
+  // ── Asset Packs ──
+  registerCrud('/v1/asset-packs', repos.assetPacks, basicBodySchema);
+
+  // ── Design Schools ──
+  registerCrud('/v1/design-schools', repos.designSchools, basicBodySchema);
+
+  // ── Template Families ──
+  const listTemplateFamilies = async (req: FastifyRequest, reply: FastifyReply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+    const filtered = await activeTemplateFamilies(q.data);
+    return listSuccess(reply, filtered, filtered.length);
+  };
 
   app.get('/v1/templates/families', listTemplateFamilies);
   app.get('/v1/template-families', listTemplateFamilies);
@@ -214,6 +306,10 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     return listSuccess(reply, matched, matched.length);
   });
 
+  // ── Templates ──
+  registerCrud('/v1/templates', repos.templates, basicBodySchema);
+
+  // ── Specimens ──
   app.get('/v1/specimens', async (req, reply) => {
     const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
     const { data, count } = await repos.specimens.list(q.data); return listSuccess(reply, data, count);
@@ -221,5 +317,175 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
   app.get('/v1/specimens/:id', async (req, reply) => {
     const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
     const item = await repos.specimens.get(p.data.id); return item ? singleSuccess(reply, item) : singleFailure(reply, 'Specimen not found.');
+  });
+
+  // ── Campaigns ──
+  registerCrud('/v1/campaigns', repos.campaigns, basicBodySchema);
+  app.patch('/v1/campaigns/:id/brief', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    const b = basicBodySchema.partial().safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, 'Invalid request.', 400);
+    const item = await repos.campaigns.update(p.data.id, b.data);
+    return item ? singleSuccess(reply, item) : singleFailure(reply, 'Campaign not found.');
+  });
+  app.get('/v1/campaigns/:id/brief', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+    const item = await repos.campaigns.get(p.data.id);
+    return item ? singleSuccess(reply, item) : singleFailure(reply, 'Campaign not found.');
+  });
+
+  // ── Campaign Belief Paths ──
+  registerCrud('/v1/campaigns/:campaignId/belief-paths', repos.campaignBeliefPaths, basicBodySchema);
+
+  // ── Campaign CTAs ──
+  registerCrud('/v1/campaigns/:campaignId/ctas', repos.campaignCTAs, basicBodySchema);
+
+  // ── Campaign Strategy Nodes ──
+  registerCrud('/v1/campaigns/:campaignId/strategy-nodes', repos.campaignStrategyNodes, basicBodySchema);
+
+  // ── Campaign Strategy Edges ──
+  registerCrud('/v1/campaigns/:campaignId/strategy-edges', repos.campaignStrategyEdges, basicBodySchema);
+
+  // ── Campaign Message Pillars ──
+  registerCrud('/v1/campaigns/:campaignId/message-pillars', repos.campaignMessagePillars, basicBodySchema);
+
+  // ── Campaign Message Rules ──
+  registerCrud('/v1/campaigns/:campaignId/message-rules', repos.campaignMessageRules, basicBodySchema);
+
+  // ── Brand Sources / Connectors ──
+  registerCrud('/v1/brand-sources/connectors', repos.studioConnectors, basicBodySchema);
+  registerCrud('/v1/brand-sources/source-packs', repos.studioSourcePacks, basicBodySchema);
+  app.post('/v1/brand-sources/source-packs/:id/duplicate', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400);
+    const source = await repos.studioSourcePacks.get(p.data.id); if (!source) return singleFailure(reply, 'Source pack not found.');
+    const { id: _ignored, ...rest } = source; const created = await repos.studioSourcePacks.create({ ...(rest as Record<string, unknown>) });
+    return singleSuccess(reply, created);
+  });
+  app.get('/v1/brand-sources/source-packs/:id/assets', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params); if (!p.success) return listFailure(reply, p.error.message, 400);
+    const { data } = await repos.sourceAssets.list({});
+    return listSuccess(reply, data.filter((a) => a.sourcePackId === p.data.id));
+  });
+  app.get('/v1/brand-sources/dna-suggestions', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+    const { data, count } = await repos.dnaSuggestions.list(q.data);
+    return listSuccess(reply, data, count);
+  });
+  app.get('/v1/brand-sources/connectors/:id/sync-runs', async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return listFailure(reply, p.error.message, 400);
+    const { data, count } = await repos.syncRuns.list({});
+    return listSuccess(reply, data.filter((r) => r.connectorId === p.data.id), count);
+  });
+  app.get('/v1/brand-sources/readiness-dimensions', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+    const { data, count } = await repos.readinessDimensions.list(q.data);
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Source Assets, Entities, Claims ──
+  registerCrud('/v1/source-assets', repos.sourceAssets, basicBodySchema);
+  registerCrud('/v1/source-entities', repos.sourceEntities, basicBodySchema);
+  registerCrud('/v1/source-claims', repos.sourceClaims, basicBodySchema);
+
+  // ── Notifications ──
+  registerCrud('/v1/notifications', repos.notifications, basicBodySchema);
+  registerCrud('/v1/notification-settings', repos.notificationSettings, basicBodySchema);
+  registerCrud('/v1/email-digest-queue', repos.emailDigestQueue, basicBodySchema);
+
+  // ── Workflow ──
+  registerCrud('/v1/workflow-rules', repos.workflowRules, basicBodySchema);
+  registerCrud('/v1/workflow-executions', repos.workflowExecutions, basicBodySchema);
+  registerCrud('/v1/scheduled-jobs', repos.scheduledJobs, basicBodySchema);
+
+  // ── Content ──
+  registerCrud('/v1/content-calendar-events', repos.contentCalendarEvents, basicBodySchema);
+  registerCrud('/v1/brief-requests', repos.briefRequests, basicBodySchema);
+  registerCrud('/v1/format-variants', repos.formatVariants, basicBodySchema);
+  registerCrud('/v1/plugins', repos.plugins, basicBodySchema);
+  registerCrud('/v1/org-policies', repos.orgPolicies, basicBodySchema);
+  registerCrud('/v1/audit-log', repos.auditLog, basicBodySchema);
+
+  // ── Approvals ──
+  registerCrud('/v1/approval-requests', repos.approvalRequests, basicBodySchema);
+  registerCrud('/v1/approval-comments', repos.approvalComments, basicBodySchema);
+  registerCrud('/v1/canvas-comments', repos.canvasComments, basicBodySchema);
+
+  // ── Analytics ──
+  registerCrud('/v1/performance-metrics', repos.performanceMetrics, basicBodySchema);
+  registerCrud('/v1/publish-connectors', repos.publishConnectors, basicBodySchema);
+  registerCrud('/v1/publish-logs', repos.publishLogs, basicBodySchema);
+  registerCrud('/v1/analytics-events', repos.analyticsEvents, basicBodySchema);
+
+  // ── Admin ──
+  registerCrud('/v1/admin/settings', repos.adminSettings, basicBodySchema);
+  registerCrud('/v1/admin/settings-audit', repos.adminSettingsAudit, basicBodySchema);
+  registerCrud('/v1/admin/notifications', repos.adminNotifications, basicBodySchema);
+  registerCrud('/v1/admin/learning-loop', repos.adminLearningLoop, basicBodySchema);
+  registerCrud('/v1/admin/rollout-phases', repos.adminRolloutPhases, basicBodySchema);
+  registerCrud('/v1/admin/library-versions', repos.adminLibraryVersions, basicBodySchema);
+  registerCrud('/v1/admin/specimens', repos.adminSpecimens, basicBodySchema);
+  registerCrud('/v1/admin/test-harness', repos.adminTestHarness, basicBodySchema);
+  registerCrud('/v1/admin/test-reviews', repos.adminTestReviews, basicBodySchema);
+  registerCrud('/v1/admin/test-shadow-diffs', repos.adminTestShadowDiffs, basicBodySchema);
+  registerCrud('/v1/admin/disciplines', repos.adminDisciplines, basicBodySchema);
+  registerCrud('/v1/admin/matrix-rows', repos.adminMatrixRows, basicBodySchema);
+  registerCrud('/v1/admin/library-atoms', repos.adminLibraryAtoms, basicBodySchema);
+  registerCrud('/v1/admin/golden-set-runs', repos.adminGoldenSetRuns, basicBodySchema);
+
+  // ── Admin dashboard stats ──
+  app.get('/v1/admin/dashboard-stats', async (req, reply) => {
+    if (!req.user || !isProductAdmin(req.user)) {
+      reply.code(403);
+      return { data: null, error: 'Forbidden.', requestId: req.requestId };
+    }
+    const [{ data: orgs }, { data: assets }, { data: campaigns }, { data: specs }] = await Promise.all([
+      repos.organizations.list({}),
+      repos.assets.list({}),
+      repos.campaigns.list({}),
+      repos.adminSpecimens.list({}),
+    ]);
+    return {
+      data: {
+        total_orgs: orgs.length,
+        total_assets: assets.length,
+        total_campaigns: campaigns.length,
+        approved_specimens: specs.filter((s) => s.status === 'approved').length,
+        pending_specimens: specs.filter((s) => s.status === 'needs_review').length,
+      },
+      error: null,
+      requestId: req.requestId,
+    };
+  });
+
+  // ── CMS ──
+  registerCrud('/v1/cms/site-settings', repos.cmsSiteSettings, basicBodySchema);
+  registerCrud('/v1/cms/pages', repos.cmsPages, basicBodySchema);
+  registerCrud('/v1/cms/articles', repos.cmsArticles, basicBodySchema);
+  registerCrud('/v1/cms/article-categories', repos.cmsArticleCategories, basicBodySchema);
+
+  // ── Support ──
+  registerCrud('/v1/support/tickets', repos.supportTickets, basicBodySchema);
+  registerCrud('/v1/support/avoided-tickets', repos.supportAvoidedTickets, basicBodySchema);
+
+  // ── Payments ──
+  registerCrud('/v1/payment-providers', repos.paymentProviders, basicBodySchema);
+
+  // ── Profiles ──
+  registerCrud('/v1/profiles', repos.profiles, basicBodySchema);
+
+  // ── Jobs ──
+  app.post('/v1/jobs/source-sync', async (req, reply) => {
+    const b = basicBodySchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+    return singleSuccess(reply, { id: randomUUID(), type: 'source_sync', status: 'queued', progress: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+  });
+  app.post('/v1/jobs/dna-suggestions', async (req, reply) => {
+    const b = basicBodySchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+    return singleSuccess(reply, { id: randomUUID(), type: 'template', status: 'queued', progress: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   });
 }

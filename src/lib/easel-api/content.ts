@@ -1,9 +1,9 @@
-import { easelClient } from "./client";
+import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 
 export interface CMSSiteSettings {
-  id: number;
-  organization_id: number;
+  id: string | number;
+  organization_id: string | number;
   site_name: string;
   site_description: string | null;
   primary_color: string | null;
@@ -15,8 +15,8 @@ export interface CMSSiteSettings {
 }
 
 export interface CMSPage {
-  id: number;
-  organization_id: number;
+  id: string | number;
+  organization_id: string | number;
   title: string;
   slug: string;
   content: Record<string, unknown>;
@@ -28,12 +28,12 @@ export interface CMSPage {
 }
 
 export interface CMSArticle {
-  id: number;
+  id: string | number;
   title: string;
   slug: string;
   content: string;
   excerpt: string | null;
-  category_id: number | null;
+  category_id: string | number | null;
   status: string;
   featured_image: string | null;
   created_at: string;
@@ -41,26 +41,26 @@ export interface CMSArticle {
 }
 
 export interface CMSArticleCategory {
-  id: number;
+  id: string | number;
   name: string;
   slug: string;
   created_at: string;
 }
 
 export interface ContentCalendarEvent {
-  id: number;
-  organization_id: number;
+  id: string | number;
+  organization_id: string | number;
   title: string;
   description: string | null;
   event_date: string;
-  asset_id: number | null;
+  asset_id: string | number | null;
   status: string;
   created_at: string;
 }
 
 export interface BriefRequest {
-  id: number;
-  organization_id: number;
+  id: string | number;
+  organization_id: string | number;
   requester_id: string;
   title: string;
   description: string | null;
@@ -72,215 +72,283 @@ export interface BriefRequest {
   updated_at: string;
 }
 
+function safeError(err: unknown): string {
+  return err instanceof Error ? err.message : "Network request failed";
+}
+
 export const ContentService = {
   // === CMS Site Settings ===
 
   async getSiteSettings(
-    orgId: number
+    orgId: string | number
   ): Promise<ApiResult<CMSSiteSettings>> {
-    const { data } = await easelClient.list<CMSSiteSettings>(
-      "cms_site_settings",
-      { eq: { organization_id: orgId }, limit: 1 }
-    );
-    return { data: data[0] || null, error: null };
+    try {
+      const result = await apiFetch<ApiListResult<CMSSiteSettings>>(
+        `/v1/cms/site-settings?organizationId=${encodeURIComponent(String(orgId))}`
+      );
+      return { data: result.data?.[0] || null, error: result.error };
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateSiteSettings(
-    orgId: number,
+    orgId: string | number,
     data: Partial<CMSSiteSettings>
   ): Promise<ApiResult<CMSSiteSettings>> {
-    const { data: existing } = await easelClient.list<CMSSiteSettings>(
-      "cms_site_settings",
-      { eq: { organization_id: orgId }, limit: 1 }
-    );
-
-    if (existing[0]) {
-      return easelClient.update<CMSSiteSettings>(
-        "cms_site_settings",
-        existing[0].id,
-        data as Record<string, unknown>
+    try {
+      const result = await apiFetch<ApiListResult<CMSSiteSettings>>(
+        `/v1/cms/site-settings?organizationId=${encodeURIComponent(String(orgId))}`
       );
+      const existing = result.data?.[0];
+      if (existing) {
+        return await apiFetch<ApiResult<CMSSiteSettings>>(
+          `/v1/cms/site-settings/${encodeURIComponent(String(existing.id))}`,
+          { method: "PATCH", body: data }
+        );
+      }
+      return await apiFetch<ApiResult<CMSSiteSettings>>(
+        "/v1/cms/site-settings",
+        { method: "POST", body: { ...data, organization_id: orgId } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.create<CMSSiteSettings>("cms_site_settings", {
-      ...data,
-      organization_id: orgId,
-    });
   },
 
   // === CMS Pages ===
 
   async getPages(
-    orgId: number
+    orgId: string | number
   ): Promise<ApiListResult<CMSPage>> {
-    return easelClient.list<CMSPage>("cms_pages", {
-      eq: { organization_id: orgId },
-      orderColumn: "updated_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<CMSPage>>(
+        `/v1/cms/pages?organizationId=${encodeURIComponent(String(orgId))}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getPage(
-    pageId: number
+    pageId: string | number
   ): Promise<ApiResult<CMSPage>> {
-    return easelClient.get<CMSPage>("cms_pages", pageId);
+    try {
+      return await apiFetch<ApiResult<CMSPage>>(
+        `/v1/cms/pages/${encodeURIComponent(String(pageId))}`
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async createPage(data: {
-    organization_id: number;
+    organization_id: string | number;
     title: string;
     slug: string;
     content?: Record<string, unknown>;
   }): Promise<ApiResult<CMSPage>> {
-    return easelClient.create<CMSPage>("cms_pages", {
-      ...data,
-      content: data.content || {},
-      status: "draft",
-    });
+    try {
+      return await apiFetch<ApiResult<CMSPage>>(
+        "/v1/cms/pages",
+        { method: "POST", body: { ...data, content: data.content || {}, status: "draft" } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updatePage(
-    pageId: number,
+    pageId: string | number,
     data: Partial<CMSPage>
   ): Promise<ApiResult<CMSPage>> {
-    return easelClient.update<CMSPage>(
-      "cms_pages",
-      pageId,
-      data as Record<string, unknown>
-    );
+    try {
+      return await apiFetch<ApiResult<CMSPage>>(
+        `/v1/cms/pages/${encodeURIComponent(String(pageId))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
-  async deletePage(pageId: number): Promise<ApiResult<null>> {
-    return easelClient.delete("cms_pages", pageId);
+  async deletePage(pageId: string | number): Promise<ApiResult<null>> {
+    try {
+      return await apiFetch<ApiResult<null>>(
+        `/v1/cms/pages/${encodeURIComponent(String(pageId))}`,
+        { method: "DELETE" }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === CMS Articles ===
 
   async getArticles(
-    categoryId?: number
+    categoryId?: string | number
   ): Promise<ApiListResult<CMSArticle>> {
-    const eq: Record<string, string | number | boolean | null> = {
-      status: "published",
-    };
-    if (categoryId) eq.category_id = categoryId;
-
-    return easelClient.list<CMSArticle>("cms_articles", {
-      eq,
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      const qs = new URLSearchParams();
+      qs.append("status", "published");
+      if (categoryId) qs.append("category_id", String(categoryId));
+      return await apiFetch<ApiListResult<CMSArticle>>(
+        `/v1/cms/articles?${qs.toString()}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getArticle(
     slug: string
   ): Promise<ApiResult<CMSArticle>> {
-    const { data } = await easelClient.list<CMSArticle>("cms_articles", {
-      eq: { slug, status: "published" },
-      limit: 1,
-    });
-    return { data: data[0] || null, error: null };
+    try {
+      const result = await apiFetch<ApiListResult<CMSArticle>>(
+        `/v1/cms/articles?slug=${encodeURIComponent(slug)}&status=published`
+      );
+      return { data: result.data?.[0] || null, error: result.error };
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async getArticleCategories(): Promise<ApiListResult<CMSArticleCategory>> {
-    return easelClient.list<CMSArticleCategory>("cms_article_categories", {
-      orderColumn: "name",
-      orderAscending: true,
-    });
+    try {
+      return await apiFetch<ApiListResult<CMSArticleCategory>>("/v1/cms/article-categories");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Content Calendar ===
 
   async getCalendarEvents(
-    orgId: number
+    orgId: string | number
   ): Promise<ApiListResult<ContentCalendarEvent>> {
-    return easelClient.list<ContentCalendarEvent>(
-      "studio_content_calendar_events",
-      {
-        eq: { organization_id: orgId },
-        orderColumn: "event_date",
-        orderAscending: true,
-      }
-    );
+    try {
+      return await apiFetch<ApiListResult<ContentCalendarEvent>>(
+        `/v1/content-calendar-events?organizationId=${encodeURIComponent(String(orgId))}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async createCalendarEvent(data: {
-    organization_id: number;
+    organization_id: string | number;
     title: string;
     event_date: string;
     description?: string;
-    asset_id?: number;
+    asset_id?: string | number;
   }): Promise<ApiResult<ContentCalendarEvent>> {
-    return easelClient.create<ContentCalendarEvent>(
-      "studio_content_calendar_events",
-      {
-        ...data,
-        description: data.description || null,
-        asset_id: data.asset_id || null,
-        status: "scheduled",
-      }
-    );
+    try {
+      return await apiFetch<ApiResult<ContentCalendarEvent>>(
+        "/v1/content-calendar-events",
+        {
+          method: "POST",
+          body: {
+            ...data,
+            description: data.description || null,
+            asset_id: data.asset_id || null,
+            status: "scheduled",
+          },
+        }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateCalendarEvent(
-    id: number,
+    id: string | number,
     data: Partial<ContentCalendarEvent>
   ): Promise<ApiResult<ContentCalendarEvent>> {
-    return easelClient.update<ContentCalendarEvent>(
-      "studio_content_calendar_events",
-      id,
-      data as Record<string, unknown>
-    );
+    try {
+      return await apiFetch<ApiResult<ContentCalendarEvent>>(
+        `/v1/content-calendar-events/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
-  async deleteCalendarEvent(id: number): Promise<ApiResult<null>> {
-    return easelClient.delete("studio_content_calendar_events", id);
+  async deleteCalendarEvent(id: string | number): Promise<ApiResult<null>> {
+    try {
+      return await apiFetch<ApiResult<null>>(
+        `/v1/content-calendar-events/${encodeURIComponent(String(id))}`,
+        { method: "DELETE" }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Brief Requests ===
 
   async getBriefRequests(
-    orgId: number
+    orgId: string | number
   ): Promise<ApiListResult<BriefRequest>> {
-    return easelClient.list<BriefRequest>("studio_brief_requests", {
-      eq: { organization_id: orgId },
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<BriefRequest>>(
+        `/v1/brief-requests?organizationId=${encodeURIComponent(String(orgId))}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getBriefRequest(
-    id: number
+    id: string | number
   ): Promise<ApiResult<BriefRequest>> {
-    return easelClient.get<BriefRequest>("studio_brief_requests", id);
+    try {
+      return await apiFetch<ApiResult<BriefRequest>>(
+        `/v1/brief-requests/${encodeURIComponent(String(id))}`
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async createBriefRequest(data: {
-    organization_id: number;
+    organization_id: string | number;
     title: string;
     description?: string;
     priority?: string;
     requested_formats?: string[];
     due_date?: string;
   }): Promise<ApiResult<BriefRequest>> {
-    const uid = await easelClient.getCurrentUserId();
-    return easelClient.create<BriefRequest>("studio_brief_requests", {
-      ...data,
-      requester_id: uid,
-      priority: data.priority || "medium",
-      requested_formats: data.requested_formats || [],
-      due_date: data.due_date || null,
-      status: "pending",
-    });
+    try {
+      return await apiFetch<ApiResult<BriefRequest>>(
+        "/v1/brief-requests",
+        {
+          method: "POST",
+          body: {
+            ...data,
+            priority: data.priority || "medium",
+            requested_formats: data.requested_formats || [],
+            due_date: data.due_date || null,
+            status: "pending",
+          },
+        }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateBriefRequest(
-    id: number,
+    id: string | number,
     data: Partial<BriefRequest>
   ): Promise<ApiResult<BriefRequest>> {
-    return easelClient.update<BriefRequest>(
-      "studio_brief_requests",
-      id,
-      data as Record<string, unknown>
-    );
+    try {
+      return await apiFetch<ApiResult<BriefRequest>>(
+        `/v1/brief-requests/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 };

@@ -5,86 +5,40 @@ export const easelApiConfig = {
   isHttpTransport: true,
   isSupabaseTransport: false,
 
-  // Per-service transport flags — "http" to route to external API, default "supabase"
-  organizationsTransport:
-    import.meta.env.VITE_EASEL_ORGANIZATIONS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isOrganizationsHttp: true, // FORCED: Organizations must always use HTTP API, never Supabase
+  // All services are forced to HTTP — no Supabase product-table access.
+  organizationsTransport: "http",
+  isOrganizationsHttp: true,
   brandsTransport: "http",
   isBrandsHttp: true,
   brandSourcesTransport: "http",
   isBrandSourcesHttp: true,
   assetsTransport: "http",
   isAssetsHttp: true,
-  designSchoolsTransport:
-    import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isDesignSchoolsHttp:
-    (import.meta.env.VITE_EASEL_DESIGN_SCHOOLS_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
+  designSchoolsTransport: "http",
+  isDesignSchoolsHttp: true,
   templatesTransport: "http",
   isTemplatesHttp: true,
-  enableOfflineTemplateFallback:
-    import.meta.env.VITE_ENABLE_OFFLINE_TEMPLATE_FALLBACK === "true",
-  specimensTransport:
-    import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isSpecimensHttp:
-    (import.meta.env.VITE_EASEL_SPECIMENS_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
+  enableOfflineTemplateFallback: false,
+  specimensTransport: "http",
+  isSpecimensHttp: true,
   campaignsTransport: "http",
   isCampaignsHttp: true,
-  generationJobsTransport:
-    import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isGenerationJobsHttp:
-    (import.meta.env.VITE_EASEL_GENERATION_JOBS_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
-  reviewQueueTransport:
-    import.meta.env.VITE_EASEL_REVIEW_QUEUE_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isReviewQueueHttp:
-    (import.meta.env.VITE_EASEL_REVIEW_QUEUE_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
-  exportsTransport:
-    import.meta.env.VITE_EASEL_EXPORTS_TRANSPORT ||
-    import.meta.env.VITE_EASEL_API_TRANSPORT ||
-    "supabase",
-  isExportsHttp:
-    (import.meta.env.VITE_EASEL_EXPORTS_TRANSPORT ||
-      import.meta.env.VITE_EASEL_API_TRANSPORT ||
-      "supabase") === "http",
-  exportRenderingTransport:
-    import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local",
-  isExportRenderingHttp:
-    (import.meta.env.VITE_EASEL_EXPORT_RENDERING_TRANSPORT || "local") === "http",
-  sourceSyncJobsTransport:
-    import.meta.env.VITE_EASEL_SOURCE_SYNC_JOBS_TRANSPORT || "legacy",
-  isSourceSyncJobsHttp:
-    (import.meta.env.VITE_EASEL_SOURCE_SYNC_JOBS_TRANSPORT || "legacy") === "http",
-  dnaJobsTransport:
-    import.meta.env.VITE_EASEL_DNA_JOBS_TRANSPORT || "legacy",
-  isDnaJobsHttp:
-    (import.meta.env.VITE_EASEL_DNA_JOBS_TRANSPORT || "legacy") === "http",
-  specimenBatchJobsTransport:
-    import.meta.env.VITE_EASEL_SPECIMEN_BATCH_JOBS_TRANSPORT || "legacy",
-  isSpecimenBatchJobsHttp:
-    (import.meta.env.VITE_EASEL_SPECIMEN_BATCH_JOBS_TRANSPORT || "legacy") === "http",
-  campaignGenerationJobsTransport:
-    import.meta.env.VITE_EASEL_CAMPAIGN_GENERATION_JOBS_TRANSPORT || "legacy",
-  isCampaignGenerationJobsHttp:
-    (import.meta.env.VITE_EASEL_CAMPAIGN_GENERATION_JOBS_TRANSPORT || "legacy") === "http",
-  artworkGenerationJobsTransport:
-    import.meta.env.VITE_EASEL_ARTWORK_GENERATION_JOBS_TRANSPORT || "legacy",
-  isArtworkGenerationJobsHttp:
-    (import.meta.env.VITE_EASEL_ARTWORK_GENERATION_JOBS_TRANSPORT || "legacy") === "http",
+  generationJobsTransport: "http",
+  isGenerationJobsHttp: true,
+  reviewQueueTransport: "http",
+  isReviewQueueHttp: true,
+  exportsTransport: "http",
+  isExportsHttp: true,
+  exportRenderingTransport: "http",
+  isExportRenderingHttp: true,
+  sourceSyncJobsTransport: "http",
+  isSourceSyncJobsHttp: true,
+  dnaJobsTransport: "http",
+  isDnaJobsHttp: true,
+  specimenBatchJobsTransport: "http",
+  isSpecimenBatchJobsHttp: true,
+  campaignGenerationJobsTransport: "http",
+  isCampaignGenerationJobsHttp: true,
+  artworkGenerationJobsTransport: "http",
+  isArtworkGenerationJobsHttp: true,
 };

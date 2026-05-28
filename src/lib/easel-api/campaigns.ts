@@ -1,5 +1,3 @@
-import { easelClient } from "./client";
-import { easelApiConfig } from "./config";
 import { apiFetch } from "./http";
 import type {
   EaselCampaign,
@@ -8,113 +6,86 @@ import type {
   ApiListResult,
 } from "./types";
 
+function safeError(err: unknown): string {
+  return err instanceof Error ? err.message : "Network request failed";
+}
+
 export const CampaignService = {
   // === Campaigns ===
 
   async getCampaigns(
-    orgId: number
+    orgId: number | string
   ): Promise<ApiListResult<EaselCampaign>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        return await apiFetch<ApiListResult<EaselCampaign>>(
-          `/v1/campaigns?organizationId=${orgId}`
-        );
-      } catch {
-        return { data: [], error: "Could not load campaigns.", count: 0 };
-      }
+    try {
+      return await apiFetch<ApiListResult<EaselCampaign>>(
+        `/v1/campaigns?organizationId=${encodeURIComponent(String(orgId))}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
     }
-
-    return easelClient.list<EaselCampaign>("studio_campaigns", {
-      eq: { organization_id: orgId },
-      orderColumn: "updated_at",
-      orderAscending: false,
-    });
   },
 
   async getCampaign(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiResult<EaselCampaign>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        return await apiFetch<ApiResult<EaselCampaign>>(`/v1/campaigns/${campaignId}`);
-      } catch {
-        return { data: null, error: "Could not load campaign." };
-      }
+    try {
+      return await apiFetch<ApiResult<EaselCampaign>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}`
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.get<EaselCampaign>("studio_campaigns", campaignId);
   },
 
   async createCampaign(data: {
-    organization_id: number;
+    organization_id: number | string;
     name: string;
     description?: string;
     status?: string;
   }): Promise<ApiResult<EaselCampaign>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        return await apiFetch<ApiResult<EaselCampaign>>("/v1/campaigns", {
-          method: "POST",
-          body: {
-            ...data,
-            status: data.status || "draft",
-            brief_approval_status: "draft",
-          },
-        });
-      } catch {
-        return { data: null, error: "Could not save campaign." };
-      }
+    try {
+      return await apiFetch<ApiResult<EaselCampaign>>("/v1/campaigns", {
+        method: "POST",
+        body: {
+          ...data,
+          status: data.status || "draft",
+          brief_approval_status: "draft",
+        },
+      });
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.create<EaselCampaign>("studio_campaigns", {
-      ...data,
-      status: data.status || "draft",
-      brief_approval_status: "draft",
-    });
   },
 
   async updateCampaign(
-    campaignId: number,
+    campaignId: number | string,
     data: Partial<EaselCampaign>
   ): Promise<ApiResult<EaselCampaign>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        return await apiFetch<ApiResult<EaselCampaign>>(`/v1/campaigns/${campaignId}`, {
-          method: "PATCH",
-          body: data,
-        });
-      } catch {
-        return { data: null, error: "Could not save campaign." };
-      }
+    try {
+      return await apiFetch<ApiResult<EaselCampaign>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.update<EaselCampaign>(
-      "studio_campaigns",
-      campaignId,
-      data as Record<string, unknown>
-    );
   },
 
-  async deleteCampaign(campaignId: number): Promise<ApiResult<null>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        const result = await apiFetch<ApiResult<{ success: boolean }>>(
-          `/v1/campaigns/${campaignId}`,
-          { method: "DELETE" }
-        );
-        return { data: result.data ? null : null, error: result.error };
-      } catch {
-        return { data: null, error: "Could not delete campaign." };
-      }
+  async deleteCampaign(campaignId: number | string): Promise<ApiResult<null>> {
+    try {
+      return await apiFetch<ApiResult<null>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}`,
+        { method: "DELETE" }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.delete("studio_campaigns", campaignId);
   },
 
   // === Brief ===
 
   async updateCampaignBrief(
-    campaignId: number,
+    campaignId: number | string,
     briefData: {
       objective?: string;
       target_audience?: string;
@@ -130,122 +101,131 @@ export const CampaignService = {
       output_families?: Record<string, unknown>[];
     }
   ): Promise<ApiResult<EaselCampaign>> {
-    if (easelApiConfig.isCampaignsHttp) {
-      try {
-        return await apiFetch<ApiResult<EaselCampaign>>(`/v1/campaigns/${campaignId}/brief`, {
-          method: "PATCH",
-          body: briefData,
-        });
-      } catch {
-        return { data: null, error: "Could not update campaign brief." };
-      }
+    try {
+      return await apiFetch<ApiResult<EaselCampaign>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/brief`,
+        { method: "PATCH", body: briefData }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
     }
-
-    return easelClient.update<EaselCampaign>(
-      "studio_campaigns",
-      campaignId,
-      briefData as Record<string, unknown>
-    );
   },
 
   async approveBrief(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiResult<EaselCampaign>> {
-    return easelClient.update<EaselCampaign>(
-      "studio_campaigns",
-      campaignId,
-      { brief_approval_status: "approved" }
-    );
+    return this.updateCampaign(campaignId, { brief_approval_status: "approved" });
   },
 
   async requestBriefRevision(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiResult<EaselCampaign>> {
-    return easelClient.update<EaselCampaign>(
-      "studio_campaigns",
-      campaignId,
-      { brief_approval_status: "needs_revision" }
-    );
+    return this.updateCampaign(campaignId, { brief_approval_status: "needs_revision" });
   },
 
   // === Campaign Assets ===
 
   async getCampaignAssets(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<EaselAsset>> {
-    return easelClient.list<EaselAsset>("studio_assets", {
-      eq: { campaign_id: campaignId },
-      orderColumn: "updated_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<EaselAsset>>(
+        `/v1/assets?campaignId=${encodeURIComponent(String(campaignId))}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async addAssetToCampaign(
-    assetId: number,
-    campaignId: number
+    assetId: number | string,
+    campaignId: number | string
   ): Promise<ApiResult<EaselAsset>> {
-    return easelClient.update<EaselAsset>("studio_assets", assetId, {
-      campaign_id: campaignId,
-    });
+    try {
+      return await apiFetch<ApiResult<EaselAsset>>(
+        `/v1/assets/${encodeURIComponent(String(assetId))}`,
+        { method: "PATCH", body: { campaign_id: campaignId } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Belief Paths ===
 
   async getBeliefPaths(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_belief_paths", {
-      eq: { campaign_id: campaignId },
-      orderColumn: "sort_order",
-      orderAscending: true,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/belief-paths`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getCTAs(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_ctas", {
-      eq: { campaign_id: campaignId },
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/ctas`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Strategy Graph ===
 
   async getStrategyNodes(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_strategy_nodes", {
-      eq: { campaign_id: campaignId },
-      orderColumn: "sort_order",
-      orderAscending: true,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/strategy-nodes`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getStrategyEdges(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_strategy_edges", {
-      eq: { campaign_id: campaignId },
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/strategy-edges`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Message Architecture ===
 
   async getMessagePillars(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_message_pillars", {
-      eq: { campaign_id: campaignId },
-      orderColumn: "sort_order",
-      orderAscending: true,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/message-pillars`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getMessageRules(
-    campaignId: number
+    campaignId: number | string
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_campaign_message_rules", {
-      eq: { campaign_id: campaignId },
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/campaigns/${encodeURIComponent(String(campaignId))}/message-rules`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 };

@@ -6,7 +6,7 @@ import {
   pendingSyncCount,
   type SyncQueueItem,
 } from "@/lib/idbDraftCache";
-import { supabase } from "@/lib/supabase";
+import { AssetService } from "@/lib/easel-api";
 
 export interface OfflineState {
   isOnline: boolean;
@@ -128,18 +128,15 @@ async function replaySyncItem(item: SyncQueueItem): Promise<void> {
     const assetId = payload.id as number | undefined;
 
     if (assetId) {
-      const { error } = await supabase
-        .from("studio_assets")
-        .update(assetData)
-        .eq("id", assetId);
-      if (error) throw new Error(error.message);
+      const { error } = await AssetService.updateAsset(assetId, assetData as never);
+      if (error) throw new Error(error);
     } else {
-      const { error } = await supabase.from("studio_assets").insert([assetData]);
-      if (error) throw new Error(error.message);
+      const { error } = await AssetService.createAsset(assetData as Parameters<typeof AssetService.createAsset>[0]);
+      if (error) throw new Error(error);
     }
   } else if (type === "delete") {
     const assetId = payload.id as number;
-    const { error } = await supabase.from("studio_assets").delete().eq("id", assetId);
-    if (error) throw new Error(error.message);
+    const { error } = await AssetService.deleteAsset(assetId);
+    if (error) throw new Error(error);
   }
 }

@@ -1,9 +1,9 @@
-import { easelClient } from "./client";
+import { apiFetch } from "./http";
 import { OrganizationService } from "./organizations";
 import type { ApiResult, ApiListResult } from "./types";
 
 export interface AdminSettings {
-  id: number;
+  id: string | number;
   key: string;
   value: Record<string, unknown> | string;
   category: string;
@@ -12,7 +12,7 @@ export interface AdminSettings {
 }
 
 export interface AdminRolloutPhase {
-  id: number;
+  id: string | number;
   name: string;
   description: string | null;
   status: string;
@@ -23,7 +23,7 @@ export interface AdminRolloutPhase {
 }
 
 export interface AdminLearningLoop {
-  id: number;
+  id: string | number;
   title: string;
   insight: string;
   source: string;
@@ -33,7 +33,7 @@ export interface AdminLearningLoop {
 }
 
 export interface AdminLibraryVersion {
-  id: number;
+  id: string | number;
   name: string;
   status: string;
   notes: string | null;
@@ -41,18 +41,22 @@ export interface AdminLibraryVersion {
 }
 
 export interface AdminGoldenSetRun {
-  id: number;
+  id: string | number;
   status: string;
   results: Record<string, unknown> | null;
   created_at: string;
 }
 
 export interface AdminTestHarness {
-  id: number;
+  id: string | number;
   test_type: string;
   status: string;
   results: Record<string, unknown> | null;
   created_at: string;
+}
+
+function safeError(err: unknown): string {
+  return err instanceof Error ? err.message : "Network request failed";
 }
 
 export const AdminService = {
@@ -61,67 +65,85 @@ export const AdminService = {
   async getSettings(
     category?: string
   ): Promise<ApiListResult<AdminSettings>> {
-    const eq: Record<string, string | number | boolean | null> = {};
-    if (category) eq.category = category;
-    return easelClient.list<AdminSettings>("admin_settings", { eq });
+    try {
+      const qs = category ? `?category=${encodeURIComponent(category)}` : "";
+      return await apiFetch<ApiListResult<AdminSettings>>(`/v1/admin/settings${qs}`);
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getSetting(
     key: string
   ): Promise<ApiResult<AdminSettings>> {
-    const { data } = await easelClient.list<AdminSettings>("admin_settings", {
-      eq: { key },
-      limit: 1,
-    });
-    return { data: data[0] || null, error: null };
+    try {
+      const result = await apiFetch<ApiListResult<AdminSettings>>(
+        `/v1/admin/settings?key=${encodeURIComponent(key)}`
+      );
+      return { data: result.data?.[0] || null, error: result.error };
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateSetting(
-    id: number,
+    id: string | number,
     value: Record<string, unknown> | string
   ): Promise<ApiResult<AdminSettings>> {
-    return easelClient.update<AdminSettings>("admin_settings", id, {
-      value: typeof value === "string" ? value : JSON.stringify(value),
-    });
+    try {
+      return await apiFetch<ApiResult<AdminSettings>>(
+        `/v1/admin/settings/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: { value: typeof value === "string" ? value : JSON.stringify(value) } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async getAuditLog(
     limit = 100
   ): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("admin_settings_audit", {
-      orderColumn: "created_at",
-      orderAscending: false,
-      limit,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `/v1/admin/settings-audit?limit=${limit}`
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Rollout Phases ===
 
   async getRolloutPhases(): Promise<ApiListResult<AdminRolloutPhase>> {
-    return easelClient.list<AdminRolloutPhase>("admin_rollout_phases", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<AdminRolloutPhase>>("/v1/admin/rollout-phases");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async updateRolloutPhase(
-    id: number,
+    id: string | number,
     data: Partial<AdminRolloutPhase>
   ): Promise<ApiResult<AdminRolloutPhase>> {
-    return easelClient.update<AdminRolloutPhase>(
-      "admin_rollout_phases",
-      id,
-      data as Record<string, unknown>
-    );
+    try {
+      return await apiFetch<ApiResult<AdminRolloutPhase>>(
+        `/v1/admin/rollout-phases/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Learning Loop ===
 
   async getLearningLoops(): Promise<ApiListResult<AdminLearningLoop>> {
-    return easelClient.list<AdminLearningLoop>("admin_learning_loop", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<AdminLearningLoop>>("/v1/admin/learning-loop");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async createLearningLoop(data: {
@@ -130,121 +152,131 @@ export const AdminService = {
     source: string;
     priority?: string;
   }): Promise<ApiResult<AdminLearningLoop>> {
-    return easelClient.create<AdminLearningLoop>("admin_learning_loop", {
-      ...data,
-      priority: data.priority || "medium",
-      status: "open",
-    });
+    try {
+      return await apiFetch<ApiResult<AdminLearningLoop>>(
+        "/v1/admin/learning-loop",
+        { method: "POST", body: { ...data, priority: data.priority || "medium", status: "open" } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   async updateLearningLoop(
-    id: number,
+    id: string | number,
     data: Partial<AdminLearningLoop>
   ): Promise<ApiResult<AdminLearningLoop>> {
-    return easelClient.update<AdminLearningLoop>(
-      "admin_learning_loop",
-      id,
-      data as Record<string, unknown>
-    );
+    try {
+      return await apiFetch<ApiResult<AdminLearningLoop>>(
+        `/v1/admin/learning-loop/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: data }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Library Versions ===
 
   async getLibraryVersions(): Promise<ApiListResult<AdminLibraryVersion>> {
-    return easelClient.list<AdminLibraryVersion>("admin_library_versions", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<AdminLibraryVersion>>("/v1/admin/library-versions");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async createLibraryVersion(data: {
     name: string;
     notes?: string;
   }): Promise<ApiResult<AdminLibraryVersion>> {
-    return easelClient.create<AdminLibraryVersion>("admin_library_versions", {
-      ...data,
-      status: "draft",
-    });
+    try {
+      return await apiFetch<ApiResult<AdminLibraryVersion>>(
+        "/v1/admin/library-versions",
+        { method: "POST", body: { ...data, status: "draft" } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Golden Set ===
 
   async getGoldenSetRuns(): Promise<ApiListResult<AdminGoldenSetRun>> {
-    return easelClient.list<AdminGoldenSetRun>("admin_golden_set_runs", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<AdminGoldenSetRun>>("/v1/admin/golden-set-runs");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async triggerGoldenSetRun(): Promise<ApiResult<AdminGoldenSetRun>> {
-    return easelClient.invokeFunction("run-golden-set", {});
+    try {
+      return await apiFetch<ApiResult<AdminGoldenSetRun>>(
+        "/v1/admin/golden-set-runs",
+        { method: "POST", body: { status: "running" } }
+      );
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
   },
 
   // === Test Harness ===
 
   async getTestHarnessRecords(): Promise<ApiListResult<AdminTestHarness>> {
-    return easelClient.list<AdminTestHarness>("admin_test_harness", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<AdminTestHarness>>("/v1/admin/test-harness");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   async getTestReviews(): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("admin_test_reviews", {
-      orderColumn: "created_at",
-      orderAscending: false,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>("/v1/admin/test-reviews");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Admin Notifications ===
 
   async getAdminNotifications(): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("admin_notifications", {
-      orderColumn: "created_at",
-      orderAscending: false,
-      limit: 50,
-    });
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>("/v1/admin/notifications");
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === System Readiness ===
 
   async getReadinessDimensions(): Promise<ApiListResult<Record<string, unknown>>> {
-    return easelClient.list("studio_readiness_dimensions", {});
+    try {
+      return await apiFetch<ApiListResult<Record<string, unknown>>>(
+        "/v1/brand-sources/readiness-dimensions"
+      );
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
   },
 
   // === Dashboard Stats ===
 
   async getDashboardStats(): Promise<ApiResult<Record<string, unknown>>> {
-    const [
-      orgsResult,
-      { count: assetCount },
-      { count: campaignCount },
-      { data: specs },
-    ] = await Promise.all([
-      OrganizationService.getOrganizations(),
-      easelClient.list("studio_assets", { columns: "id", limit: 1 }),
-      easelClient.list("studio_campaigns", { columns: "id", limit: 1 }),
-      easelClient.list("admin_specimens", {
-        columns: "status",
-        limit: 1000,
-      }),
-    ]);
-
-    const orgCount = orgsResult?.data?.length || 0;
-
-    return {
-      data: {
-        total_orgs: orgCount || 0,
-        total_assets: assetCount || 0,
-        total_campaigns: campaignCount || 0,
-        approved_specimens: (specs || []).filter(
-          (s) => (s as Record<string, unknown>).status === "approved"
-        ).length,
-        pending_specimens: (specs || []).filter(
-          (s) => (s as Record<string, unknown>).status === "needs_review"
-        ).length,
-      },
-      error: null,
-    };
+    try {
+      return await apiFetch<ApiResult<Record<string, unknown>>>("/v1/admin/dashboard-stats");
+    } catch (err) {
+      return {
+        data: {
+          total_orgs: 0,
+          total_assets: 0,
+          total_campaigns: 0,
+          approved_specimens: 0,
+          pending_specimens: 0,
+        },
+        error: safeError(err),
+      };
+    }
   },
 };
