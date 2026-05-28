@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import {
   CONTENT_TYPES,
   PRIMARY_INTENTS,
@@ -513,9 +513,5 @@ function TemplatePage() {
 }
 
 export default function TemplateDirectoryPage() {
-  return (
-    <BrandConfigProvider>
-      <TemplatePage />
-    </BrandConfigProvider>
-  );
+  return <TemplatePage />;
 }

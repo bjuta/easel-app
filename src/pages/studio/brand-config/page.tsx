@@ -15,10 +15,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import {
-  BrandConfigProvider,
-  useBrandConfig,
-} from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useBrandRulebook } from "@/hooks/useBrandRulebook";
 import { useBrandAutopilot } from "@/hooks/useBrandAutopilot";
 import RulebookEditor from "./components/RulebookEditor";
@@ -1137,9 +1134,5 @@ function BrandConfigForm() {
 }
 
 export default function BrandConfigPage() {
-  return (
-    <BrandConfigProvider>
-      <BrandConfigForm />
-    </BrandConfigProvider>
-  );
+  return <BrandConfigForm />;
 }

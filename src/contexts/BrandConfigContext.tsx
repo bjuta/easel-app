@@ -7,9 +7,9 @@ import {
   useCallback,
   useRef,
 } from "react";
-import { easelClient } from "@/lib/easel-api";
-import { OrganizationService, ContentService } from "@/lib/easel-api";
+import { OrganizationService } from "@/lib/easel-api";
 import { apiFetch } from "@/lib/easel-api/http";
+import { supabase } from "@/lib/supabase";
 
 export interface BrandConfig {
   brand_name: string;
@@ -35,6 +35,13 @@ export interface Organization {
   name: string;
   role: string;
 }
+
+type StudioMePayload = {
+  userId?: string;
+  email?: string | null;
+  memberships?: Array<{ organizationId: string | number; role: string }>;
+  activeOrganizationId?: string | number | null;
+};
 
 const DEFAULT_CONFIG: BrandConfig = {
   brand_name: "Easel",
@@ -92,6 +99,47 @@ const BrandConfigContext = createContext<BrandConfigContextValue>({
   user: null,
 });
 
+function storageKeyForUser(userId: string) {
+  return `studio_active_org:${userId}`;
+}
+
+function legacyStorageKey() {
+  return "studio_active_org";
+}
+
+function readPersistedOrganizationId(userId: string, me?: StudioMePayload | null): number | null {
+  const scoped = localStorage.getItem(storageKeyForUser(userId));
+  if (scoped) {
+    const parsed = Number(scoped);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  const legacy = localStorage.getItem(legacyStorageKey());
+  if (legacy) {
+    const parsed = Number(legacy);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  const serverPreference = me?.activeOrganizationId;
+  if (serverPreference != null && serverPreference !== "") {
+    const parsed = Number(serverPreference);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  return null;
+}
+
+function persistOrganizationId(userId: string | null, organizationId: number) {
+  if (!userId) return;
+  localStorage.setItem(storageKeyForUser(userId), String(organizationId));
+  localStorage.setItem(legacyStorageKey(), String(organizationId));
+}
+
+function clearPersistedOrganizationId(userId: string | null) {
+  if (userId) localStorage.removeItem(storageKeyForUser(userId));
+  localStorage.removeItem(legacyStorageKey());
+}
+
 export function BrandConfigProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<BrandConfig>(DEFAULT_CONFIG);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,20 +148,36 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<BrandConfigContextValue["user"]>(null);
 
   const orgsLoadingRef = useRef(false);
+  const userIdRef = useRef<string | null>(null);
 
   const loadOrgs = useCallback(async () => {
     if (orgsLoadingRef.current) return;
     orgsLoadingRef.current = true;
     try {
-      const currentUser = await easelClient.getCurrentUser();
-      setUser(currentUser ? { id: currentUser.id, email: currentUser.email || undefined, user_metadata: currentUser.user_metadata } : null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const currentUser = sessionData.session?.user ?? null;
+      userIdRef.current = currentUser?.id ?? null;
+      setUser(
+        currentUser
+          ? {
+              id: currentUser.id,
+              email: currentUser.email || undefined,
+              user_metadata: currentUser.user_metadata,
+            }
+          : null,
+      );
+
       if (!currentUser) {
         setOrganizations([]);
         setActiveOrgId(null);
+        clearPersistedOrganizationId(userIdRef.current);
         return;
       }
 
-      // Organizations are HTTP-only — use OrganizationService, not Supabase
+      const meResult = await apiFetch<{ data?: StudioMePayload | null }>("/v1/me");
+      const me = meResult.data ?? null;
+      const memberships = me?.memberships ?? [];
+
       const { data: orgsData, error: orgsError } = await OrganizationService.getOrganizations();
       if (orgsError || !orgsData) {
         setOrganizations([]);
@@ -121,28 +185,27 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
         return;
       }
 
-      const meResult = await apiFetch<{ data?: { memberships?: Array<{ organizationId: string; role: string }> } }>("/v1/me");
-      const memberships = meResult.data?.memberships ?? [];
-
       const orgs: Organization[] = orgsData.map((org) => ({
-        id: org.id,
+        id: Number(org.id),
         name: org.name,
         role: String(
-          memberships.find((m) => Number(m.organizationId) === org.id)?.role || "viewer"
+          memberships.find((m) => Number(m.organizationId) === Number(org.id))?.role || "viewer",
         ),
       }));
 
       setOrganizations(orgs);
 
-      const stored = localStorage.getItem("studio_active_org");
-      const storedId = stored ? parseInt(stored, 10) : null;
-      if (storedId && orgs.some((o) => o.id === storedId)) {
-        setActiveOrgId(storedId);
-      } else if (orgs.length === 1) {
-        setActiveOrgId(orgs[0].id);
-        localStorage.setItem("studio_active_org", String(orgs[0].id));
+      const persistedId = readPersistedOrganizationId(currentUser.id, me);
+      const allowedPersistedId = persistedId && orgs.some((o) => o.id === persistedId)
+        ? persistedId
+        : null;
+      const nextActiveOrgId = allowedPersistedId ?? (orgs.length === 1 ? orgs[0].id : null);
+
+      setActiveOrgId(nextActiveOrgId);
+      if (nextActiveOrgId) {
+        persistOrganizationId(currentUser.id, nextActiveOrgId);
       } else {
-        setActiveOrgId(null);
+        clearPersistedOrganizationId(currentUser.id);
       }
     } catch {
       setOrganizations([]);
@@ -152,66 +215,45 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     }
   }, []);
 
-  // Load organizations on mount
   useEffect(() => {
+    let mounted = true;
     async function init() {
       setIsLoading(true);
       await loadOrgs();
-      setIsLoading(false);
+      if (mounted) setIsLoading(false);
     }
     init();
+    return () => {
+      mounted = false;
+    };
   }, [loadOrgs]);
+
+  useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "SIGNED_OUT") {
+        void loadOrgs();
+      }
+    });
+    return () => authListener.subscription.unsubscribe();
+  }, [loadOrgs]);
+
+  useEffect(() => {
+    function handleStorage(e: StorageEvent) {
+      const currentUserId = userIdRef.current;
+      if (!currentUserId || e.key !== storageKeyForUser(currentUserId)) return;
+      const nextId = e.newValue ? Number(e.newValue) : null;
+      if (nextId && organizations.some((org) => org.id === nextId)) {
+        setActiveOrgId(nextId);
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [organizations]);
 
   // Brand config is temporarily local/default until Easel API endpoint exists.
   useEffect(() => {
     setConfig(DEFAULT_CONFIG);
   }, [activeOrgId]);
-
-  // ── Sync brand config logos to CMS site settings ──
-  useEffect(() => {
-    if (isLoading) return;
-
-    async function syncToCMS() {
-      try {
-        const promises = [];
-        if (config.logo_url_light) {
-          promises.push(
-            ContentService.upsertSiteSetting("logo_url", {
-              url: config.logo_url_light,
-            }),
-          );
-        }
-        if (config.logo_url_dark) {
-          promises.push(
-            ContentService.upsertSiteSetting("logo_dark_url", {
-              url: config.logo_url_dark,
-            }),
-          );
-        }
-        if (config.brand_name) {
-          promises.push(
-            ContentService.upsertSiteSetting("brand_name", {
-              text: config.brand_name,
-            }),
-          );
-        }
-        // Sync favicon from the default logo icon
-        const faviconUrl = config.logo_url_light || DEFAULT_LOGO_ICON;
-        if (faviconUrl) {
-          promises.push(
-            ContentService.upsertSiteSetting("favicon_url", {
-              url: faviconUrl,
-            }),
-          );
-        }
-        await Promise.all(promises);
-      } catch {
-        // CMS sync is best-effort; silently fail so UI isn't blocked
-      }
-    }
-
-    syncToCMS();
-  }, [config.logo_url_light, config.logo_url_dark, config.brand_name, isLoading]);
 
   // Inject custom font faces when URLs change
   useEffect(() => {
@@ -252,15 +294,14 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
 
   const setActiveOrganization = useCallback((id: number | string) => {
     const normalizedId = Number(id);
+    if (!Number.isFinite(normalizedId)) return;
     setActiveOrgId(normalizedId);
-    localStorage.setItem("studio_active_org", String(normalizedId));
+    persistOrganizationId(userIdRef.current, normalizedId);
   }, []);
 
   const refresh = useCallback(() => {
-    const current = activeOrgId;
-    setActiveOrgId(null);
-    setTimeout(() => setActiveOrgId(current), 10);
-  }, [activeOrgId]);
+    void loadOrgs();
+  }, [loadOrgs]);
 
   const refreshOrgs = useCallback(async () => {
     await loadOrgs();
@@ -268,6 +309,7 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
 
   const seedOrganization = useCallback((org: { id: number | string; name: string; role?: string }) => {
     const normalizedId = Number(org.id);
+    if (!Number.isFinite(normalizedId)) return;
     setOrganizations((current) => {
       const nextOrg = { id: normalizedId, name: org.name, role: org.role || "owner" };
       return current.some((item) => item.id === normalizedId)

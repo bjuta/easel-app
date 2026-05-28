@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Plus, RefreshCw, Share2, Building2, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { usePublishConnectors, getChannelMeta } from "@/hooks/usePublishConnectors";
 import UpgradeBanner from "@/components/feature/UpgradeBanner";
@@ -271,9 +271,5 @@ function PublishConnectorsContent() {
 }
 
 export default function PublishConnectorsPage() {
-  return (
-    <BrandConfigProvider>
-      <PublishConnectorsContent />
-    </BrandConfigProvider>
-  );
+  return <PublishConnectorsContent />;
 }

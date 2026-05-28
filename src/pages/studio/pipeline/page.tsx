@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { usePipelineAssets, STAGE_ORDER, STAGE_CONFIG, type PipelineStage } from "@/hooks/usePipelineAssets";
 import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import PipelineColumn from "./components/PipelineColumn";
@@ -258,9 +258,5 @@ function PipelinePageContent() {
 }
 
 export default function PipelinePage() {
-  return (
-    <BrandConfigProvider>
-      <PipelinePageContent />
-    </BrandConfigProvider>
-  );
+  return <PipelinePageContent />;
 }

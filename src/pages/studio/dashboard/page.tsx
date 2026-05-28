@@ -26,7 +26,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useWorkspacePreset } from "@/hooks/useWorkspacePreset";
 import WorkspacePresetSelector from "@/components/feature/WorkspacePresetSelector";
@@ -82,11 +82,7 @@ const ENTITY_ICONS: Record<string, typeof Layers> = {
 };
 
 export default function StudioDashboard() {
-  return (
-    <BrandConfigProvider>
-      <DashboardContent />
-    </BrandConfigProvider>
-  );
+  return <DashboardContent />;
 }
 
 function DashboardContent() {

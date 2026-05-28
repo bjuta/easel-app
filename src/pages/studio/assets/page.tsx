@@ -25,7 +25,6 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { apiFetch } from "@/lib/easel-api/http";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
-import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import AssetCard from "./components/AssetCard";
 import AssetListItem from "./components/AssetListItem";
 import UploadPanel from "./components/UploadPanel";
@@ -103,11 +102,7 @@ function getImageDimensions(file: File): Promise<{ width: number; height: number
 }
 
 export default function StudioAssetManager() {
-  return (
-    <BrandConfigProvider>
-      <AssetManagerContent />
-    </BrandConfigProvider>
-  );
+  return <AssetManagerContent />;
 }
 
 function AssetManagerContent() {

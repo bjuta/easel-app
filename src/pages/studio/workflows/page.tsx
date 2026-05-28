@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useWorkflowRules, WorkflowRule } from "@/hooks/useWorkflowRules";
 import { useScheduledJobs } from "@/hooks/useScheduledJobs";
 import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
@@ -340,9 +340,5 @@ function ScheduledJobsPanel({ jobs, loading, rules }: { jobs: ReturnType<typeof 
 }
 
 export default function WorkflowsPage() {
-  return (
-    <BrandConfigProvider>
-      <WorkflowsPageContent />
-    </BrandConfigProvider>
-  );
+  return <WorkflowsPageContent />;
 }
