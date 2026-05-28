@@ -1,10 +1,8 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Play,
-  Menu,
-  X,
   Sparkles,
   Palette,
   Layers,
@@ -29,9 +27,23 @@ import {
   Bell,
   Download,
   TrendingUp,
+  X,
+  FileText,
+  Type,
+  Smartphone,
+  Newspaper,
+  ShoppingBag,
+  Tag,
+  Send,
+  AlertTriangle,
+  Search,
+  Copy,
+  RefreshCw,
+  Check,
+  Loader2,
+  SendHorizontal,
+  Calendar,
 } from "lucide-react";
-import ThemeToggle from "@/components/feature/ThemeToggle";
-import SiteLogo from "@/components/feature/SiteLogo";
 import SiteMeta from "@/components/feature/SiteMeta";
 import PublicNav from "@/components/feature/PublicNav";
 import PublicFooter from "@/components/feature/PublicFooter";
@@ -89,7 +101,7 @@ function Reveal({
 }
 
 /* ================================================================
-   ICON HELPER — Maps CMS icon names to Lucide components
+   ICON HELPER
    ================================================================ */
 function iconFromName(name: string, className = "w-5 h-5"): React.ReactNode {
   const icons: Record<string, React.ReactNode> = {
@@ -115,11 +127,21 @@ function iconFromName(name: string, className = "w-5 h-5"): React.ReactNode {
 }
 
 /* ================================================================
-   NAVBAR — now uses shared PublicNav (read from CMS)
+   FLOATING COPY CARDS — Hero background visual
    ================================================================ */
+const FLOATING_COPIES = [
+  { text: "The edit you\u2019ve been waiting for", label: "Email Subject", top: "12%", left: "3%", anim: "float-gentle", delay: "0s", duration: "7s" },
+  { text: "Made for mornings like this.", label: "Social Caption", top: "20%", right: "5%", anim: "float-gentle-alt", delay: "1s", duration: "8s" },
+  { text: "The summer starts now. So do the savings.", label: "Ad Headline", top: "55%", left: "2%", anim: "float-gentle-slow", delay: "2s", duration: "9s" },
+  { text: "Curated for the season. Crafted for you.", label: "SMS Copy", top: "65%", right: "3%", anim: "float-gentle", delay: "3s", duration: "6s" },
+  { text: "Quality that earns its place in your routine", label: "Product Description", top: "38%", left: "6%", anim: "float-gentle-alt", delay: "1.5s", duration: "7s" },
+  { text: "Open to see what\u2019s new", label: "Campaign Tagline", top: "72%", left: "10%", anim: "float-gentle-slow", delay: "2.5s", duration: "8s" },
+  { text: "Shop the new collection", label: "Email Subject", top: "78%", right: "8%", anim: "float-gentle", delay: "0.5s", duration: "9s" },
+  { text: "Up to 40% off, this week and only.", label: "Ad Headline", top: "45%", right: "4%", anim: "float-gentle-alt", delay: "3.5s", duration: "6s" },
+];
 
 /* ================================================================
-   HERO — Dark cinematic with animated stats
+   HERO — Editorial with floating copy
    ================================================================ */
 function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const [demoOpen, setDemoOpen] = useState(false);
@@ -130,13 +152,12 @@ function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const heroRef = useRef<HTMLDivElement>(null);
   const [heroVisible, setHeroVisible] = useState(false);
 
-  const badge = (cmsData?.badge as string) || "AI Strategy & Team Approvals — Now Live";
-  const headline = (cmsData?.headline as string) || "Your brand runs on";
-  const headlineAccent = (cmsData?.headlineAccent as string) || "too many tools.";
-  const subheadline = (cmsData?.subheadline as string) || "Easel puts copy, design, review, and export in a single studio. So your team stops juggling tabs and starts shipping work they are actually proud of.";
-  const primaryCta = (cmsData?.primaryCta as string) || "Start free trial";
-  const secondaryCta = (cmsData?.secondaryCta as string) || "Watch demo";
-  const tertiaryCta = (cmsData?.tertiaryCta as string) || "Try it now";
+  const badge = (cmsData?.badge as string) || "BRAND PRODUCTION STUDIO";
+  const headline = (cmsData?.headline as string) || "Your brand";
+  const headlineAccent = (cmsData?.headlineAccent as string) || "at any speed.";
+  const subheadline = (cmsData?.subheadline as string) || "Easel turns campaign briefs into beautiful, on-brand assets \u2014 instantly. Built for marketing teams who refuse to choose between craft and velocity.";
+  const primaryCta = (cmsData?.primaryCta as string) || "See it work";
+  const secondaryCta = (cmsData?.secondaryCta as string) || "How it works";
   const cmsStats = (cmsData?.stats as Array<{ value: string; label: string }>) || [];
 
   const stat1 = cmsStats[0] || { value: "70%", label: "Faster production" };
@@ -174,27 +195,45 @@ function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   return (
     <section
       ref={heroRef}
-      className="relative min-h-screen flex items-center overflow-hidden bg-wk-paper dark:bg-[#1D1D2C]"
+      className="relative min-h-screen flex items-center overflow-hidden bg-wk-paper-warm dark:bg-[#1D1D2C]"
     >
-      {/* Animated background */}
-      <div className="absolute inset-0 opacity-[0.02]"
+      {/* Subtle warm texture */}
+      <div className="absolute inset-0 opacity-[0.03]"
         style={{
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, var(--wk-green) 1px, transparent 0)",
-          backgroundSize: "48px 48px",
+          backgroundImage: "radial-gradient(circle at 1px 1px, var(--wk-ink) 1px, transparent 0)",
+          backgroundSize: "64px 64px",
         }}
       />
-      <div className="absolute top-0 right-0 w-[60%] h-full opacity-15 pointer-events-none">
-        <div className="absolute top-[10%] right-[15%] w-[500px] h-[500px] rounded-full bg-wk-green/20 dark:bg-wk-green/15 blur-[150px] animate-pulse" />
-        <div className="absolute bottom-[20%] right-[5%] w-[400px] h-[400px] rounded-full bg-wk-lime/10 blur-[120px]" />
+
+      {/* Floating copy cards — desktop only */}
+      <div className="hidden lg:block absolute inset-0 pointer-events-none overflow-hidden">
+        {FLOATING_COPIES.map((fc, i) => (
+          <div
+            key={i}
+            className="absolute rounded-xl border border-wk-line/50 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm p-3 shadow-sm max-w-[200px]"
+            style={{
+              top: fc.top,
+              left: fc.left,
+              right: fc.right,
+              animation: `${fc.anim} ${fc.duration} ease-in-out ${fc.delay} infinite`,
+            }}
+          >
+            <span className="text-[9px] font-inter font-semibold text-wk-green uppercase tracking-wider block mb-1">
+              {fc.label}
+            </span>
+            <p className="text-sm font-garamond text-wk-ink/70 dark:text-white/60 leading-tight">
+              {fc.text}
+            </p>
+          </div>
+        ))}
       </div>
 
       <div className="relative max-w-7xl mx-auto px-4 md:px-6 w-full pt-28 pb-16 md:pt-32 md:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center">
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-wk-green/12 dark:bg-wk-green/10 dark:bg-wk-green/8 border border-wk-green/15 mb-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-wk-green/10 dark:bg-wk-green/8 border border-wk-green/15 mb-6">
               <Sparkles className="w-3.5 h-3.5 text-wk-green" />
-              <span className="text-xs font-inter font-medium text-wk-green/80">
+              <span className="text-xs font-inter font-medium text-wk-green/80 tracking-wider uppercase">
                 {badge}
               </span>
             </div>
@@ -207,33 +246,24 @@ function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
               {subheadline}
             </p>
             <div className="flex flex-col sm:flex-row gap-3 mb-12">
-              <Link
-                to="/auth"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+              <button
+                onClick={() => setDemoOpen(true)}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
               >
-                <Zap className="w-4 h-4" />
+                <Play className="w-4 h-4" />
                 {primaryCta}
                 <ArrowRight className="w-4 h-4" />
-              </Link>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  onClick={() => setDemoOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Play className="w-4 h-4" />
-                  {secondaryCta}
-                </button>
-                <button
-                  onClick={() => setInteractiveOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-wk-green/12 dark:bg-wk-green/10 dark:bg-wk-green/8 border border-wk-green/15 text-wk-green rounded-lg text-sm font-inter font-medium hover:bg-wk-green/12 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Wand2 className="w-4 h-4" />
-                  {tertiaryCta}
-                </button>
-              </div>
+              </button>
+              <button
+                onClick={() => setInteractiveOpen(true)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Wand2 className="w-4 h-4" />
+                {secondaryCta}
+              </button>
             </div>
 
-            {/* Animated stats */}
+            {/* Stats */}
             <div className="grid grid-cols-3 gap-6 pt-8 border-t border-wk-line/60 dark:border-white/5">
               <div>
                 <p className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white mb-1">
@@ -278,32 +308,46 @@ function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
 }
 
 /* ================================================================
-   LOGO BAR
+   COPY MARQUEE — Shows all copy types Easel generates
    ================================================================ */
-function LogoBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const label = (cmsData?.label as string) || "Trusted by creative teams at";
-  const logos = (cmsData?.logos as string[]) || [
-    "Pattern Studio",
-    "Arc & Line",
-    "Field & Frame",
-    "Common Form",
-    "Half Letter Press",
-    "Index Creative",
+function CopyMarqueeSection() {
+  const copyTypes = [
+    { icon: <Share2 className="w-4 h-4" />, label: "Social Captions", example: "Made for mornings like this." },
+    { icon: <Mail className="w-4 h-4" />, label: "Email Subjects", example: "The edit you\u2019ve been waiting for" },
+    { icon: <Target className="w-4 h-4" />, label: "Ad Headlines", example: "The summer starts now. So do the savings." },
+    { icon: <Smartphone className="w-4 h-4" />, label: "SMS Copy", example: "Curated for the season. Crafted for you." },
+    { icon: <Newspaper className="w-4 h-4" />, label: "Press Releases", example: "We are pleased to announce our summer event." },
+    { icon: <ShoppingBag className="w-4 h-4" />, label: "Product Descriptions", example: "Quality that earns its place in your routine." },
+    { icon: <FileText className="w-4 h-4" />, label: "Blog Intros", example: "The story behind the collection you\u2019ll wear all season." },
+    { icon: <Tag className="w-4 h-4" />, label: "Campaign Taglines", example: "Open to see what\u2019s new." },
   ];
+
   return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-10">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
-        <p className="text-center text-[11px] font-inter font-semibold text-wk-meta-grey/50 dark:text-white/20 uppercase tracking-widest mb-6">
-          {label}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
-          {logos.map((name) => (
-            <span
-              key={name}
-              className="text-sm font-garamond font-semibold text-wk-meta-grey/40 dark:text-white/15 hover:text-wk-meta-grey dark:text-white/40 transition-colors cursor-default"
+    <section className="bg-wk-ink dark:bg-[#0f0f1a] py-12 md:py-16 overflow-hidden border-y border-white/5">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 mb-8">
+        <Reveal>
+          <p className="text-center text-xs font-inter font-semibold text-wk-meta-grey/40 dark:text-white/20 uppercase tracking-widest">
+            Every format your team needs
+          </p>
+        </Reveal>
+      </div>
+      <div className="relative">
+        <div className="flex gap-4 animate-[marquee-scroll_40s_linear_infinite] w-max">
+          {[...copyTypes, ...copyTypes, ...copyTypes].map((ct, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 px-5 py-3 rounded-xl border border-white/8 bg-white/[0.03] shrink-0"
             >
-              {name}
-            </span>
+              <div className="text-wk-green/60">{ct.icon}</div>
+              <div>
+                <p className="text-[10px] font-inter font-semibold text-white/30 uppercase tracking-wider">
+                  {ct.label}
+                </p>
+                <p className="text-sm font-garamond text-white/70 whitespace-nowrap">
+                  {ct.example}
+                </p>
+              </div>
+            </div>
           ))}
         </div>
       </div>
@@ -312,125 +356,253 @@ function LogoBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
 }
 
 /* ================================================================
-   STORYTELLING FEATURES — Interactive hover cards
+   01 — THE PROBLEM
    ================================================================ */
-function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const [activeFeature, setActiveFeature] = useState(0);
+function ProblemSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
+  const sectionTitle = (cmsData?.sectionTitle as string) || "Your brand is bleeding consistency";
+  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Every campaign, a new firefight. Assets that don\u2019t match. Copy that doesn\u2019t sound like you. Teams drowning in Slack threads and revision cycles.";
 
-  const sectionTitle = (cmsData?.sectionTitle as string) || "What you get when you stop switching tabs.";
-  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Every capability your content team needs — copy, design, crops, approvals, exports — lives in one studio. No integrations, no context switching, no \"which folder did I save that in.\"";
-
-  const cmsFeatures = (cmsData?.features as Array<{
-    icon: string;
-    title: string;
-    description: string;
-    stat: string;
-    statLabel: string;
-    color: string;
-  }>) || [];
-
-  const defaultFeatures = [
+  const painPoints = [
     {
-      icon: <PenTool className="w-5 h-5" />,
-      title: "AI Copy Generation",
-      description:
-        "Generate headlines, sublines, CTAs, and ranked list copy in one click. Context-aware prompts that sound editorial — never robotic.",
-      stat: "3 min",
-      statLabel: "per asset vs. 45 min manually",
-      color: "var(--wk-green)",
-    },
-    {
-      icon: <Target className="w-5 h-5" />,
-      title: "AI Strategy Panel",
-      description:
-        "Your built-in creative director. Scores copy on tone, length, and engagement — then suggests concrete rewrites you can apply instantly.",
-      stat: "92%",
-      statLabel: "average engagement score",
-      color: "var(--wk-lime)",
-    },
-    {
-      icon: <Palette className="w-5 h-5" />,
-      title: "Brand Configuration",
-      description:
-        "Lock colors, fonts, logos, and spacing into the studio. Every asset stays on-brand whether you make one or a hundred.",
-      stat: "0",
-      statLabel: "off-brand exports with configs on",
-      color: "var(--wk-rust)",
-    },
-    {
-      icon: <Layers className="w-5 h-5" />,
-      title: "Multi-Format Compositions",
-      description:
-        "Feed, story, portrait, print — switch compositions and your copy reflows automatically. No rewriting, no re-cropping.",
-      stat: "4",
-      statLabel: "formats from one asset",
-      color: "var(--wk-rust-deep)",
-    },
-    {
-      icon: <Image className="w-5 h-5" />,
-      title: "Smart Image Studio",
-      description:
-        "Upload once, crop intelligently per composition. Face-aware centering, safe-zone guides, and export-ready crops for every platform.",
-      stat: "1 click",
-      statLabel: "to generate all crops",
-      color: "var(--wk-green)",
-    },
-    {
-      icon: <BookOpen className="w-5 h-5" />,
-      title: "Campaign Packs",
-      description:
-        "Organize assets into campaigns with shared brand settings. Batch-edit, batch-export, and keep visual coherence across every drop.",
-      stat: "50+",
-      statLabel: "assets per campaign pack",
-      color: "var(--wk-lime)",
+      icon: <Clock className="w-5 h-5" />,
+      title: "Creative bottlenecks kill campaigns",
+      desc: "Your designers are buried in resize requests and copy tweaks. Strategic work waits while production queues pile up.",
+      marks: [
+        { icon: <X className="w-3.5 h-3.5" />, text: "Arial 12pt \u2014 wrong font" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "Tone copy \u2014 too formal" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "#FF5500 \u2014 not in palette" },
+      ],
     },
     {
       icon: <Users className="w-5 h-5" />,
-      title: "Team Approvals",
-      description:
-        "Send assets for review via shareable links. Collect comments, approve, reject, or request changes — reviewers don't need an account.",
-      stat: "24hr",
-      statLabel: "average review turnaround",
-      color: "var(--wk-rust)",
+      title: "Brand consistency breaks at scale",
+      desc: "Six campaigns, four agencies, three interns. Your brand starts sounding like it has multiple personalities.",
+      marks: [
+        { icon: <X className="w-3.5 h-3.5" />, text: "V4 FINAL final (2).docx" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "No brand guidelines enforced" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "Looks different on every channel" },
+      ],
     },
     {
-      icon: <GitCompare className="w-5 h-5" />,
-      title: "Version History & Compare",
-      description:
-        "Every save creates a version snapshot. Compare any two side-by-side and roll back instantly when you need to pivot.",
-      stat: "∞",
-      statLabel: "versions per asset",
-      color: "var(--wk-rust-deep)",
+      icon: <AlertTriangle className="w-5 h-5" />,
+      title: "Agencies cost time and money",
+      desc: "Two-week turnarounds on copy decks. $4k for a social package. You need velocity \u2014 they charge for process.",
+      marks: [
+        { icon: <X className="w-3.5 h-3.5" />, text: "$4k for a social package" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "Two-week turnaround" },
+        { icon: <X className="w-3.5 h-3.5" />, text: "Revision cycles burn budget" },
+      ],
     },
   ];
 
-  const features = cmsFeatures.length > 0
-    ? cmsFeatures.map((f) => ({
-        ...f,
-        icon: iconFromName(f.icon, "w-5 h-5"),
-      }))
-    : defaultFeatures;
-
   return (
-    <section id="features" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
         <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-            <span className="wk-label mb-3 block">Capabilities</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
+          <div className="mb-16 md:mb-20 relative">
+            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-wk-ink/[0.03] dark:text-white/[0.03] leading-none select-none">
+              01
+            </span>
+            <span className="wk-label mb-3 block relative">The Problem</span>
+            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5 max-w-2xl relative">
               {sectionTitle}
             </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter">
+            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter max-w-xl relative">
+              {sectionSubtitle}
+            </p>
+          </div>
+        </Reveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+          {painPoints.map((point, idx) => (
+            <Reveal key={point.title} delay={idx * 100}>
+              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 md:p-7 hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300 h-full flex flex-col">
+                <div className="w-10 h-10 rounded-xl bg-wk-rust/10 dark:bg-wk-rust/8 flex items-center justify-center text-wk-rust mb-5">
+                  {point.icon}
+                </div>
+                <h3 className="font-garamond text-lg font-semibold text-wk-ink dark:text-white mb-3">
+                  {point.title}
+                </h3>
+                <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter mb-5 flex-1">
+                  {point.desc}
+                </p>
+                <div className="space-y-2 pt-4 border-t border-wk-line/40 dark:border-white/5">
+                  {point.marks.map((mark, mIdx) => (
+                    <div key={mIdx} className="flex items-center gap-2 text-wk-rust/70">
+                      {mark.icon}
+                      <span className="text-xs font-inter text-wk-meta-grey/60 dark:text-white/25">{mark.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ================================================================
+   02 — WHY EVERYTHING ELSE FAILS
+   ================================================================ */
+function WhyFailsSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
+  const sectionTitle = (cmsData?.sectionTitle as string) || "The tools you tried weren\u2019t built for brands";
+  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Templates are too rigid. Generic AI is too random. Brief-to-asset workflows are too manual. None of them know your brand.";
+
+  const failures = [
+    {
+      num: "01",
+      title: "Template tools",
+      desc: "You can spot a Canva template from 50 feet. They force your brand into someone else\u2019s mould. Every asset looks borrowed.",
+      failMarks: [
+        { text: "No brand DNA" },
+        { text: "Looks templated" },
+      ],
+    },
+    {
+      num: "02",
+      title: "Generic AI writers",
+      desc: "ChatGPT doesn\u2019t know your voice. It writes for everyone, so it sounds like no one. You spend more time editing than you saved generating.",
+      failMarks: [
+        { text: "Glacially slow" },
+        { text: "Sounds like everyone" },
+      ],
+    },
+    {
+      num: "03",
+      title: "Manual workflows",
+      desc: "Brief \u2192 briefing \u2192 design \u2192 revision \u2192 approval. Four days for a tweet. Your campaign ships cold.",
+      failMarks: [
+        { text: "Four days for a tweet" },
+        { text: "No brand guardrails" },
+      ],
+    },
+  ];
+
+  return (
+    <section className="bg-wk-charcoal dark:bg-[#141420] py-24 md:py-32 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
+        <Reveal>
+          <div className="mb-16 md:mb-20 relative">
+            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-white/[0.03] leading-none select-none">
+              02
+            </span>
+            <span className="wk-label mb-3 block relative text-wk-green/80">Why Everything Else Fails</span>
+            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-white leading-tight mb-5 max-w-2xl relative">
+              {sectionTitle}
+            </h2>
+            <p className="text-base text-white/35 leading-relaxed font-inter max-w-xl relative">
+              {sectionSubtitle}
+            </p>
+          </div>
+        </Reveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+          {failures.map((fail, idx) => (
+            <Reveal key={fail.title} delay={idx * 120}>
+              <div className="relative">
+                <span className="font-garamond text-5xl font-semibold text-white/10 leading-none mb-4 block">
+                  {fail.num}
+                </span>
+                <h3 className="font-garamond text-xl font-semibold text-white mb-3">
+                  {fail.title}
+                </h3>
+                <p className="text-sm text-white/40 leading-relaxed font-inter mb-6">
+                  {fail.desc}
+                </p>
+                <div className="space-y-2">
+                  {fail.failMarks.map((mark, mIdx) => (
+                    <div key={mIdx} className="flex items-center gap-2 text-wk-rust/70">
+                      <X className="w-3.5 h-3.5 shrink-0" />
+                      <span className="text-xs font-inter text-white/30">{mark.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ================================================================
+   03 — THE SOLUTION
+   ================================================================ */
+function SolutionSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
+  const [activeFeature, setActiveFeature] = useState(0);
+
+  const sectionTitle = (cmsData?.sectionTitle as string) || "A studio that knows your brand by heart";
+  const sectionSubtitle = (cmsData?.sectionSubtitle as string) || "Easel learns your voice, visual rules, and campaign patterns. Every asset it generates could have come from your best creative director \u2014 on demand.";
+
+  const capabilities = [
+    {
+      icon: <BookOpen className="w-5 h-5" />,
+      title: "Brand DNA ingestion",
+      desc: "Feed Easel your guidelines, past campaigns, and tone-of-voice docs. It learns the rules so you don\u2019t have to enforce them.",
+      stat: "0",
+      statLabel: "manual brand checks needed",
+      color: "var(--wk-green)",
+      before: "Scattered PDFs, no enforcement",
+      after: "One brand profile, always enforced",
+    },
+    {
+      icon: <Zap className="w-5 h-5" />,
+      title: "One-prompt production",
+      desc: "Type a brief. Get a full asset suite \u2014 social, email, ads, blog \u2014 all on-brand, in seconds.",
+      stat: "3 min",
+      statLabel: "per campaign vs. 4 days",
+      color: "var(--wk-lime)",
+      before: "Brief \u2192 design \u2192 revision \u2192 approval",
+      after: "One prompt \u2192 full asset suite",
+    },
+    {
+      icon: <GitCompare className="w-5 h-5" />,
+      title: "Smart variant testing",
+      desc: "Generate A/B/C variants tuned for different audiences and moments. Test before you invest.",
+      stat: "3x",
+      statLabel: "variants per campaign",
+      color: "var(--wk-rust)",
+      before: "One version, hope it works",
+      after: "Tested variants, data-backed",
+    },
+    {
+      icon: <Lock className="w-5 h-5" />,
+      title: "Brand compliance guardrails",
+      desc: "Nothing ships without passing your brand rules. Tone, claims, formatting \u2014 all checked automatically.",
+      stat: "100%",
+      statLabel: "compliance rate",
+      color: "var(--wk-rust-deep)",
+      before: "Manual review, human error",
+      after: "Auto-check, zero off-brand",
+    },
+  ];
+
+  return (
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
+        <Reveal>
+          <div className="mb-16 md:mb-20 relative">
+            <span className="absolute -top-8 -left-2 md:-left-4 font-garamond text-[120px] md:text-[180px] font-semibold text-wk-ink/[0.03] dark:text-white/[0.03] leading-none select-none">
+              03
+            </span>
+            <span className="wk-label mb-3 block relative">The Solution</span>
+            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5 max-w-2xl relative">
+              {sectionTitle}
+            </h2>
+            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter max-w-xl relative">
               {sectionSubtitle}
             </p>
           </div>
         </Reveal>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Feature list */}
+          {/* Capability list */}
           <div className="lg:col-span-1 space-y-2">
-            {features.map((f, idx) => (
-              <Reveal key={f.title} delay={idx * 60}>
+            {capabilities.map((cap, idx) => (
+              <Reveal key={cap.title} delay={idx * 60}>
                 <button
                   onClick={() => setActiveFeature(idx)}
                   className={`w-full text-left px-4 py-3.5 rounded-xl transition-all duration-300 group ${
@@ -447,7 +619,7 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
                           : "bg-white dark:bg-white/[0.03] text-wk-meta-grey/70 dark:text-white/30 group-hover:text-wk-meta-grey/70 dark:group-hover:text-white/50"
                       }`}
                     >
-                      {f.icon}
+                      {cap.icon}
                     </div>
                     <div className="flex-1">
                       <p
@@ -457,7 +629,7 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
                             : "text-wk-meta-grey dark:text-white/40 group-hover:text-wk-ink/60 dark:text-white/60"
                         }`}
                       >
-                        {f.title}
+                        {cap.title}
                       </p>
                     </div>
                     <ArrowRight
@@ -473,7 +645,7 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
             ))}
           </div>
 
-          {/* Feature detail panel */}
+          {/* Detail panel */}
           <div className="lg:col-span-2">
             <Reveal delay={100}>
               <div className="relative bg-white dark:bg-white/[0.02] border border-wk-line/70 dark:border-white/8 rounded-2xl p-8 md:p-10 h-full">
@@ -481,40 +653,61 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
                   <div
                     className="w-12 h-12 rounded-xl flex items-center justify-center"
                     style={{
-                      backgroundColor: `${features[activeFeature].color}15`,
-                      color: features[activeFeature].color,
+                      backgroundColor: `${capabilities[activeFeature].color}15`,
+                      color: capabilities[activeFeature].color,
                     }}
                   >
-                    {features[activeFeature].icon}
+                    {capabilities[activeFeature].icon}
                   </div>
                   <div>
                     <h3 className="font-garamond text-2xl font-semibold text-wk-ink dark:text-white mb-1">
-                      {features[activeFeature].title}
+                      {capabilities[activeFeature].title}
                     </h3>
                     <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 font-inter">
-                      {features[activeFeature].stat} —{" "}
-                      {features[activeFeature].statLabel}
+                      {capabilities[activeFeature].stat} \u2014{" "}
+                      {capabilities[activeFeature].statLabel}
                     </p>
                   </div>
                 </div>
-                <p className="text-base text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-8 max-w-lg">
-                  {features[activeFeature].description}
+                <p className="text-base text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-6 max-w-lg">
+                  {capabilities[activeFeature].desc}
                 </p>
 
-                <div className="relative bg-wk-soft-black border border-white/10 rounded-2xl overflow-hidden h-[400px] md:h-[420px]">
+                {/* Before / After */}
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="flex-1 rounded-lg border border-wk-rust/20 bg-wk-rust/[0.03] p-3">
+                    <span className="text-[9px] font-inter font-semibold text-wk-rust/70 uppercase tracking-wider block mb-2">
+                      Before
+                    </span>
+                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
+                      {capabilities[activeFeature].before}
+                    </p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-wk-meta-grey/30 dark:text-white/10 shrink-0" />
+                  <div className="flex-1 rounded-lg border border-wk-green/20 bg-wk-green/[0.03] p-3">
+                    <span className="text-[9px] font-inter font-semibold text-wk-green/70 uppercase tracking-wider block mb-2">
+                      After
+                    </span>
+                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
+                      {capabilities[activeFeature].after}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative bg-wk-soft-black border border-white/10 rounded-2xl overflow-hidden h-[320px] md:h-[380px]">
                   <FeatureDemoViewer
                     activeIndex={activeFeature}
-                    color={features[activeFeature].color}
+                    color={capabilities[activeFeature].color}
                   />
                 </div>
 
                 <div className="mt-6 flex items-center gap-2">
                   <div
                     className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: features[activeFeature].color }}
+                    style={{ backgroundColor: capabilities[activeFeature].color }}
                   />
                   <span className="text-xs font-inter text-wk-meta-grey/50 dark:text-white/20">
-                    Feature {activeFeature + 1} of {features.length}
+                    Feature {activeFeature + 1} of {capabilities.length}
                   </span>
                 </div>
               </div>
@@ -527,233 +720,216 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
 }
 
 /* ================================================================
-   SHOWCASE — Composition gallery with scroll animations
+   LIVE DEMO — Interactive brand engine preview
    ================================================================ */
-function ShowcaseSection() {
-  const compositions = [
-    {
-      label: "Feed Post",
-      ratio: "aspect-square",
-      accent: "var(--wk-green)",
-      img: "https://readdy.ai/api/search-image?query=A%20musician%20playing%20guitar%20on%20an%20outdoor%20festival%20stage%20at%20dusk%2C%20colorful%20purple%20and%20amber%20stage%20lights%2C%20crowd%20silhouettes%20visible%20in%20the%20background%2C%20candid%20performance%20shot%20from%20the%20front%20row%2C%20sharp%20focus%20on%20the%20performer%2C%20atmospheric%20evening%20lighting&width=800&height=800&seq=showcase-feed-real-v1&orientation=squarish",
-      alt: "Musician performing on an outdoor festival stage at dusk with colorful purple and amber stage lighting",
-    },
-    {
-      label: "Story",
-      ratio: "aspect-[9/16]",
-      accent: "var(--wk-lime)",
-      img: "https://readdy.ai/api/search-image?query=A%20young%20African%20woman%20singer%20in%20a%20recording%20studio%20booth%20wearing%20professional%20headphones%20standing%20at%20a%20microphone%20with%20a%20pop%20filter%20natural%20daylight%20coming%20through%20a%20window%20behind%20her%20focused%20expression%20vertical%20candid%20shot%20capturing%20the%20creative%20process&width=540&height=960&seq=showcase-story-real-v1&orientation=portrait",
-      alt: "Young singer in a recording studio booth wearing headphones at a microphone with natural daylight",
-    },
-    {
-      label: "Portrait",
-      ratio: "aspect-[3/4]",
-      accent: "var(--wk-rust)",
-      img: "https://readdy.ai/api/search-image?query=Portrait%20of%20a%20young%20African%20man%20with%20natural%20dreadlocks%20wearing%20a%20plain%20black%20t-shirt%20photographed%20against%20a%20raw%20concrete%20wall%20with%20soft%20natural%20side%20lighting%20from%20a%20window%20relaxed%20confident%20pose%20shallow%20depth%20of%20field%20authentic%20character%20study&width=600&height=800&seq=showcase-portrait-real-v1&orientation=portrait",
-      alt: "Portrait of a young man with natural dreadlocks photographed against a raw concrete wall with soft side lighting",
-    },
-    {
-      label: "Print A4",
-      ratio: "aspect-[3/4]",
-      accent: "var(--wk-rust-deep)",
-      img: "https://readdy.ai/api/search-image?query=Open%20editorial%20magazine%20spread%20on%20a%20wooden%20table%20showing%20portrait%20photography%20and%20article%20text%20coffee%20cup%20visible%20at%20the%20edge%20of%20the%20frame%20soft%20natural%20overhead%20lighting%20printed%20pages%20with%20visible%20typography%20and%20image%20layouts%20reading%20material%20in%20a%20casual%20setting&width=600&height=800&seq=showcase-print-real-v1&orientation=portrait",
-      alt: "Open editorial magazine spread on a wooden table showing portrait photography and article text",
-    },
+function LiveDemoSection() {
+  const [brief, setBrief] = useState("A summer campaign for our fashion brand launching a new collection");
+  const [generating, setGenerating] = useState(false);
+  const [generated, setGenerated] = useState(false);
+  const [activeFormat, setActiveFormat] = useState("all");
+
+  const formats = [
+    { key: "all", label: "All Formats" },
+    { key: "social", label: "Social" },
+    { key: "email", label: "Email" },
+    { key: "ad", label: "Ad" },
+    { key: "sms", label: "SMS" },
   ];
 
+  const outputs = [
+    { label: "Social Caption", text: "Made for mornings like this. The new collection drops Tuesday." },
+    { label: "Email Subject", text: "The edit you\u2019ve been waiting for is here" },
+    { label: "Ad Headline", text: "The summer starts now. So do the savings." },
+    { label: "SMS Copy", text: "New collection drops Tuesday. Early access: link in bio." },
+  ];
+
+  const handleGenerate = () => {
+    setGenerating(true);
+    setGenerated(false);
+    setTimeout(() => {
+      setGenerating(false);
+      setGenerated(true);
+    }, 1800);
+  };
+
   return (
-    <section id="showcase" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
+    <section className="bg-wk-ink dark:bg-[#0f0f1a] py-24 md:py-32">
+      <div className="max-w-5xl mx-auto px-4 md:px-6">
         <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-            <span className="wk-label mb-3 block">Showcase</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-              One asset. Every format.
+          <div className="text-center mb-12 md:mb-16">
+            <span className="wk-label mb-3 block text-wk-green/80">Live Demo</span>
+            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-white leading-tight mb-5">
+              Type a brief. Get campaign-ready copy.
             </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter">
-              Design once, switch formats in a click. Your copy reflows, your crops adjust, and your brand stays locked — no matter where the asset ends up.
+            <p className="text-base text-white/35 leading-relaxed font-inter max-w-lg mx-auto">
+              This is a live preview of Easel\u2019s brand engine. Describe your campaign and watch on-brand assets appear.
             </p>
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-12 md:mb-16">
-          {compositions.map((c, idx) => (
-            <Reveal key={c.label} delay={idx * 100}>
-              <div
-                className={`relative ${c.ratio} rounded-2xl overflow-hidden border border-wk-line/60 dark:border-white/5 hover:border-wk-line dark:border-white/10 transition-all duration-500 group ${
-                  idx === 1 ? "md:mt-10" : idx === 2 ? "md:-mt-8" : ""
-                }`}
-              >
-                <img
-                  src={c.img}
-                  alt={c.alt}
-                  className="absolute inset-0 w-full h-full object-cover object-top"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-70 group-hover:opacity-50 transition-opacity duration-500" />
-                <div className="absolute bottom-3 left-3 right-3">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: c.accent }}
-                    />
-                    <span className="text-[11px] font-inter font-semibold uppercase tracking-wider text-wk-ink dark:text-white drop-shadow-md">
-                      {c.label}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <Reveal delay={100}>
+          <div className="rounded-2xl border border-white/10 bg-wk-soft-black/50 p-6 md:p-8">
+            {/* Header */}
+            <div className="flex items-center gap-2 mb-6">
+              <span className="text-wk-green text-sm font-bold">&#9670;</span>
+              <span className="text-xs font-inter text-white/40">Easel Brand Engine \u2014 Live Preview</span>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-          {[
-            {
-              icon: <Zap className="w-4 h-4 text-wk-green" />,
-              title: "Switch in one click",
-              desc: "Change composition type and watch your copy reflow automatically. No rewrites needed.",
-            },
-            {
-              icon: <Lock className="w-4 h-4 text-wk-lime" />,
-              title: "Brand lock persists",
-              desc: "Colors, fonts, and logos stay locked no matter which format you choose.",
-            },
-            {
-              icon: <Download className="w-4 h-4 text-wk-rust" />,
-              title: "Export ready",
-              desc: "Download PNG, JPEG, or PDF at the exact resolution each platform demands.",
-            },
-          ].map((item, idx) => (
-            <Reveal key={item.title} delay={idx * 80}>
-              <div className="flex items-start gap-4 bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-xl p-5 hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300">
-                <div className="w-10 h-10 rounded-lg bg-white dark:bg-white/[0.03] border border-wk-line/60 dark:border-white/5 flex items-center justify-center shrink-0">
-                  {item.icon}
-                </div>
-                <div>
-                  <h4 className="text-sm font-inter font-medium text-wk-ink/70 dark:text-white/70 mb-1">
-                    {item.title}
-                  </h4>
-                  <p className="text-xs text-wk-meta-grey/70 dark:text-white/30 font-inter leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
+            {/* Input */}
+            <div className="mb-4">
+              <label className="text-[10px] font-inter text-white/30 uppercase tracking-wider block mb-2">
+                Campaign Brief
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={brief}
+                  onChange={(e) => setBrief(e.target.value)}
+                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/20 font-inter focus:outline-none focus:border-wk-green/30"
+                  placeholder="Describe your campaign..."
+                />
+                <button
+                  onClick={handleGenerate}
+                  disabled={generating}
+                  className="inline-flex items-center gap-2 px-5 py-3 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                >
+                  {generating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-4 h-4" />
+                      Generate
+                    </>
+                  )}
+                </button>
               </div>
-            </Reveal>
-          ))}
-        </div>
+            </div>
+
+            {/* Format toggles */}
+            <div className="flex gap-2 mb-6 flex-wrap">
+              {formats.map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setActiveFormat(f.key)}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-inter font-medium border transition-all whitespace-nowrap ${
+                    activeFormat === f.key
+                      ? "border-wk-green/40 bg-wk-green/10 text-wk-green"
+                      : "border-white/10 bg-white/5 text-white/30"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Output */}
+            {generated && (
+              <div className="space-y-3 animate-scale-in-soft">
+                {outputs.map((out, idx) => (
+                  <div
+                    key={out.label}
+                    className="rounded-lg border border-white/10 bg-white/[0.03] p-4 flex items-start gap-3"
+                    style={{ animationDelay: `${idx * 100}ms` }}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-wk-green/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-4 h-4 text-wk-green" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[9px] font-inter font-semibold text-wk-green uppercase tracking-wider block mb-1">
+                        {out.label}
+                      </span>
+                      <p className="text-sm font-garamond text-white/80 leading-relaxed">
+                        {out.text}
+                      </p>
+                    </div>
+                    <button className="text-white/20 hover:text-white/40 transition-colors shrink-0">
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Empty state hint */}
+            {!generated && !generating && (
+              <div className="text-center py-8">
+                <p className="text-xs text-white/20 font-inter">
+                  Enter a brief above and click Generate to see on-brand copy in every format.
+                </p>
+              </div>
+            )}
+
+            {/* Loading state */}
+            {generating && (
+              <div className="space-y-3 py-4">
+                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" />
+                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "150ms" }} />
+                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "300ms" }} />
+                <div className="h-12 rounded-lg border border-white/10 bg-white/[0.02] animate-pulse" style={{ animationDelay: "450ms" }} />
+              </div>
+            )}
+          </div>
+        </Reveal>
       </div>
     </section>
   );
 }
 
 /* ================================================================
-   WORKFLOW — Storytelling with numbered steps
+   STATS + TESTIMONIALS
    ================================================================ */
-function WorkflowSection() {
-  const steps = [
+function StatsTestimonialsSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
+  const cmsStats = (cmsData?.stats as Array<{ value: string; label: string }>) || [];
+
+  const stats = cmsStats.length > 0 ? cmsStats : [
+    { value: "94%", label: "Faster asset production" },
+    { value: "80%", label: "Reduction in revision cycles" },
+    { value: "12x", label: "More content shipped" },
+  ];
+
+  const cmsQuotes = (cmsData?.quotes as Array<{ quote: string; author: string; role: string }>) || [];
+
+  const defaultQuotes = [
     {
-      num: "01",
-      title: "Create with AI",
-      desc: "Pick a content type and let the AI generate headlines, sublines, and CTAs that match your brand voice. Seconds, not hours.",
-      icon: <Sparkles className="w-5 h-5 text-wk-green" />,
+      quote: "We shipped a full campaign suite in 40 minutes. That used to take a week.",
+      author: "Sarah R.",
+      role: "Creative Director, Pattern Studio",
     },
     {
-      num: "02",
-      title: "Refine in the Editor",
-      desc: "Switch between feed, story, portrait, and print. Lock the fields you love. Let the Strategy Panel score every line before it ships.",
-      icon: <PenTool className="w-5 h-5 text-wk-lime" />,
+      quote: "Our designers stopped being a bottleneck. Now they focus on what actually needs a human.",
+      author: "Anika L.",
+      role: "Head of Brand, Arc & Line",
     },
     {
-      num: "03",
-      title: "Review as a Team",
-      desc: "Send a shareable link to stakeholders. They comment, approve, or request changes — no account needed. You get notified when decisions land.",
-      icon: <Users className="w-5 h-5 text-wk-rust" />,
-    },
-    {
-      num: "04",
-      title: "Export Everywhere",
-      desc: "PNG, JPEG, PDF at the exact resolutions each platform wants. Every composition exports clean, cropped, and on-brand in one click.",
-      icon: <Download className="w-5 h-5 text-wk-rust-deep" />,
+      quote: "Finally an AI tool that sounds like us. Not a robot. Not a generic LinkedIn post.",
+      author: "Jordan Chen",
+      role: "Content Lead, Field & Frame",
     },
   ];
+
+  const quotes = cmsQuotes.length > 0 ? cmsQuotes : defaultQuotes;
 
   return (
     <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-            <span className="wk-label mb-3 block">How it works</span>
+            <span className="wk-label mb-3 block">What Teams Say</span>
             <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-              Four steps. That is the whole thing.
+              Built for the brands that move fast
             </h2>
-            <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter">
-              No separate tools for copy, design, review, or export. Everything lives in one studio. Your team stays in flow, and the work ships faster.
-            </p>
           </div>
         </Reveal>
 
-        <div className="relative">
-          {/* Connecting line */}
-          <div className="hidden lg:block absolute top-10 left-[12.5%] right-[12.5%] h-px bg-white/5" />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
-            {steps.map((step, idx) => (
-              <Reveal key={step.num} delay={idx * 120}>
-                <div className="relative group">
-                  <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300">
-                    <div className="flex items-center gap-3 mb-5">
-                      <div className="w-10 h-10 rounded-xl bg-wk-green/12 dark:bg-wk-green/10 flex items-center justify-center text-wk-green">
-                        {step.icon}
-                      </div>
-                      <span className="font-garamond text-2xl font-semibold text-wk-meta-grey/50 dark:text-white/20">
-                        {step.num}
-                      </span>
-                    </div>
-                    <h3 className="font-garamond text-lg font-semibold text-wk-ink dark:text-white mb-3">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter">
-                      {step.desc}
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
-   INTERACTIVE STATS BAR
-   ================================================================ */
-function StatsBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const cmsStats = (cmsData?.stats as Array<{ value: string; label: string; icon: string }>) || [];
-
-  const defaultStats = [
-    { value: "3 min", label: "Average time per asset", icon: <Clock className="w-4 h-4" /> },
-    { value: "70%", label: "Less production time", icon: <TrendingUp className="w-4 h-4" /> },
-    { value: "4x", label: "More content shipped", icon: <BarChart3 className="w-4 h-4" /> },
-    { value: "0", label: "Design tools needed", icon: <CheckCircle2 className="w-4 h-4" /> },
-  ];
-
-  const stats = cmsStats.length > 0
-    ? cmsStats.map((s) => ({ ...s, icon: iconFromName(s.icon, "w-4 h-4") }))
-    : defaultStats;
-
-  return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-16 md:py-20">
-      <div className="max-w-6xl mx-auto px-4 md:px-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12">
+        {/* Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 mb-20 md:mb-24">
           {stats.map((stat, idx) => (
             <Reveal key={stat.label} delay={idx * 80}>
               <div className="text-center">
-                <div className="w-10 h-10 rounded-xl bg-wk-green/12 dark:bg-wk-green/10 dark:bg-wk-green/8 flex items-center justify-center text-wk-green mx-auto mb-4">
-                  {stat.icon}
-                </div>
-                <p className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white mb-1">
+                <p className="font-garamond text-4xl md:text-5xl font-semibold text-wk-ink dark:text-white mb-2">
                   {stat.value}
                 </p>
                 <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter uppercase tracking-wider">
@@ -763,17 +939,50 @@ function StatsBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
             </Reveal>
           ))}
         </div>
+
+        {/* Testimonials */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+          {quotes.map((q, idx) => (
+            <Reveal key={q.author} delay={idx * 100}>
+              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 md:p-7 flex flex-col hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300 h-full">
+                <div className="flex items-center gap-1 mb-5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="w-4 h-4 text-wk-lime fill-wk-lime" />
+                  ))}
+                </div>
+                <p className="text-sm text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-6 flex-1">
+                  &ldquo;{q.quote}&rdquo;
+                </p>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-wk-green/12 dark:bg-wk-green/10 flex items-center justify-center">
+                    <span className="text-xs font-inter font-semibold text-wk-green">
+                      {q.author.split(" ").map((n) => n[0]).join("")}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-inter font-medium text-wk-ink/70 dark:text-white/70">
+                      {q.author}
+                    </p>
+                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
+                      {q.role}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );
 }
 
 /* ================================================================
-   PRICING PREVIEW — Clean teaser
+   PRICING PREVIEW
    ================================================================ */
 function PricingPreview() {
   return (
-    <section id="pricing" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
+    <section id="pricing" className="bg-wk-paper-warm dark:bg-[#181828] py-24 md:py-32">
       <div className="max-w-5xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-12">
@@ -782,7 +991,7 @@ function PricingPreview() {
               Simple pricing. No surprises.
             </h2>
             <p className="text-base text-wk-meta-grey/80 dark:text-white/35 leading-relaxed font-inter">
-              Start free, upgrade when you need more. Every paid plan includes a 14-day trial — no credit card, no surprises.
+              Start free, upgrade when you need more. Every paid plan includes a 14-day trial \u2014 no credit card, no surprises.
             </p>
           </div>
         </Reveal>
@@ -879,90 +1088,6 @@ function PricingPreview() {
 }
 
 /* ================================================================
-   TESTIMONIALS
-   ================================================================ */
-function TestimonialsSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
-  const sectionTitle = (cmsData?.sectionTitle as string) || "What teams actually say after switching.";
-  const cmsQuotes = (cmsData?.quotes as Array<{ quote: string; author: string; role: string }>) || [];
-
-  const defaultQuotes = [
-    {
-      quote:
-        "We cut production time by 70% in the first month. The AI copy sounds like us — not like a robot guessing what our voice is. And the approval flow means nothing ships until the right person signs off. Game changer.",
-      author: "Jordan Chen",
-      role: "Creative Director, Pattern Studio",
-    },
-    {
-      quote:
-        "The brand lock is the killer feature. I can hand the studio to a junior designer and not worry about hex codes drifting across a 20-asset campaign. That alone saved our Q4.",
-      author: "Sam Rivera",
-      role: "Head of Brand, Arc & Line",
-    },
-    {
-      quote:
-        "We used to burn an entire day assembling campaign packs across four tools. Now we batch everything in Easel, get sign-off in the same tab, and export in under two hours. The time we get back goes into the actual creative work.",
-      author: "Priya Mehta",
-      role: "Content Lead, Field & Frame",
-    },
-  ];
-
-  const quotes = cmsQuotes.length > 0 ? cmsQuotes : defaultQuotes;
-
-  return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
-        <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-            <span className="wk-label mb-3 block">Testimonials</span>
-            <h2 className="font-garamond text-3xl md:text-4xl lg:text-[48px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
-              {sectionTitle}
-            </h2>
-          </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
-          {quotes.map((q, idx) => (
-            <Reveal key={q.author} delay={idx * 100}>
-              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 md:p-7 flex flex-col hover:border-wk-line dark:border-white/10 hover:bg-white dark:bg-white/[0.03] transition-all duration-300 h-full">
-                <div className="flex items-center gap-1 mb-5">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className="w-4 h-4 text-wk-lime fill-wk-lime"
-                    />
-                  ))}
-                </div>
-                <p className="text-sm text-wk-meta-grey dark:text-white/50 leading-relaxed font-inter mb-6 flex-1">
-                  &ldquo;{q.quote}&rdquo;
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-wk-green/12 dark:bg-wk-green/10 flex items-center justify-center">
-                    <span className="text-xs font-inter font-semibold text-wk-green">
-                      {q.author
-                        .split(" ")
-                        .map((n) => n[0])
-                        .join("")}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-inter font-medium text-wk-ink/70 dark:text-white/70">
-                      {q.author}
-                    </p>
-                    <p className="text-xs text-wk-meta-grey/60 dark:text-white/25 font-inter">
-                      {q.role}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ================================================================
    FAQ
    ================================================================ */
 function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
@@ -974,15 +1099,15 @@ function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const defaultFaqs = [
     {
       q: "What happens after my 14-day trial ends?",
-      a: "You can upgrade to any paid plan, or stay on the free Starter tier. Your work — assets, campaigns, version history — stays right where it is. We never delete anything.",
+      a: "You can upgrade to any paid plan, or stay on the free Starter tier. Your work \u2014 assets, campaigns, version history \u2014 stays right where it is. We never delete anything.",
     },
     {
       q: "Do I need design experience to use Easel?",
-      a: "Nope. The studio is built for content teams, marketers, and anyone who publishes brand work — not just designers. AI handles copy, compositions handle layout, and brand configs keep everything consistent.",
+      a: "Nope. The studio is built for content teams, marketers, and anyone who publishes brand work \u2014 not just designers. AI handles copy, compositions handle layout, and brand configs keep everything consistent.",
     },
     {
       q: "Can I connect my own AI API keys?",
-      a: "Yes — you can add your own OpenAI or Anthropic keys in brand settings. They are stored securely and scoped to your organization.",
+      a: "Yes \u2014 you can add your own OpenAI or Anthropic keys in brand settings. They are stored securely and scoped to your organization.",
     },
     {
       q: "What file formats can I export?",
@@ -990,7 +1115,7 @@ function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
     },
     {
       q: "How does the approval workflow work?",
-      a: "Team plan and above: send assets for review via a shareable link. Reviewers comment, approve, or request changes — no Easel account needed. You get real-time notifications and a full comment thread inside the studio.",
+      a: "Team plan and above: send assets for review via a shareable link. Reviewers comment, approve, or request changes \u2014 no Easel account needed. You get real-time notifications and a full comment thread inside the studio.",
     },
   ];
 
@@ -1044,19 +1169,145 @@ function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
 }
 
 /* ================================================================
+   BOOK WALKTHROUGH MODAL
+   ================================================================ */
+function BookWalkthroughModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setSubmitted(false);
+      return;
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="absolute inset-0 bg-wk-ink/80 backdrop-blur-sm" />
+      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div className="px-6 py-5 border-b border-wk-soft-grey">
+          <div className="flex items-center justify-between">
+            <h3 className="font-garamond text-lg font-semibold text-wk-ink">Book a Walkthrough</h3>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center text-wk-meta-grey hover:text-wk-ink transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-sm text-wk-meta-grey/70 font-inter mt-1">
+            Get a 15-minute demo tailored to your team.
+          </p>
+        </div>
+        {submitted ? (
+          <div className="px-6 py-10 text-center">
+            <div className="w-12 h-12 rounded-full bg-wk-green/10 flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-6 h-6 text-wk-green" />
+            </div>
+            <h4 className="font-garamond text-lg font-semibold text-wk-ink mb-2">You\u2019re on the list</h4>
+            <p className="text-sm text-wk-meta-grey/70 font-inter">
+              We\u2019ll reach out within 24 hours to schedule your walkthrough.
+            </p>
+          </div>
+        ) : (
+          <form
+            data-readdy-form
+            action="https://readdy.ai/api/form/d8ca4sdktk0chtul1bug"
+            method="POST"
+            className="px-6 py-5 space-y-4"
+            onSubmit={() => setSubmitted(true)}
+          >
+            <div>
+              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
+                Name
+              </label>
+              <input
+                type="text"
+                name="name"
+                required
+                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
+                placeholder="Your name"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
+                Email
+              </label>
+              <input
+                type="email"
+                name="email"
+                required
+                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
+                placeholder="you@company.com"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
+                Company
+              </label>
+              <input
+                type="text"
+                name="company"
+                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink placeholder:text-wk-meta-grey/40 font-inter focus:outline-none focus:border-wk-green/30"
+                placeholder="Your company"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-inter font-semibold text-wk-meta-grey/70 uppercase tracking-wider block mb-1.5">
+                Team Size
+              </label>
+              <select
+                name="team_size"
+                className="w-full rounded-lg border border-wk-line bg-white px-3 py-2.5 text-sm text-wk-ink font-inter focus:outline-none focus:border-wk-green/30"
+              >
+                <option value="1-5">1-5 people</option>
+                <option value="6-20">6-20 people</option>
+                <option value="21-100">21-100 people</option>
+                <option value="100+">100+ people</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="w-full py-3 bg-wk-green text-wk-ink rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity"
+            >
+              Request Walkthrough
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ================================================================
    FINAL CTA
    ================================================================ */
 function CTASection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const [interactiveOpen, setInteractiveOpen] = useState(false);
-  const headline = (cmsData?.headline as string) || "Your best ideas are waiting.";
-  const subheadline = (cmsData?.subheadline as string) || "Join the teams who stopped juggling tools and started shipping. One studio, everything you need, 14 days free.";
-  const primaryCta = (cmsData?.primaryCta as string) || "Start your free trial";
-  const secondaryCta = (cmsData?.secondaryCta as string) || "Try interactive demo";
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const headline = (cmsData?.headline as string) || "Ship your first campaign this afternoon.";
+  const subheadline = (cmsData?.subheadline as string) || "Setup takes 10 minutes. Your brand voice is live in one session. No agency. No retainer. No waiting.";
+  const primaryCta = (cmsData?.primaryCta as string) || "Start for free";
+  const secondaryCta = (cmsData?.secondaryCta as string) || "Book a walkthrough";
 
   return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper-warm dark:bg-[#181828] py-24 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
         <Reveal>
+          <span className="wk-label mb-3 block">Start Today</span>
           <h2 className="font-garamond text-3xl md:text-4xl lg:text-[56px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
             {headline}
           </h2>
@@ -1073,10 +1324,10 @@ function CTASection({ cmsData }: { cmsData?: Record<string, unknown> }) {
               <ArrowRight className="w-4 h-4" />
             </Link>
             <button
-              onClick={() => setInteractiveOpen(true)}
+              onClick={() => setWalkthroughOpen(true)}
               className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-white dark:bg-white/[0.05] text-wk-ink dark:text-white border border-wk-line dark:border-white/10 rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Wand2 className="w-4 h-4" />
+              <Calendar className="w-4 h-4" />
               {secondaryCta}
             </button>
           </div>
@@ -1089,13 +1340,13 @@ function CTASection({ cmsData }: { cmsData?: Record<string, unknown> }) {
         open={interactiveOpen}
         onClose={() => setInteractiveOpen(false)}
       />
+      <BookWalkthroughModal
+        open={walkthroughOpen}
+        onClose={() => setWalkthroughOpen(false)}
+      />
     </section>
   );
 }
-
-/* ================================================================
-   FOOTER — now uses shared PublicFooter (read from CMS)
-   ================================================================ */
 
 /* ================================================================
    PAGE
@@ -1107,18 +1358,18 @@ export default function Home() {
     <>
       <SiteMeta />
       <div className="min-h-screen bg-wk-paper dark:bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
-      <PublicNav />
-      <HeroSection cmsData={getSectionData(sections, "hero")} />
-      <LogoBar cmsData={getSectionData(sections, "logoBar")} />
-      <FeaturesSection cmsData={getSectionData(sections, "features")} />
-      <StatsBar cmsData={getSectionData(sections, "statsBar")} />
-      <ShowcaseSection />
-      <WorkflowSection />
-      <PricingPreview />
-      <TestimonialsSection cmsData={getSectionData(sections, "testimonials")} />
-      <FAQSection cmsData={getSectionData(sections, "faq")} />
-      <CTASection cmsData={getSectionData(sections, "cta")} />
-      <PublicFooter />
+        <PublicNav />
+        <HeroSection cmsData={getSectionData(sections, "hero")} />
+        <CopyMarqueeSection />
+        <ProblemSection cmsData={getSectionData(sections, "problem")} />
+        <WhyFailsSection cmsData={getSectionData(sections, "whyFails")} />
+        <SolutionSection cmsData={getSectionData(sections, "solution")} />
+        <LiveDemoSection />
+        <StatsTestimonialsSection cmsData={getSectionData(sections, "testimonials")} />
+        <PricingPreview />
+        <FAQSection cmsData={getSectionData(sections, "faq")} />
+        <CTASection cmsData={getSectionData(sections, "cta")} />
+        <PublicFooter />
       </div>
     </>
   );

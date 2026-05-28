@@ -316,6 +316,31 @@ html.dark {
   }
 }
 
+/* ===== FLOATING COPY KEYFRAMES (NEW) ===== */
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.55; }
+  25% { transform: translateY(-10px) rotate(0.5deg); opacity: 0.85; }
+  50% { transform: translateY(-5px) rotate(-0.3deg); opacity: 0.65; }
+  75% { transform: translateY(-12px) rotate(0deg); opacity: 0.9; }
+}
+
+@keyframes float-gentle-alt {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.5; }
+  33% { transform: translateY(-8px) rotate(-0.5deg); opacity: 0.8; }
+  66% { transform: translateY(-14px) rotate(0.3deg); opacity: 0.6; }
+}
+
+@keyframes float-gentle-slow {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.45; }
+  50% { transform: translateY(-16px) rotate(0.8deg); opacity: 0.75; }
+}
+
+@keyframes marquee-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
 /* ===== AUTH PAGE KEYFRAMES ===== */
 
 @keyframes auth-shake {
