@@ -79,3 +79,7 @@ export type { SupportTicket, AvoidedTicket } from "./support";
 export type { OnboardingChecklistItem } from "./checklist";
 export type { Discipline, MatrixRow, TestShadowDiff } from "./disciplines";
 export type { PaymentProvider } from "./payments";
+
+export { AiGatewayService } from "./ai-gateway";
+
+export type { AiJob, AiArtifact, AiJobStatus, AiJobType } from "./ai-gateway";

@@ -34,12 +34,15 @@ import {
   Brain,
   Network,
   Layers,
+  Wand2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import CampaignBriefEditor, { type Campaign } from "@/pages/studio/campaigns/components/CampaignBriefEditor";
 import BeliefPathEditor from "@/pages/studio/campaigns/components/BeliefPathEditor";
 import MessageArchitectureEditor from "@/pages/studio/campaigns/components/MessageArchitectureEditor";
+import { AiGatewayService } from "@/lib/easel-api/ai-gateway";
+import AIJobStatusPanel from "@/pages/studio/components/AIJobStatusPanel";
 
 interface StudioAsset {
   id: number;
@@ -123,6 +126,9 @@ function CampaignDetailContent() {
   const [addSearch, setAddSearch] = useState("");
   const [editForm, setEditForm] = useState<Partial<Campaign>>();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [aiJobId, setAiJobId] = useState<string | null>(null);
+  const [aiResults, setAiResults] = useState<Record<string, unknown> | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -354,6 +360,37 @@ function CampaignDetailContent() {
   function handleGenerateFromBrief() {
     if (!campaign) return;
     navigate(`/studio/editor?campaign=${campaign.id}&mode=batch`);
+  }
+
+  async function handleAiSuggest() {
+    if (!campaign || !organizationId) return;
+    setAiLoading(true);
+    setAiResults(null);
+    setAiJobId(null);
+
+    const result = await AiGatewayService.planCampaign({
+      organizationId: String(organizationId),
+      brandDna: {
+        name: campaign.name,
+        objective: campaign.objective,
+        target_audience: campaign.target_audience,
+        positioning: campaign.positioning,
+        tone: campaign.tone,
+        campaign_cta: campaign.campaign_cta,
+        offers: campaign.offers,
+        proof_points: campaign.proof_points,
+      },
+      userRequest: `Create a campaign strategy for "${campaign.name}". Objective: ${campaign.objective ?? "Not specified"}. Target: ${campaign.target_audience ?? "Not specified"}.`,
+    });
+
+    if (result.data?.jobId) {
+      setAiJobId(result.data.jobId);
+    } else if (result.data && !result.data.jobId) {
+      // Direct response (synchronous)
+      setAiResults(result.data);
+    } else {
+      setAiLoading(false);
+    }
   }
 
   const filteredAssets = assets.filter((a) => {
@@ -911,12 +948,52 @@ function CampaignDetailContent() {
 
         {/* Brief Tab */}
         {activeTab === "brief" && campaign && (
-          <CampaignBriefEditor
-            campaign={campaign}
-            onSave={handleSaveBrief}
-            saving={saving}
-            onGenerateFromBrief={handleGenerateFromBrief}
-          />
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div />
+              <button
+                onClick={handleAiSuggest}
+                disabled={aiLoading || !!aiJobId}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-easel-green text-white rounded-lg text-sm font-inter font-medium hover:opacity-90 transition-opacity disabled:opacity-40 whitespace-nowrap"
+              >
+                {aiLoading || aiJobId ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Wand2 className="w-4 h-4" />
+                )}
+                {aiJobId ? "Generating..." : "AI Suggest Strategy"}
+              </button>
+            </div>
+
+            {aiJobId && (
+              <AIJobStatusPanel
+                jobId={aiJobId}
+                onComplete={(job) => {
+                  setAiLoading(false);
+                  if (job.outputJson) {
+                    setAiResults(job.outputJson);
+                  }
+                }}
+                onError={() => setAiLoading(false)}
+              />
+            )}
+
+            {aiResults && (
+              <div className="bg-white border border-soft-grey rounded-lg p-4">
+                <h3 className="font-garamond text-lg font-semibold text-ink-black mb-3">AI Strategy Suggestions</h3>
+                <pre className="text-xs font-inter text-metadata-grey bg-paper rounded-md p-3 overflow-x-auto max-h-80">
+                  {JSON.stringify(aiResults, null, 2)}
+                </pre>
+              </div>
+            )}
+
+            <CampaignBriefEditor
+              campaign={campaign}
+              onSave={handleSaveBrief}
+              saving={saving}
+              onGenerateFromBrief={handleGenerateFromBrief}
+            />
+          </div>
         )}
 
         {/* Belief Paths Tab */}

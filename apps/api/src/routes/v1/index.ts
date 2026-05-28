@@ -6,6 +6,7 @@ import { queueStatus } from '../../jobs/queue.js';
 import { getStorageDriverStatus, getStorageStatus } from '../../storage/client.js';
 import { getMemberships, isProductAdmin } from '../../services/authz.js';
 import { registerWave1Routes } from './wave1.js';
+import { registerAiRoutes } from './ai.js';
 
 export async function registerV1Routes(app: FastifyInstance): Promise<void> {
   app.get('/v1/health', async () => ({
@@ -69,4 +70,5 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
   });
 
   await registerWave1Routes(app);
+  await registerAiRoutes(app);
 }
