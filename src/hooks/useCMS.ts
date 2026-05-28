@@ -1,17 +1,20 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { easelClient } from "@/lib/easel-api";
-import { supabase } from "@/lib/supabase";
+import { ContentService } from "@/lib/easel-api";
 
 // ─── Types ───────────────────────────────────────────────────────────
 
 export interface CMSSiteSetting {
+  id?: string | number;
   key: string;
-  value: { text?: string; url?: string; enabled?: boolean };
+  value: { text?: string; url?: string; enabled?: boolean } & Record<
+    string,
+    unknown
+  >;
   updated_at: string;
 }
 
 export interface CMSPage {
-  id: number;
+  id: string | number;
   slug: string;
   title: string;
   meta_description: string | null;
@@ -30,7 +33,7 @@ export interface CMSPageSection {
 }
 
 export interface CMSArticleCategory {
-  id: number;
+  id: string | number;
   slug: string;
   name: string;
   description: string | null;
@@ -40,13 +43,13 @@ export interface CMSArticleCategory {
 }
 
 export interface CMSArticle {
-  id: number;
+  id: string | number;
   slug: string;
   title: string;
   excerpt: string | null;
   content: Record<string, unknown>;
   content_html?: string | null;
-  category_id: number | null;
+  category_id: string | number | null;
   cover_image_url: string | null;
   author_name: string;
   read_time: string;
@@ -60,6 +63,171 @@ export interface CMSArticle {
   category?: CMSArticleCategory | null;
 }
 
+type RawRecord = Record<string, unknown>;
+
+const valueText = (setting?: CMSSiteSetting): string =>
+  setting?.value?.text || setting?.value?.url || "";
+
+const settingMap = (
+  settings: CMSSiteSetting[] = [],
+): Record<string, CMSSiteSetting> =>
+  Object.fromEntries(settings.map((setting) => [setting.key, setting]));
+
+const normalizeSetting = (
+  row: Partial<CMSSiteSetting> & RawRecord,
+): CMSSiteSetting => ({
+  id: row.id as string | number | undefined,
+  key: String(row.key || ""),
+  value:
+    row.value && typeof row.value === "object" && !Array.isArray(row.value)
+      ? (row.value as CMSSiteSetting["value"])
+      : { text: String(row.value || "") },
+  updated_at: String(row.updated_at || row.updatedAt || ""),
+});
+
+const normalizePage = (row: RawRecord): CMSPage => {
+  const content =
+    row.content &&
+    typeof row.content === "object" &&
+    !Array.isArray(row.content)
+      ? (row.content as RawRecord)
+      : {};
+  return {
+    id: (row.id as string | number) || "",
+    slug: String(row.slug || ""),
+    title: String(row.title || ""),
+    meta_description: (row.meta_description || row.metaDescription || null) as
+      | string
+      | null,
+    meta_keywords: (row.meta_keywords || row.metaKeywords || null) as
+      | string
+      | null,
+    sections: Array.isArray(row.sections)
+      ? (row.sections as CMSPageSection[])
+      : Array.isArray(content.sections)
+        ? (content.sections as CMSPageSection[])
+        : [],
+    is_published: Boolean(
+      row.is_published ?? row.isPublished ?? row.status === "published",
+    ),
+    updated_at: String(row.updated_at || row.updatedAt || ""),
+    created_at: String(row.created_at || row.createdAt || ""),
+  };
+};
+
+const normalizeCategory = (row: RawRecord): CMSArticleCategory => {
+  const metadata =
+    row.metadata &&
+    typeof row.metadata === "object" &&
+    !Array.isArray(row.metadata)
+      ? (row.metadata as RawRecord)
+      : {};
+  return {
+    id: (row.id as string | number) || "",
+    slug: String(row.slug || ""),
+    name: String(row.name || ""),
+    description: (row.description || metadata.description || null) as
+      | string
+      | null,
+    icon: String(row.icon || metadata.icon || ""),
+    article_type: (row.article_type ||
+      row.articleType ||
+      metadata.article_type ||
+      "blog") as "blog" | "help",
+    sort_order: Number(
+      row.sort_order ?? row.sortOrder ?? metadata.sort_order ?? 0,
+    ),
+  };
+};
+
+const normalizeArticle = (
+  row: RawRecord,
+  categories: CMSArticleCategory[] = [],
+): CMSArticle => {
+  const metadata =
+    row.metadata &&
+    typeof row.metadata === "object" &&
+    !Array.isArray(row.metadata)
+      ? (row.metadata as RawRecord)
+      : {};
+  const categoryId = (row.category_id ?? row.categoryId ?? null) as
+    | string
+    | number
+    | null;
+  return {
+    id: (row.id as string | number) || "",
+    slug: String(row.slug || ""),
+    title: String(row.title || ""),
+    excerpt: (row.excerpt || null) as string | null,
+    content:
+      typeof row.content === "string"
+        ? { html: row.content }
+        : (row.content as RawRecord) || {},
+    content_html: (row.content_html ||
+      row.contentHtml ||
+      (typeof row.content === "string" ? row.content : null)) as string | null,
+    category_id: categoryId,
+    cover_image_url: (row.cover_image_url ||
+      row.coverImageUrl ||
+      row.featured_image ||
+      row.featuredImage ||
+      null) as string | null,
+    author_name: String(
+      row.author_name || row.authorName || metadata.author_name || "Easel Team",
+    ),
+    read_time: String(
+      row.read_time || row.readTime || metadata.read_time || "5 min read",
+    ),
+    is_featured: Boolean(
+      row.is_featured ?? row.isFeatured ?? row.featured ?? false,
+    ),
+    is_published: Boolean(
+      row.is_published ?? row.isPublished ?? row.status === "published",
+    ),
+    published_at: (row.published_at || row.publishedAt || null) as
+      | string
+      | null,
+    article_type: (row.article_type ||
+      row.articleType ||
+      metadata.article_type ||
+      "blog") as "blog" | "help",
+    view_count: Number(row.view_count ?? row.viewCount ?? 0),
+    created_at: String(row.created_at || row.createdAt || ""),
+    updated_at: String(row.updated_at || row.updatedAt || ""),
+    category:
+      categories.find(
+        (category) => String(category.id) === String(categoryId),
+      ) ||
+      ((row.category as CMSArticleCategory | null) ?? null),
+  };
+};
+
+const articleApiPayload = (article: Partial<CMSArticle>): RawRecord => ({
+  ...article,
+  categoryId: article.category_id,
+  featured: article.is_featured,
+  status: article.is_published ? "published" : "draft",
+  featuredImage: article.cover_image_url,
+  metadata: {
+    article_type: article.article_type,
+    author_name: article.author_name,
+    read_time: article.read_time,
+  },
+  content:
+    typeof article.content_html === "string"
+      ? article.content_html
+      : typeof article.content === "string"
+        ? article.content
+        : article.content_html || "",
+});
+
+const loadSettings = async (keys?: string[]): Promise<CMSSiteSetting[]> => {
+  const { data } = await ContentService.listSiteSettings(keys);
+  return (data || []).map((row) =>
+    normalizeSetting(row as unknown as RawRecord),
+  );
+};
+
 // ─── Logo hook (used site-wide) ─────────────────────────────────────
 
 export function useSiteLogo() {
@@ -69,24 +237,13 @@ export function useSiteLogo() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("cms_site_settings")
-      .select("key, value")
-      .in("key", ["logo_url", "logo_dark_url", "brand_name"])
-      .then(({ data }) => {
-        if (cancelled) return;
-        (data || []).forEach((row: CMSSiteSetting) => {
-          if (row.key === "logo_url" && row.value?.url) {
-            setLogoUrl(row.value.url);
-          }
-          if (row.key === "logo_dark_url" && row.value?.url) {
-            setLogoDarkUrl(row.value.url);
-          }
-          if (row.key === "brand_name" && row.value?.text) {
-            setBrandName(row.value.text);
-          }
-        });
-      });
+    loadSettings(["logo_url", "logo_dark_url", "brand_name"]).then((rows) => {
+      if (cancelled) return;
+      const settings = settingMap(rows);
+      setLogoUrl(valueText(settings.logo_url));
+      setLogoDarkUrl(valueText(settings.logo_dark_url));
+      setBrandName(valueText(settings.brand_name) || "EASEL");
+    });
     return () => {
       cancelled = true;
     };
@@ -109,32 +266,31 @@ export function useSiteMeta() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("cms_site_settings")
-      .select("key, value")
-      .in("key", [
-        "seo_default_title",
-        "seo_default_description",
-        "favicon_url",
-        "logo_url",
-        "brand_name",
-        "seo_keywords",
-      ])
-      .then(({ data }) => {
-        if (cancelled) return;
-        const map: Record<string, string> = {};
-        (data || []).forEach((row: CMSSiteSetting) => {
-          map[row.key] = row.value?.text || row.value?.url || "";
-        });
-        setMeta({
-          title: map.seo_default_title || map.brand_name || "Easel",
-          description: map.seo_default_description || "",
-          faviconUrl: map.favicon_url || "",
-          ogImage: map.logo_url || "",
-          brandName: map.brand_name || "Easel",
-          keywords: map.seo_keywords || "",
-        });
+    loadSettings([
+      "seo_default_title",
+      "seo_default_description",
+      "favicon_url",
+      "logo_url",
+      "brand_name",
+      "seo_keywords",
+    ]).then((rows) => {
+      if (cancelled) return;
+      const settings = settingMap(rows);
+      const map = Object.fromEntries(
+        Object.entries(settings).map(([key, setting]) => [
+          key,
+          valueText(setting),
+        ]),
+      );
+      setMeta({
+        title: map.seo_default_title || map.brand_name || "Easel",
+        description: map.seo_default_description || "",
+        faviconUrl: map.favicon_url || "",
+        ogImage: map.logo_url || "",
+        brandName: map.brand_name || "Easel",
+        keywords: map.seo_keywords || "",
       });
+    });
     return () => {
       cancelled = true;
     };
@@ -150,10 +306,10 @@ export function useCMSSettings() {
   const [loading, setLoading] = useState(true);
 
   const fetchSettings = useCallback(async () => {
-    const { data } = await supabase.from("cms_site_settings").select("*");
+    const rows = await loadSettings();
     const map: Record<string, string> = {};
-    (data || []).forEach((s: CMSSiteSetting) => {
-      map[s.key] = s.value.text || s.value.url || "";
+    rows.forEach((setting) => {
+      map[setting.key] = valueText(setting);
     });
     setSettings(map);
     setLoading(false);
@@ -163,15 +319,10 @@ export function useCMSSettings() {
     fetchSettings();
   }, [fetchSettings]);
 
-  const updateSetting = useCallback(
-    async (key: string, value: string) => {
-      await supabase
-        .from("cms_site_settings")
-        .upsert({ key, value: { text: value }, updated_at: new Date().toISOString() });
-      setSettings((prev) => ({ ...prev, [key]: value }));
-    },
-    []
-  );
+  const updateSetting = useCallback(async (key: string, value: string) => {
+    await ContentService.upsertSiteSetting(key, { text: value });
+    setSettings((prev) => ({ ...prev, [key]: value }));
+  }, []);
 
   return { settings, loading, updateSetting, refresh: fetchSettings };
 }
@@ -183,17 +334,8 @@ export function useCMSPage(slug: string) {
   const [loading, setLoading] = useState(true);
 
   const fetchPage = useCallback(async () => {
-    const { data } = await supabase
-      .from("cms_pages")
-      .select("*")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (data) {
-      setPage({
-        ...data,
-        sections: Array.isArray(data.sections) ? data.sections : [],
-      } as CMSPage);
-    }
+    const { data } = await ContentService.getPageBySlug(slug);
+    setPage(data ? normalizePage(data as unknown as RawRecord) : null);
     setLoading(false);
   }, [slug]);
 
@@ -203,14 +345,16 @@ export function useCMSPage(slug: string) {
 
   const updatePage = useCallback(
     async (updates: Partial<CMSPage>) => {
-      const { error } = await supabase
-        .from("cms_pages")
-        .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq("slug", slug);
-      if (!error) fetchPage();
-      return !error;
+      const result = await ContentService.updatePageBySlug(slug, {
+        ...updates,
+        content: { sections: updates.sections },
+        status: updates.is_published ? "published" : "draft",
+        updated_at: new Date().toISOString(),
+      });
+      if (!result.error) fetchPage();
+      return !result.error;
     },
-    [slug, fetchPage]
+    [slug, fetchPage],
   );
 
   return { page, loading, updatePage, refresh: fetchPage };
@@ -224,20 +368,19 @@ export function useCMSArticles(type: "blog" | "help") {
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [{ data: articlesData }, { data: catData }] = await Promise.all([
-      supabase
-        .from("cms_articles")
-        .select("*, category:cms_article_categories(*)")
-        .eq("article_type", type)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("cms_article_categories")
-        .select("*")
-        .eq("article_type", type)
-        .order("sort_order"),
+    const [articleResult, categoryResult] = await Promise.all([
+      ContentService.getArticles({ type }),
+      ContentService.getArticleCategories(type),
     ]);
-    setArticles((articlesData || []) as CMSArticle[]);
-    setCategories((catData || []) as CMSArticleCategory[]);
+    const normalizedCategories = (categoryResult.data || []).map((row) =>
+      normalizeCategory(row as unknown as RawRecord),
+    );
+    setCategories(normalizedCategories);
+    setArticles(
+      (articleResult.data || []).map((row) =>
+        normalizeArticle(row as unknown as RawRecord, normalizedCategories),
+      ),
+    );
     setLoading(false);
   }, [type]);
 
@@ -247,57 +390,50 @@ export function useCMSArticles(type: "blog" | "help") {
 
   const createArticle = useCallback(
     async (article: Partial<CMSArticle>) => {
-      const { data, error } = await supabase
-        .from("cms_articles")
-        .insert({
-          ...article,
-          article_type: type,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .select()
-        .single();
-      if (!error) fetchAll();
-      return { data, error };
+      const result = await ContentService.createArticle({
+        ...articleApiPayload({ ...article, article_type: type }),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      if (!result.error) fetchAll();
+      return result;
     },
-    [type, fetchAll]
+    [type, fetchAll],
   );
 
   const updateArticle = useCallback(
-    async (id: number, updates: Partial<CMSArticle>) => {
-      const { error } = await supabase
-        .from("cms_articles")
-        .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq("id", id);
-      if (!error) fetchAll();
-      return !error;
+    async (id: string | number, updates: Partial<CMSArticle>) => {
+      const result = await ContentService.updateArticle(id, {
+        ...articleApiPayload(updates),
+        updated_at: new Date().toISOString(),
+      });
+      if (!result.error) fetchAll();
+      return !result.error;
     },
-    [fetchAll]
+    [fetchAll],
   );
 
   const deleteArticle = useCallback(
-    async (id: number) => {
-      const { error } = await supabase.from("cms_articles").delete().eq("id", id);
-      if (!error) fetchAll();
-      return !error;
+    async (id: string | number) => {
+      const result = await ContentService.deleteArticle(id);
+      if (!result.error) fetchAll();
+      return !result.error;
     },
-    [fetchAll]
+    [fetchAll],
   );
 
   const publishArticle = useCallback(
-    async (id: number, publish: boolean) => {
-      const { error } = await supabase
-        .from("cms_articles")
-        .update({
-          is_published: publish,
-          published_at: publish ? new Date().toISOString() : null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id);
-      if (!error) fetchAll();
-      return !error;
+    async (id: string | number, publish: boolean) => {
+      const result = await ContentService.updateArticle(id, {
+        is_published: publish,
+        status: publish ? "published" : "draft",
+        published_at: publish ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      });
+      if (!result.error) fetchAll();
+      return !result.error;
     },
-    [fetchAll]
+    [fetchAll],
   );
 
   return {
@@ -320,25 +456,12 @@ export function usePublicCMSPage(slug: string) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("cms_pages")
-      .select("*")
-      .eq("slug", slug)
-      .eq("is_published", true)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setPage(
-            data
-              ? ({
-                  ...data,
-                  sections: Array.isArray(data.sections) ? data.sections : [],
-                } as CMSPage)
-              : null
-          );
-          setLoading(false);
-        }
-      });
+    ContentService.getPageBySlug(slug, true).then(({ data }) => {
+      if (!cancelled) {
+        setPage(data ? normalizePage(data as unknown as RawRecord) : null);
+        setLoading(false);
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -347,33 +470,28 @@ export function usePublicCMSPage(slug: string) {
   return { page, loading };
 }
 
-export function usePublicArticles(type: "blog" | "help", categorySlug?: string) {
+export function usePublicArticles(
+  type: "blog" | "help",
+  categorySlug?: string,
+) {
   const [articles, setArticles] = useState<CMSArticle[]>([]);
   const [featured, setFeatured] = useState<CMSArticle | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    let query = supabase
-      .from("cms_articles")
-      .select("*, category:cms_article_categories(*)")
-      .eq("article_type", type)
-      .eq("is_published", true)
-      .order("created_at", { ascending: false });
-
-    if (categorySlug) {
-      query = query.eq("category.slug", categorySlug);
-    }
-
-    query.then(({ data }) => {
-      if (!cancelled) {
-        const list = (data || []) as CMSArticle[];
-        setArticles(list.filter((a) => !a.is_featured));
-        setFeatured(list.find((a) => a.is_featured) || null);
-        setLoading(false);
-      }
-    });
-
+    ContentService.getArticles({ type, categorySlug, published: true }).then(
+      ({ data }) => {
+        if (!cancelled) {
+          const list = (data || []).map((row) =>
+            normalizeArticle(row as unknown as RawRecord),
+          );
+          setArticles(list.filter((article) => !article.is_featured));
+          setFeatured(list.find((article) => article.is_featured) || null);
+          setLoading(false);
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -388,19 +506,14 @@ export function usePublicArticle(slug: string, type: "blog" | "help") {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("cms_articles")
-      .select("*, category:cms_article_categories(*)")
-      .eq("slug", slug)
-      .eq("article_type", type)
-      .eq("is_published", true)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) {
-          setArticle(data as CMSArticle | null);
-          setLoading(false);
-        }
-      });
+    ContentService.getArticle(slug, type).then(({ data }) => {
+      if (!cancelled) {
+        setArticle(
+          data ? normalizeArticle(data as unknown as RawRecord) : null,
+        );
+        setLoading(false);
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -414,14 +527,14 @@ export function usePublicCategories(type: "blog" | "help") {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("cms_article_categories")
-      .select("*")
-      .eq("article_type", type)
-      .order("sort_order")
-      .then(({ data }) => {
-        if (!cancelled) setCategories((data || []) as CMSArticleCategory[]);
-      });
+    ContentService.getArticleCategories(type).then(({ data }) => {
+      if (!cancelled)
+        setCategories(
+          (data || []).map((row) =>
+            normalizeCategory(row as unknown as RawRecord),
+          ),
+        );
+    });
     return () => {
       cancelled = true;
     };
@@ -438,8 +551,8 @@ export function usePageSections(slug: string) {
   const sections = useMemo(() => {
     if (!page) return {} as Record<string, Record<string, unknown>>;
     const map: Record<string, Record<string, unknown>> = {};
-    (page.sections || []).forEach((s: CMSPageSection) => {
-      map[s.id] = s.data || {};
+    (page.sections || []).forEach((section: CMSPageSection) => {
+      map[section.id] = section.data || {};
     });
     return map;
   }, [page]);
@@ -449,7 +562,7 @@ export function usePageSections(slug: string) {
 
 export function getSectionData<T extends Record<string, unknown>>(
   sections: Record<string, Record<string, unknown>>,
-  id: string
+  id: string,
 ): T | undefined {
   return sections[id] as T | undefined;
 }
@@ -511,7 +624,8 @@ const DEFAULT_NAV: SiteNavConfig = {
 };
 
 const DEFAULT_FOOTER: SiteFooterConfig = {
-  tagline: "One studio for your entire content operation. Copy, design, review, export — all in one place.",
+  tagline:
+    "One studio for your entire content operation. Copy, design, review, export — all in one place.",
   columns: [
     {
       title: "Product",
@@ -556,20 +670,22 @@ export function usePublicNav() {
 
   const fetchNav = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("cms_site_settings")
-      .select("value")
-      .eq("key", "site_navigation")
-      .maybeSingle();
-    if (data?.value && typeof data.value === "object" && !Array.isArray(data.value)) {
-      const val = data.value as Record<string, unknown>;
+    const settings = settingMap(await loadSettings(["site_navigation"]));
+    const value = settings.site_navigation?.value;
+    if (value && typeof value === "object" && !Array.isArray(value)) {
       setNav({
-        items: Array.isArray(val.items) ? (val.items as SiteNavLink[]) : DEFAULT_NAV.items,
-        cta_label: (val.cta_label as string) || DEFAULT_NAV.cta_label,
-        cta_href: (val.cta_href as string) || DEFAULT_NAV.cta_href,
-        show_signin: typeof val.show_signin === "boolean" ? val.show_signin : DEFAULT_NAV.show_signin,
-        signin_label: (val.signin_label as string) || DEFAULT_NAV.signin_label,
-        signin_href: (val.signin_href as string) || DEFAULT_NAV.signin_href,
+        items: Array.isArray(value.items)
+          ? (value.items as SiteNavLink[])
+          : DEFAULT_NAV.items,
+        cta_label: (value.cta_label as string) || DEFAULT_NAV.cta_label,
+        cta_href: (value.cta_href as string) || DEFAULT_NAV.cta_href,
+        show_signin:
+          typeof value.show_signin === "boolean"
+            ? value.show_signin
+            : DEFAULT_NAV.show_signin,
+        signin_label:
+          (value.signin_label as string) || DEFAULT_NAV.signin_label,
+        signin_href: (value.signin_href as string) || DEFAULT_NAV.signin_href,
       });
     }
     setLoading(false);
@@ -588,19 +704,22 @@ export function usePublicFooter() {
 
   const fetchFooter = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("cms_site_settings")
-      .select("value")
-      .eq("key", "site_footer")
-      .maybeSingle();
-    if (data?.value && typeof data.value === "object" && !Array.isArray(data.value)) {
-      const val = data.value as Record<string, unknown>;
+    const settings = settingMap(await loadSettings(["site_footer"]));
+    const value = settings.site_footer?.value;
+    if (value && typeof value === "object" && !Array.isArray(value)) {
       setFooter({
-        tagline: (val.tagline as string) || DEFAULT_FOOTER.tagline,
-        columns: Array.isArray(val.columns) ? (val.columns as SiteFooterColumn[]) : DEFAULT_FOOTER.columns,
-        newsletter_enabled: typeof val.newsletter_enabled === "boolean" ? val.newsletter_enabled : DEFAULT_FOOTER.newsletter_enabled,
-        social_links: Array.isArray(val.social_links) ? (val.social_links as SiteSocialLink[]) : DEFAULT_FOOTER.social_links,
-        copyright: (val.copyright as string) || DEFAULT_FOOTER.copyright,
+        tagline: (value.tagline as string) || DEFAULT_FOOTER.tagline,
+        columns: Array.isArray(value.columns)
+          ? (value.columns as SiteFooterColumn[])
+          : DEFAULT_FOOTER.columns,
+        newsletter_enabled:
+          typeof value.newsletter_enabled === "boolean"
+            ? value.newsletter_enabled
+            : DEFAULT_FOOTER.newsletter_enabled,
+        social_links: Array.isArray(value.social_links)
+          ? (value.social_links as SiteSocialLink[])
+          : DEFAULT_FOOTER.social_links,
+        copyright: (value.copyright as string) || DEFAULT_FOOTER.copyright,
       });
     }
     setLoading(false);
@@ -620,34 +739,49 @@ export function useSiteBranding() {
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("cms_site_settings")
-      .select("key, value")
-      .in("key", ["site_navigation", "site_footer"]);
+    const settings = settingMap(
+      await loadSettings(["site_navigation", "site_footer"]),
+    );
+    const navValue = settings.site_navigation?.value;
+    const footerValue = settings.site_footer?.value;
 
-    const navRow = (data || []).find((r: CMSSiteSetting) => r.key === "site_navigation");
-    const footerRow = (data || []).find((r: CMSSiteSetting) => r.key === "site_footer");
-
-    if (navRow?.value && typeof navRow.value === "object" && !Array.isArray(navRow.value)) {
-      const val = navRow.value as Record<string, unknown>;
+    if (navValue && typeof navValue === "object" && !Array.isArray(navValue)) {
       setNav({
-        items: Array.isArray(val.items) ? (val.items as SiteNavLink[]) : DEFAULT_NAV.items,
-        cta_label: (val.cta_label as string) || DEFAULT_NAV.cta_label,
-        cta_href: (val.cta_href as string) || DEFAULT_NAV.cta_href,
-        show_signin: typeof val.show_signin === "boolean" ? val.show_signin : DEFAULT_NAV.show_signin,
-        signin_label: (val.signin_label as string) || DEFAULT_NAV.signin_label,
-        signin_href: (val.signin_href as string) || DEFAULT_NAV.signin_href,
+        items: Array.isArray(navValue.items)
+          ? (navValue.items as SiteNavLink[])
+          : DEFAULT_NAV.items,
+        cta_label: (navValue.cta_label as string) || DEFAULT_NAV.cta_label,
+        cta_href: (navValue.cta_href as string) || DEFAULT_NAV.cta_href,
+        show_signin:
+          typeof navValue.show_signin === "boolean"
+            ? navValue.show_signin
+            : DEFAULT_NAV.show_signin,
+        signin_label:
+          (navValue.signin_label as string) || DEFAULT_NAV.signin_label,
+        signin_href:
+          (navValue.signin_href as string) || DEFAULT_NAV.signin_href,
       });
     }
 
-    if (footerRow?.value && typeof footerRow.value === "object" && !Array.isArray(footerRow.value)) {
-      const val = footerRow.value as Record<string, unknown>;
+    if (
+      footerValue &&
+      typeof footerValue === "object" &&
+      !Array.isArray(footerValue)
+    ) {
       setFooter({
-        tagline: (val.tagline as string) || DEFAULT_FOOTER.tagline,
-        columns: Array.isArray(val.columns) ? (val.columns as SiteFooterColumn[]) : DEFAULT_FOOTER.columns,
-        newsletter_enabled: typeof val.newsletter_enabled === "boolean" ? val.newsletter_enabled : DEFAULT_FOOTER.newsletter_enabled,
-        social_links: Array.isArray(val.social_links) ? (val.social_links as SiteSocialLink[]) : DEFAULT_FOOTER.social_links,
-        copyright: (val.copyright as string) || DEFAULT_FOOTER.copyright,
+        tagline: (footerValue.tagline as string) || DEFAULT_FOOTER.tagline,
+        columns: Array.isArray(footerValue.columns)
+          ? (footerValue.columns as SiteFooterColumn[])
+          : DEFAULT_FOOTER.columns,
+        newsletter_enabled:
+          typeof footerValue.newsletter_enabled === "boolean"
+            ? footerValue.newsletter_enabled
+            : DEFAULT_FOOTER.newsletter_enabled,
+        social_links: Array.isArray(footerValue.social_links)
+          ? (footerValue.social_links as SiteSocialLink[])
+          : DEFAULT_FOOTER.social_links,
+        copyright:
+          (footerValue.copyright as string) || DEFAULT_FOOTER.copyright,
       });
     }
 
@@ -659,16 +793,18 @@ export function useSiteBranding() {
   }, [fetchAll]);
 
   const saveNav = useCallback(async (newNav: SiteNavConfig) => {
-    await supabase
-      .from("cms_site_settings")
-      .upsert({ key: "site_navigation", value: newNav as unknown as Record<string, unknown>, updated_at: new Date().toISOString() });
+    await ContentService.upsertSiteSetting(
+      "site_navigation",
+      newNav as unknown as CMSSiteSetting["value"],
+    );
     setNav(newNav);
   }, []);
 
   const saveFooter = useCallback(async (newFooter: SiteFooterConfig) => {
-    await supabase
-      .from("cms_site_settings")
-      .upsert({ key: "site_footer", value: newFooter as unknown as Record<string, unknown>, updated_at: new Date().toISOString() });
+    await ContentService.upsertSiteSetting(
+      "site_footer",
+      newFooter as unknown as CMSSiteSetting["value"],
+    );
     setFooter(newFooter);
   }, []);
 
