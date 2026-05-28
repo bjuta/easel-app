@@ -5,6 +5,7 @@ import {
   useState,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
 import { easelClient } from "@/lib/easel-api";
 import { OrganizationService } from "@/lib/easel-api";
@@ -62,9 +63,10 @@ interface BrandConfigContextValue {
   isLoading: boolean;
   organizationId: number | null;
   organizations: Organization[];
-  setActiveOrganization: (id: number) => void;
+  setActiveOrganization: (id: number | string) => void;
   refresh: () => void;
-  refreshOrgs: () => void;
+  refreshOrgs: () => Promise<void>;
+  seedOrganization: (org: { id: number | string; name: string; role?: string }) => void;
   getLogoLight: () => string;
   getLogoDark: () => string;
   user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null;
@@ -77,7 +79,8 @@ const BrandConfigContext = createContext<BrandConfigContextValue>({
   organizations: [],
   setActiveOrganization: () => {},
   refresh: () => {},
-  refreshOrgs: () => {},
+  refreshOrgs: async () => {},
+  seedOrganization: () => {},
   getLogoLight: () => DEFAULT_LOGO_LIGHT,
   getLogoDark: () => DEFAULT_LOGO_DARK,
   user: null,
@@ -90,7 +93,11 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
   const [user, setUser] = useState<BrandConfigContextValue["user"]>(null);
 
+  const orgsLoadingRef = useRef(false);
+
   const loadOrgs = useCallback(async () => {
+    if (orgsLoadingRef.current) return;
+    orgsLoadingRef.current = true;
     try {
       const currentUser = await easelClient.getCurrentUser();
       setUser(currentUser ? { id: currentUser.id, email: currentUser.email || undefined, user_metadata: currentUser.user_metadata } : null);
@@ -134,6 +141,8 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     } catch {
       setOrganizations([]);
       setActiveOrgId(null);
+    } finally {
+      orgsLoadingRef.current = false;
     }
   }, []);
 
@@ -189,9 +198,10 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     styleTag.textContent = faces.join("\n");
   }, [config.font_url_primary, config.font_url_secondary]);
 
-  const setActiveOrganization = useCallback((id: number) => {
-    setActiveOrgId(id);
-    localStorage.setItem("studio_active_org", String(id));
+  const setActiveOrganization = useCallback((id: number | string) => {
+    const normalizedId = Number(id);
+    setActiveOrgId(normalizedId);
+    localStorage.setItem("studio_active_org", String(normalizedId));
   }, []);
 
   const refresh = useCallback(() => {
@@ -200,9 +210,20 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     setTimeout(() => setActiveOrgId(current), 10);
   }, [activeOrgId]);
 
-  const refreshOrgs = useCallback(() => {
-    loadOrgs();
+  const refreshOrgs = useCallback(async () => {
+    await loadOrgs();
   }, [loadOrgs]);
+
+  const seedOrganization = useCallback((org: { id: number | string; name: string; role?: string }) => {
+    const normalizedId = Number(org.id);
+    setOrganizations((current) => {
+      const nextOrg = { id: normalizedId, name: org.name, role: org.role || "owner" };
+      return current.some((item) => item.id === normalizedId)
+        ? current.map((item) => (item.id === normalizedId ? nextOrg : item))
+        : [...current, nextOrg];
+    });
+    setActiveOrganization(normalizedId);
+  }, [setActiveOrganization]);
 
   const getLogoLight = useCallback(
     () => config.logo_url_light || DEFAULT_LOGO_LIGHT,
@@ -248,6 +269,7 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
         setActiveOrganization,
         refresh,
         refreshOrgs,
+        seedOrganization,
         getLogoLight,
         getLogoDark,
         user,

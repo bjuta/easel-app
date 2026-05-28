@@ -46,7 +46,7 @@ import {
   batchReview,
 } from "@/lib/easelAdminApi";
 import { useLivePolling } from "@/hooks/useLivePolling";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
 import { POLL_DESIGN_LIBRARY, DEFAULT_ATOM_CONFIDENCE } from "../config/adminConstants";
 import { computeMarketplacePrice } from "@/lib/marketplacePricing";
@@ -398,15 +398,22 @@ export default function SpecimenReviewPage() {
   } = useLivePolling<Specimen[]>({
     fetcher: async () => {
       if (!org) return [];
-      let q = supabase.from("admin_specimens").select("*").eq("organization_id", org.id);
-      if (statusFilter !== "all") q = q.eq("status", statusFilter);
-      if (search.trim()) q = q.or(`title.ilike.%${search.trim()}%,id.ilike.%${search.trim()}%`);
-      if (schoolFilter !== "all") q = q.eq("primary_discipline", schoolFilter);
-      if (formatFilter !== "all") q = q.eq("format", formatFilter);
-      if (industryFilter !== "all") q = q.eq("industry_context", industryFilter);
-      if (layoutFilter !== "all") q = q.eq("layout_family", layoutFilter);
-      if (batchFilter !== "all") q = q.eq("generation_batch", batchFilter);
-      const { data, error } = await q.order("updated_at", { ascending: false });
+      const eq: Record<string, string | number> = { organization_id: org.id };
+      if (statusFilter !== "all") eq.status = statusFilter;
+      if (schoolFilter !== "all") eq.primary_discipline = schoolFilter;
+      if (formatFilter !== "all") eq.format = formatFilter;
+      if (industryFilter !== "all") eq.industry_context = industryFilter;
+      if (layoutFilter !== "all") eq.layout_family = layoutFilter;
+      if (batchFilter !== "all") eq.generation_batch = batchFilter;
+      const { data: rawData, error } = await AdminApiService.list<Record<string, unknown>>("admin_specimens", {
+        eq,
+        search: search.trim() || undefined,
+        orderColumn: "updated_at",
+        orderAscending: false,
+      });
+      const data = search.trim()
+        ? rawData.filter((row) => `${row.title || ""} ${row.id || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+        : rawData;
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
@@ -427,16 +434,14 @@ export default function SpecimenReviewPage() {
 
   useEffect(() => {
     if (!org) return;
-    supabase
-      .from("admin_library_versions")
-      .select("name")
-      .eq("organization_id", org.id)
-      .eq("status", "active")
-      .order("published_at", { ascending: false })
-      .limit(1)
-      .then(({ data }) => {
-        setActiveLibraryVersion(data?.[0]?.name || "—");
-      });
+    AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+      eq: { organization_id: org.id, status: "active" },
+      orderColumn: "published_at",
+      orderAscending: false,
+      limit: 1,
+    }).then(({ data }) => {
+      setActiveLibraryVersion(String(data?.[0]?.name || "—"));
+    });
   }, [org?.id]);
 
   // Resolve optimistic overrides once real data confirms the change
@@ -470,20 +475,15 @@ export default function SpecimenReviewPage() {
   const handleSaveAtoms = async () => {
     if (!drawerSpecimen || !org || !drawerSpecimen.primary_discipline) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        corrected_atoms: editAtoms,
-        curator_notes: curatorNote,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", drawerSpecimen.id)
-      .eq("organization_id", org.id);
+    const { error } = await AdminApiService.update("admin_specimens", drawerSpecimen.id, {
+      corrected_atoms: editAtoms,
+      curator_notes: curatorNote,
+    });
     if (!error) {
-      setFeedback({ msg: "Corrections saved to Supabase.", ok: true });
+      setFeedback({ msg: "Corrections saved.", ok: true });
       refresh();
     } else {
-      setFeedback({ msg: "Save failed: " + error.message, ok: false });
+      setFeedback({ msg: "Save failed: " + error, ok: false });
     }
     setSaving(false);
     setTimeout(() => setFeedback(null), 3000);
@@ -512,21 +512,16 @@ export default function SpecimenReviewPage() {
       }
     }
 
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        status: "approved",
-        founder_review_status: "approved",
-        curator_notes: note,
-        preview_url: previewUrl || undefined,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", approveModal.id)
-      .eq("organization_id", org.id);
+    const { error } = await AdminApiService.update("admin_specimens", approveModal.id, {
+      status: "approved",
+      founder_review_status: "approved",
+      curator_notes: note,
+      preview_url: previewUrl || undefined,
+    });
     if (!error) {
       setFeedback({ msg: "Specimen approved.", ok: true });
     } else {
-      setFeedback({ msg: "Approval failed: " + error.message, ok: false });
+      setFeedback({ msg: "Approval failed: " + error, ok: false });
     }
     setApproveModal(null);
     setDrawerSpecimen(null);
@@ -537,20 +532,15 @@ export default function SpecimenReviewPage() {
   const handleReject = async (reason: string) => {
     if (!rejectModal || !org) return;
     setStatus(rejectModal.id, "rejected");
-    const { error } = await supabase
-      .from("admin_specimens")
-      .update({
-        status: "rejected",
-        founder_review_status: "rejected",
-        curator_notes: reason,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", rejectModal.id)
-      .eq("organization_id", org.id);
+    const { error } = await AdminApiService.update("admin_specimens", rejectModal.id, {
+      status: "rejected",
+      founder_review_status: "rejected",
+      curator_notes: reason,
+    });
     if (!error) {
       setFeedback({ msg: "Specimen rejected.", ok: false });
     } else {
-      setFeedback({ msg: "Rejection failed: " + error.message, ok: false });
+      setFeedback({ msg: "Rejection failed: " + error, ok: false });
     }
     setRejectModal(null);
     setDrawerSpecimen(null);
@@ -564,28 +554,21 @@ export default function SpecimenReviewPage() {
 
     try {
       // Fetch all approved specimens for pricing comparison
-      const { data: allApproved } = await supabase
-        .from("admin_specimens")
-        .select("id, primary_discipline, extracted_atoms")
-        .eq("status", "approved")
-        .eq("organization_id", org.id);
+      const { data: allApproved } = await AdminApiService.list<Record<string, unknown>>("admin_specimens", {
+        eq: { status: "approved", organization_id: org.id },
+      });
 
       const pricing = computeMarketplacePrice(
         { ...drawerSpecimen, primary_discipline: drawerSpecimen.primary_discipline },
         (allApproved || []) as { id: string; primary_discipline: string; extracted_atoms?: { axis: string; value: string }[] }[],
       );
 
-      const { error } = await supabase
-        .from("admin_specimens")
-        .update({
-          marketplace_status: "listed",
-          marketplace_price: pricing.finalPrice,
-          marketplace_pricing_factors: pricing.pricingFactors as unknown as Record<string, unknown>,
-          marketplace_listed_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", drawerSpecimen.id)
-        .eq("organization_id", org.id);
+      const { error } = await AdminApiService.update("admin_specimens", drawerSpecimen.id, {
+        marketplace_status: "listed",
+        marketplace_price: pricing.finalPrice,
+        marketplace_pricing_factors: pricing.pricingFactors as unknown as Record<string, unknown>,
+        marketplace_listed_at: new Date().toISOString(),
+      });
 
       if (!error) {
         setFeedback({
@@ -593,7 +576,7 @@ export default function SpecimenReviewPage() {
           ok: true,
         });
       } else {
-        setFeedback({ msg: "Failed to publish: " + error.message, ok: false });
+        setFeedback({ msg: "Failed to publish: " + error, ok: false });
       }
     } catch (err) {
       setFeedback({
@@ -612,15 +595,10 @@ export default function SpecimenReviewPage() {
     const newStatus = action === "archive" ? "archived" : action === "approve" ? "approved" : "rejected";
     setStatuses(selected, newStatus);
     const updates = selected.map((id) =>
-      supabase
-        .from("admin_specimens")
-        .update({
-          status: newStatus,
-          founder_review_status: action === "approve" ? "approved" : action === "reject" ? "rejected" : undefined,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .eq("organization_id", org.id)
+      AdminApiService.update("admin_specimens", id, {
+        status: newStatus,
+        founder_review_status: action === "approve" ? "approved" : action === "reject" ? "rejected" : undefined,
+      })
     );
     const results = await Promise.all(updates);
     const errors = results.filter((r) => r.error);
@@ -1152,17 +1130,13 @@ export default function SpecimenReviewPage() {
                             cta: "Explore",
                             entity_type: drawerSpecimen.source_type || "content",
                           }, renderSeed);
-                          const { error } = await supabase
-                            .from("admin_specimens")
-                            .update({ preview_url: previewUrl, updated_at: new Date().toISOString() })
-                            .eq("id", drawerSpecimen.id)
-                            .eq("organization_id", org.id);
+                          const { error } = await AdminApiService.update("admin_specimens", drawerSpecimen.id, { preview_url: previewUrl });
                           if (!error) {
                             setDrawerSpecimen({ ...drawerSpecimen, preview_url: previewUrl });
                             setFeedback({ msg: "Preview generated and saved.", ok: true });
                             refresh();
                           } else {
-                            setFeedback({ msg: "Failed to save preview: " + error.message, ok: false });
+                            setFeedback({ msg: "Failed to save preview: " + error, ok: false });
                           }
                           setTimeout(() => setFeedback(null), 3000);
                         } catch {

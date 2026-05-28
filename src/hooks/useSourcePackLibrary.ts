@@ -23,7 +23,7 @@ function serviceToPack(row: EaselSourcePack): LibraryPack {
   const claims = (row.claims || []) as unknown[];
   return {
     id: String(row.id),
-    organizationId: row.organization_id,
+    organizationId: row.organization_id == null ? null : Number(row.organization_id),
     userId: row.user_id,
     name: row.name,
     description: row.description,

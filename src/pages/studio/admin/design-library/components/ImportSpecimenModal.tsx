@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { X, Upload, Plus, Minus, ImageIcon, Link2, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import type { AtomAssignment } from "@/lib/easelAdminApi";
 import { DEFAULT_ATOM_CONFIDENCE } from "../../config/adminConstants";
 
@@ -177,7 +178,7 @@ export default function ImportSpecimenModal({ open, orgId, onClose, onSuccess }:
       .map((t) => t.trim())
       .filter(Boolean);
 
-    const { error: insertErr } = await supabase.from("admin_specimens").insert({
+    const { error: insertErr } = await AdminApiService.create("admin_specimens", {
       id: crypto.randomUUID(),
       title: title.trim(),
       status: "needs_review",
@@ -197,7 +198,7 @@ export default function ImportSpecimenModal({ open, orgId, onClose, onSuccess }:
     });
 
     if (insertErr) {
-      setError("Failed to create specimen: " + insertErr.message);
+      setError("Failed to create specimen: " + insertErr);
       setSubmitting(false);
       return;
     }

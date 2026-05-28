@@ -1,282 +1,187 @@
 import { apiFetch } from "./http";
-import { OrganizationService } from "./organizations";
-import type { ApiResult, ApiListResult } from "./types";
+import type { ApiListResult, ApiResult } from "./types";
 
-export interface AdminSettings {
-  id: string | number;
-  key: string;
-  value: Record<string, unknown> | string;
-  category: string;
-  created_at: string;
-  updated_at: string;
+const ADMIN_ENDPOINTS = {
+  admin_library_versions: "/v1/admin/library-versions",
+  admin_specimens: "/v1/admin/specimens",
+  admin_library_atoms: "/v1/admin/library-atoms",
+  admin_disciplines: "/v1/admin/disciplines",
+  admin_matrix_rows: "/v1/admin/matrix-rows",
+  admin_golden_set_runs: "/v1/admin/golden-set-runs",
+  admin_notifications: "/v1/admin/notifications",
+  admin_test_harness: "/v1/admin/test-harness",
+  admin_test_reviews: "/v1/admin/test-reviews",
+  admin_test_shadow_diffs: "/v1/admin/test-shadow-diffs",
+  admin_rollout_phases: "/v1/admin/rollout-phases",
+  admin_learning_loop: "/v1/admin/learning-loop",
+} as const;
+
+type AdminTable = keyof typeof ADMIN_ENDPOINTS;
+
+type Primitive = string | number | boolean | null | undefined;
+
+interface ListOptions {
+  eq?: Record<string, Primitive>;
+  orderColumn?: string;
+  orderAscending?: boolean;
+  limit?: number;
+  offset?: number;
+  search?: string;
 }
 
-export interface AdminRolloutPhase {
-  id: string | number;
-  name: string;
-  description: string | null;
-  status: string;
-  target_percentage: number;
-  feature_flags: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
+function camelToSnakeKey(key: string): string {
+  return key.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
 }
 
-export interface AdminLearningLoop {
-  id: string | number;
-  title: string;
-  insight: string;
-  source: string;
-  priority: string;
-  status: string;
-  created_at: string;
+function snakeToCamelKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, char: string) => char.toUpperCase());
 }
 
-export interface AdminLibraryVersion {
-  id: string | number;
-  name: string;
-  status: string;
-  notes: string | null;
-  created_at: string;
+function toSnakeRecord<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(toSnakeRecord) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+      camelToSnakeKey(key),
+      toSnakeRecord(entry),
+    ])
+  ) as T;
 }
 
-export interface AdminGoldenSetRun {
-  id: string | number;
-  status: string;
-  results: Record<string, unknown> | null;
-  created_at: string;
+function toCamelRecord<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(toCamelRecord) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+      snakeToCamelKey(key),
+      toCamelRecord(entry),
+    ])
+  ) as T;
 }
 
-export interface AdminTestHarness {
-  id: string | number;
-  test_type: string;
-  status: string;
-  results: Record<string, unknown> | null;
-  created_at: string;
+function normalizeForApi(payload: Record<string, unknown>): Record<string, unknown> {
+  return toCamelRecord(payload);
 }
 
-function safeError(err: unknown): string {
-  return err instanceof Error ? err.message : "Network request failed";
+function normalizeFromApi<T>(payload: T): T {
+  return toSnakeRecord(payload);
 }
 
-export const AdminService = {
-  // === Settings ===
+function getEndpoint(table: AdminTable): string {
+  return ADMIN_ENDPOINTS[table];
+}
 
-  async getSettings(
-    category?: string
-  ): Promise<ApiListResult<AdminSettings>> {
+function matchesEq(row: Record<string, unknown>, eq: Record<string, Primitive>): boolean {
+  return Object.entries(eq).every(([key, expected]) => {
+    if (expected === undefined) return true;
+    const actual = row[key] ?? row[snakeToCamelKey(key)] ?? row[camelToSnakeKey(key)];
+    if (expected === null) return actual === null || actual === undefined;
+    return String(actual) === String(expected);
+  });
+}
+
+function compareValues(a: unknown, b: unknown): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return -1;
+  if (b == null) return 1;
+  const aTime = typeof a === "string" ? Date.parse(a) : Number.NaN;
+  const bTime = typeof b === "string" ? Date.parse(b) : Number.NaN;
+  if (!Number.isNaN(aTime) && !Number.isNaN(bTime)) return aTime - bTime;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b));
+}
+
+export const AdminApiService = {
+  async list<T>(
+    table: AdminTable,
+    options: ListOptions = {}
+  ): Promise<ApiListResult<T>> {
     try {
-      const qs = category ? `?category=${encodeURIComponent(category)}` : "";
-      return await apiFetch<ApiListResult<AdminSettings>>(`/v1/admin/settings${qs}`);
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
+      const params = new URLSearchParams();
+      if (options.limit) params.set("limit", String(options.limit));
+      if (options.offset) params.set("offset", String(options.offset));
+      if (options.search) params.set("search", options.search);
+      const organizationId = options.eq?.organization_id ?? options.eq?.organizationId;
+      if (organizationId != null) params.set("organizationId", String(organizationId));
 
-  async getSetting(
-    key: string
-  ): Promise<ApiResult<AdminSettings>> {
-    try {
-      const result = await apiFetch<ApiListResult<AdminSettings>>(
-        `/v1/admin/settings?key=${encodeURIComponent(key)}`
+      const response = await apiFetch<ApiListResult<Record<string, unknown>>>(
+        `${getEndpoint(table)}${params.toString() ? `?${params}` : ""}`
       );
-      return { data: result.data?.[0] || null, error: result.error };
-    } catch (err) {
-      return { data: null, error: safeError(err) };
+
+      let rows = (response.data || []).map(normalizeFromApi) as T[];
+      if (options.eq) {
+        rows = rows.filter((row) => matchesEq(row as Record<string, unknown>, options.eq || {}));
+      }
+      if (options.orderColumn) {
+        const key = options.orderColumn;
+        rows = [...rows].sort((a, b) => compareValues((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+        if (options.orderAscending === false) rows.reverse();
+      }
+      if (options.limit && response.data.length > options.limit) rows = rows.slice(0, options.limit);
+
+      return { data: rows, error: response.error, count: rows.length };
+    } catch (error) {
+      return { data: [], error: error instanceof Error ? error.message : "Failed to load admin records", count: 0 };
     }
   },
 
-  async updateSetting(
+  async create<T>(
+    table: AdminTable,
+    payload: Record<string, unknown>
+  ): Promise<ApiResult<T>> {
+    try {
+      const response = await apiFetch<ApiResult<Record<string, unknown>>>(getEndpoint(table), {
+        method: "POST",
+        body: normalizeForApi(payload),
+      });
+      return { data: response.data ? (normalizeFromApi(response.data) as T) : null, error: response.error };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : "Failed to create admin record" };
+    }
+  },
+
+  async createMany<T>(
+    table: AdminTable,
+    payloads: Record<string, unknown>[]
+  ): Promise<ApiListResult<T>> {
+    const data: T[] = [];
+    for (const payload of payloads) {
+      const result = await AdminApiService.create<T>(table, payload);
+      if (result.error) return { data, error: result.error, count: data.length };
+      if (result.data) data.push(result.data);
+    }
+    return { data, error: null, count: data.length };
+  },
+
+  async update<T>(
+    table: AdminTable,
     id: string | number,
-    value: Record<string, unknown> | string
-  ): Promise<ApiResult<AdminSettings>> {
+    payload: Record<string, unknown>
+  ): Promise<ApiResult<T>> {
     try {
-      return await apiFetch<ApiResult<AdminSettings>>(
-        `/v1/admin/settings/${encodeURIComponent(String(id))}`,
-        { method: "PATCH", body: { value: typeof value === "string" ? value : JSON.stringify(value) } }
+      const response = await apiFetch<ApiResult<Record<string, unknown>>>(
+        `${getEndpoint(table)}/${encodeURIComponent(String(id))}`,
+        { method: "PATCH", body: normalizeForApi(payload) }
       );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
+      return { data: response.data ? (normalizeFromApi(response.data) as T) : null, error: response.error };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : "Failed to update admin record" };
     }
   },
 
-  async getAuditLog(
-    limit = 100
-  ): Promise<ApiListResult<Record<string, unknown>>> {
+  async delete(table: AdminTable, id: string | number): Promise<ApiResult<null>> {
     try {
-      return await apiFetch<ApiListResult<Record<string, unknown>>>(
-        `/v1/admin/settings-audit?limit=${limit}`
-      );
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  // === Rollout Phases ===
-
-  async getRolloutPhases(): Promise<ApiListResult<AdminRolloutPhase>> {
-    try {
-      return await apiFetch<ApiListResult<AdminRolloutPhase>>("/v1/admin/rollout-phases");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  async updateRolloutPhase(
-    id: string | number,
-    data: Partial<AdminRolloutPhase>
-  ): Promise<ApiResult<AdminRolloutPhase>> {
-    try {
-      return await apiFetch<ApiResult<AdminRolloutPhase>>(
-        `/v1/admin/rollout-phases/${encodeURIComponent(String(id))}`,
-        { method: "PATCH", body: data }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
-  },
-
-  // === Learning Loop ===
-
-  async getLearningLoops(): Promise<ApiListResult<AdminLearningLoop>> {
-    try {
-      return await apiFetch<ApiListResult<AdminLearningLoop>>("/v1/admin/learning-loop");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  async createLearningLoop(data: {
-    title: string;
-    insight: string;
-    source: string;
-    priority?: string;
-  }): Promise<ApiResult<AdminLearningLoop>> {
-    try {
-      return await apiFetch<ApiResult<AdminLearningLoop>>(
-        "/v1/admin/learning-loop",
-        { method: "POST", body: { ...data, priority: data.priority || "medium", status: "open" } }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
-  },
-
-  async updateLearningLoop(
-    id: string | number,
-    data: Partial<AdminLearningLoop>
-  ): Promise<ApiResult<AdminLearningLoop>> {
-    try {
-      return await apiFetch<ApiResult<AdminLearningLoop>>(
-        `/v1/admin/learning-loop/${encodeURIComponent(String(id))}`,
-        { method: "PATCH", body: data }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
-  },
-
-  // === Library Versions ===
-
-  async getLibraryVersions(): Promise<ApiListResult<AdminLibraryVersion>> {
-    try {
-      return await apiFetch<ApiListResult<AdminLibraryVersion>>("/v1/admin/library-versions");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  async createLibraryVersion(data: {
-    name: string;
-    notes?: string;
-  }): Promise<ApiResult<AdminLibraryVersion>> {
-    try {
-      return await apiFetch<ApiResult<AdminLibraryVersion>>(
-        "/v1/admin/library-versions",
-        { method: "POST", body: { ...data, status: "draft" } }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
-  },
-
-  // === Golden Set ===
-
-  async getGoldenSetRuns(): Promise<ApiListResult<AdminGoldenSetRun>> {
-    try {
-      return await apiFetch<ApiListResult<AdminGoldenSetRun>>("/v1/admin/golden-set-runs");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  async triggerGoldenSetRun(): Promise<ApiResult<AdminGoldenSetRun>> {
-    try {
-      return await apiFetch<ApiResult<AdminGoldenSetRun>>(
-        "/v1/admin/golden-set-runs",
-        { method: "POST", body: { status: "running" } }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
-  },
-
-  // === Test Harness ===
-
-  async getTestHarnessRecords(): Promise<ApiListResult<AdminTestHarness>> {
-    try {
-      return await apiFetch<ApiListResult<AdminTestHarness>>("/v1/admin/test-harness");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  async getTestReviews(): Promise<ApiListResult<Record<string, unknown>>> {
-    try {
-      return await apiFetch<ApiListResult<Record<string, unknown>>>("/v1/admin/test-reviews");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  // === Admin Notifications ===
-
-  async getAdminNotifications(): Promise<ApiListResult<Record<string, unknown>>> {
-    try {
-      return await apiFetch<ApiListResult<Record<string, unknown>>>("/v1/admin/notifications");
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  // === System Readiness ===
-
-  async getReadinessDimensions(): Promise<ApiListResult<Record<string, unknown>>> {
-    try {
-      return await apiFetch<ApiListResult<Record<string, unknown>>>(
-        "/v1/brand-sources/readiness-dimensions"
-      );
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
-  },
-
-  // === Dashboard Stats ===
-
-  async getDashboardStats(): Promise<ApiResult<Record<string, unknown>>> {
-    try {
-      return await apiFetch<ApiResult<Record<string, unknown>>>("/v1/admin/dashboard-stats");
-    } catch (err) {
-      return {
-        data: {
-          total_orgs: 0,
-          total_assets: 0,
-          total_campaigns: 0,
-          approved_specimens: 0,
-          pending_specimens: 0,
-        },
-        error: safeError(err),
-      };
+      await apiFetch(`${getEndpoint(table)}/${encodeURIComponent(String(id))}`, { method: "DELETE" });
+      return { data: null, error: null };
+    } catch (error) {
+      return { data: null, error: error instanceof Error ? error.message : "Failed to delete admin record" };
     }
   },
 };
+
+
+export const AdminService = AdminApiService;
+export type AdminSettings = Record<string, unknown>;
+export type AdminRolloutPhase = Record<string, unknown>;
+export type AdminLearningLoop = Record<string, unknown>;
+export type AdminLibraryVersion = Record<string, unknown>;

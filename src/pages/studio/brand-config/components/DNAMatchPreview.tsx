@@ -10,7 +10,7 @@ import {
   TrendingDown,
   Minus,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import {
   computeDNAMatch,
   getMatchTier,
@@ -60,21 +60,12 @@ export default function DNAMatchPreview({
       try {
         const familiesResult = await TemplateService.getTemplateFamilies(organizationId);
 
-        // Specimens
-        const { data: spData } = await supabase
-          .from("admin_specimens")
-          .select(
-            "id, title, primary_discipline, format, layout_family, preview_url, industry_context, intended_use_case, extracted_atoms, corrected_atoms, discipline_tags"
-          )
-          .eq("status", "approved")
-          .eq("founder_review_status", "approved");
-
-        // Atoms
-        const { data: atData } = await supabase
-          .from("admin_library_atoms")
-          .select(
-            "id, axis, value, label, specimen_ids, discipline_tags, role, confidence"
-          );
+        const [{ data: spData }, { data: atData }] = await Promise.all([
+          AdminApiService.list<Record<string, unknown>>("admin_specimens", {
+            eq: { status: "approved", founder_review_status: "approved" },
+          }),
+          AdminApiService.list<Record<string, unknown>>("admin_library_atoms"),
+        ]);
 
         setFamilies((familiesResult.data || []) as unknown as Record<string, unknown>[]);
         setSpecimens((spData || []) as Record<string, unknown>[]);

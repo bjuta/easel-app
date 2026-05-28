@@ -22,19 +22,26 @@ function safeError(err: unknown): string {
   return err instanceof Error ? err.message : "Network request failed";
 }
 
+let organizationsRequest: Promise<ApiListResult<EaselOrganization>> | null = null;
+let createOrganizationRequest: Promise<ApiResult<EaselOrganization>> | null = null;
+
 export const OrganizationService = {
   // ═══════════════════════════════════════════════════════════
   //  Organizations — HTTP-only
   // ═══════════════════════════════════════════════════════════
 
   async getOrganizations(): Promise<ApiListResult<EaselOrganization>> {
-    try {
-      return await apiFetch<ApiListResult<EaselOrganization>>(
-        "/v1/organizations"
-      );
-    } catch (err) {
-      return { data: [], error: safeError(err) };
-    }
+    if (organizationsRequest) return organizationsRequest;
+
+    organizationsRequest = apiFetch<ApiListResult<EaselOrganization>>(
+      "/v1/organizations"
+    )
+      .catch((err) => ({ data: [], error: safeError(err) }))
+      .finally(() => {
+        organizationsRequest = null;
+      });
+
+    return organizationsRequest;
   },
 
   async getOrganization(
@@ -56,14 +63,18 @@ export const OrganizationService = {
     status?: string;
     metadata?: Record<string, unknown>;
   }): Promise<ApiResult<EaselOrganization>> {
-    try {
-      return await apiFetch<ApiResult<EaselOrganization>>(
-        "/v1/organizations",
-        { method: "POST", body: data }
-      );
-    } catch (err) {
-      return { data: null, error: safeError(err) };
-    }
+    if (createOrganizationRequest) return createOrganizationRequest;
+
+    createOrganizationRequest = apiFetch<ApiResult<EaselOrganization>>(
+      "/v1/organizations",
+      { method: "POST", body: data }
+    )
+      .catch((err) => ({ data: null, error: safeError(err) }))
+      .finally(() => {
+        createOrganizationRequest = null;
+      });
+
+    return createOrganizationRequest;
   },
 
   async updateOrganization(

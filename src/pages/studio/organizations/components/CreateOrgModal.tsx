@@ -39,7 +39,7 @@ import type { Industry, ArtDirectionVibe, CreativeTone } from "@/lib/artDirectio
 
 interface CreateOrgModalProps {
   onClose: () => void;
-  onCreated: (createdOrg?: { id: string | number }) => void | Promise<void>;
+  onCreated: (createdOrg?: Record<string, unknown> & { id: string | number; name?: string }) => void | Promise<void>;
 }
 
 /* ─── Preview Card ─── */
@@ -469,7 +469,7 @@ function ExpandedPreviewModal({
 
 /* ─── Main Modal ─── */
 export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalProps) {
-  const { setActiveOrganization } = useBrandConfig();
+  const { setActiveOrganization, seedOrganization } = useBrandConfig();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [showExpandedPreview, setShowExpandedPreview] = useState(false);
@@ -578,7 +578,12 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
         slug: slug || "",
         status: "active",
         metadata: {
+          description: description.trim() || null,
+          website_url: websiteUrl.trim() || null,
+          team_size: teamSize || null,
+          creative_tone: tone,
           industry,
+          art_direction_vibe: visualStyle,
           visualStyle,
           tone,
           teamSize: teamSize || null,
@@ -594,30 +599,19 @@ export default function CreateOrgModal({ onClose, onCreated }: CreateOrgModalPro
       }
 
       console.info("[create-org] request:success", org.id);
-      const { error: updateErr } = await withTimeout(OrganizationService.updateOrganization(org.id, {
+      const normalizedOrg = {
+        ...org,
         description: description.trim() || null,
         website_url: websiteUrl.trim() || null,
         team_size: teamSize || null,
         creative_tone: tone,
         industry,
         art_direction_vibe: visualStyle,
-      }), 20_000, "Organization profile update timed out after 20 seconds.");
+      };
 
-      if (updateErr) {
-        throw new Error(updateErr);
-      }
-
-      console.info("[create-org]", "org_list_refetch_started");
-      const { data: refetchedOrgs, error: refetchError } = await withTimeout(
-        OrganizationService.getOrganizations(),
-        20_000,
-        "Organization list refresh timed out after 20 seconds."
-      );
-      if (refetchError) throw new Error(refetchError);
-      console.info("[create-org]", "org_list_refetch_succeeded", { count: refetchedOrgs?.length || 0 });
-
+      seedOrganization?.({ id: org.id, name: org.name, role: "owner" });
       setActiveOrganization?.(org.id);
-      await onCreated(org);
+      await onCreated(normalizedOrg as Record<string, unknown> & { id: string | number; name?: string });
       onClose();
     } catch (submitErr) {
       console.error("[create-org] request:failed", submitErr);

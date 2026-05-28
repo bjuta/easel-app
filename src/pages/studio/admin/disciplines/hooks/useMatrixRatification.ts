@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { AdminApiService } from "@/lib/easel-api/admin";
 import { VERSION_PREFIX, VERSION_ID_PREFIX } from "../../config/adminConstants";
 
 export interface MatrixRow {
@@ -59,13 +60,12 @@ export function useMatrixRatification(orgId: number | null) {
         };
       }
 
-      const { data: versions } = await supabase
-        .from("admin_library_versions")
-        .select("id, name, matrix_snapshot")
-        .eq("organization_id", orgId)
-        .eq("status", "active")
-        .order("published_at", { ascending: false })
-        .limit(1);
+      const { data: versions } = await AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+        eq: { organization_id: orgId, status: "active" },
+        orderColumn: "published_at",
+        orderAscending: false,
+        limit: 1,
+      });
 
       const prev = versions?.[0] || null;
       const prevRows: MatrixRow[] = (prev?.matrix_snapshot as MatrixRow[]) || [];
@@ -117,8 +117,8 @@ export function useMatrixRatification(orgId: number | null) {
         removed,
         changed,
         unchanged,
-        previousVersionName: prev?.name || null,
-        previousVersionId: prev?.id || null,
+        previousVersionName: prev?.name ? String(prev.name) : null,
+        previousVersionId: prev?.id ? String(prev.id) : null,
       };
     },
     [orgId]
@@ -141,19 +141,18 @@ export function useMatrixRatification(orgId: number | null) {
         const actorId = session?.user?.id || "system";
 
         // 1. Fetch last active version for naming
-        const { data: versions } = await supabase
-          .from("admin_library_versions")
-          .select("id, name, published_at")
-          .eq("organization_id", orgId)
-          .in("status", ["active", "archived"])
-          .order("published_at", { ascending: false })
-          .limit(1);
+        const { data: versions } = await AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+          eq: { organization_id: orgId },
+          orderColumn: "published_at",
+          orderAscending: false,
+        });
+        const previousVersions = versions.filter((version) => ["active", "archived"].includes(String(version.status)));
 
-        const lastVersion = versions?.[0];
+        const lastVersion = previousVersions?.[0];
         let nextMajor = 1;
         let nextMinor = 0;
         if (lastVersion?.name) {
-          const match = lastVersion.name.match(/v(\d+)\.(\d+)/);
+          const match = String(lastVersion.name).match(/v(\d+)\.(\d+)/);
           if (match) {
             nextMajor = parseInt(match[1], 10);
             nextMinor = parseInt(match[2], 10) + 1;
@@ -163,35 +162,28 @@ export function useMatrixRatification(orgId: number | null) {
         const versionId = `${VERSION_ID_PREFIX}${nextMajor}.${nextMinor}`;
 
         // 2. Get current atom stats for this org
-        const { data: atomsData } = await supabase
-          .from("admin_library_atoms")
-          .select("role")
-          .eq("organization_id", orgId);
+        const { data: atomsData } = await AdminApiService.list<Record<string, unknown>>("admin_library_atoms", {
+          eq: { organization_id: orgId },
+        });
 
         const atoms = atomsData || [];
         const atomCount = atoms.length;
         const counterCount = atoms.filter((a) => a.role === "counter_example").length;
 
         // 3. Archive previous active
-        const { data: activeVersions } = await supabase
-          .from("admin_library_versions")
-          .select("id")
-          .eq("organization_id", orgId)
-          .eq("status", "active");
+        const { data: activeVersions } = await AdminApiService.list<Record<string, unknown>>("admin_library_versions", {
+          eq: { organization_id: orgId, status: "active" },
+        });
 
         if (activeVersions && activeVersions.length > 0) {
           for (const v of activeVersions) {
-            await supabase
-              .from("admin_library_versions")
-              .update({ status: "archived" })
-              .eq("id", v.id)
-              .eq("organization_id", orgId);
+            await AdminApiService.update("admin_library_versions", String(v.id), { status: "archived" });
           }
         }
 
         // 4. Insert new version
         const disciplines = Array.from(new Set(currentRows.map((r) => r.discipline)));
-        const { error: insertErr } = await supabase.from("admin_library_versions").insert({
+        const { error: insertErr } = await AdminApiService.create("admin_library_versions", {
           id: versionId,
           name: versionName,
           status: "active",
@@ -206,17 +198,15 @@ export function useMatrixRatification(orgId: number | null) {
         });
 
         if (insertErr) {
-          throw new Error(insertErr.message);
+          throw new Error(insertErr);
         }
 
         // 5. Copy atoms from previous version to new version + promote unversioned atoms
         const prevVersionId = lastVersion?.id;
         if (prevVersionId) {
-          const { data: prevAtoms } = await supabase
-            .from("admin_library_atoms")
-            .select("*")
-            .eq("organization_id", orgId)
-            .eq("version_id", prevVersionId);
+          const { data: prevAtoms } = await AdminApiService.list<Record<string, unknown>>("admin_library_atoms", {
+            eq: { organization_id: orgId, version_id: String(prevVersionId) },
+          });
 
           if (prevAtoms && prevAtoms.length > 0) {
             const newAtoms = prevAtoms.map((atom) => ({
@@ -225,16 +215,14 @@ export function useMatrixRatification(orgId: number | null) {
               version_id: versionId,
               created_at: undefined,
             }));
-            await supabase.from("admin_library_atoms").insert(newAtoms);
+            await AdminApiService.createMany("admin_library_atoms", newAtoms);
           }
         }
 
         // Also promote any unversioned atoms (version_id IS NULL)
-        const { data: unversionedAtoms } = await supabase
-          .from("admin_library_atoms")
-          .select("*")
-          .eq("organization_id", orgId)
-          .is("version_id", null);
+        const { data: unversionedAtoms } = await AdminApiService.list<Record<string, unknown>>("admin_library_atoms", {
+          eq: { organization_id: orgId, version_id: null },
+        });
 
         if (unversionedAtoms && unversionedAtoms.length > 0) {
           const promotedAtoms = unversionedAtoms.map((atom) => ({
@@ -243,7 +231,7 @@ export function useMatrixRatification(orgId: number | null) {
             version_id: versionId,
             created_at: undefined,
           }));
-          await supabase.from("admin_library_atoms").insert(promotedAtoms);
+          await AdminApiService.createMany("admin_library_atoms", promotedAtoms);
         }
 
         setRatifying(false);

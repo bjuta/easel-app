@@ -1,5 +1,4 @@
-import { easelClient } from "./client";
-import { easelApiConfig } from "./config";
+import { AdminApiService } from "./admin";
 import { apiFetch } from "./http";
 import type { ApiResult, ApiListResult } from "./types";
 import {
@@ -9,8 +8,6 @@ import {
 } from "../marketplacePricing";
 
 export type { PricingFactors, MarketplaceListing };
-
-const HTTP_ENABLED = easelApiConfig.isSpecimensHttp;
 
 function safeError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -99,84 +96,63 @@ export const SpecimenService = {
   async listSpecimens(
     filters: SpecimenFilters = {}
   ): Promise<ApiListResult<EaselSpecimen>> {
-    if (HTTP_ENABLED) {
-      const params = new URLSearchParams();
-      if (filters.status && filters.status !== "all") params.set("status", filters.status);
-      if (filters.discipline) params.set("designSchoolId", filters.discipline);
-      if (filters.perPage) params.set("limit", String(filters.perPage));
-      if (filters.page && filters.perPage) {
-        params.set("offset", String((filters.page - 1) * filters.perPage));
-      }
+    const params = new URLSearchParams();
+    if (filters.status && filters.status !== "all") params.set("status", filters.status);
+    if (filters.discipline) params.set("designSchoolId", filters.discipline);
+    if (filters.perPage) params.set("limit", String(filters.perPage));
+    if (filters.page && filters.perPage) {
+      params.set("offset", String((filters.page - 1) * filters.perPage));
+    }
 
-      const query = params.toString();
-      try {
-        return await apiFetch<ApiListResult<EaselSpecimen>>(
-          `/v1/specimens${query ? `?${query}` : ""}`
+    const query = params.toString();
+    try {
+      const result = await apiFetch<ApiListResult<EaselSpecimen>>(
+        `/v1/admin/specimens${query ? `?${query}` : ""}`
+      );
+      let data = result.data || [];
+      if (filters.status && filters.status !== "all") {
+        data = data.filter((s) => s.status === filters.status);
+      }
+      if (filters.discipline) {
+        data = data.filter((s) => s.primary_discipline === filters.discipline);
+      }
+      if (filters.role) {
+        data = data.filter((s) => s.role === filters.role);
+      }
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        data = data.filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            s.primary_discipline.toLowerCase().includes(q) ||
+            s.discipline_tags.some((t) => t.toLowerCase().includes(q))
         );
-      } catch (error) {
-        return { data: [], error: safeError(error, "Could not load specimens."), count: 0 };
       }
+      if (filters.hasWarnings) {
+        data = data.filter((s) => (s.coverage_warnings?.length || 0) > 0);
+      }
+      return { data, error: result.error, count: data.length };
+    } catch (error) {
+      return { data: [], error: safeError(error, "Could not load specimens."), count: 0 };
     }
-
-    const eq: Record<string, string | number | boolean | null> = {};
-    if (filters.status && filters.status !== "all") eq.status = filters.status;
-    if (filters.discipline) eq.primary_discipline = filters.discipline;
-    if (filters.role) eq.role = filters.role;
-
-    const orderColumn = filters.sort === "newest" ? "created_at"
-      : filters.sort === "oldest" ? "created_at"
-      : filters.sort === "confidence" ? "preflight_scores"
-      : "updated_at";
-
-    const orderAscending = filters.sort === "oldest";
-
-    const result = await easelClient.list<EaselSpecimen>("admin_specimens", {
-      eq,
-      orderColumn,
-      orderAscending,
-      limit: filters.perPage || 50,
-    });
-
-    // Client-side search if needed
-    if (result.data && filters.search) {
-      const q = filters.search.toLowerCase();
-      result.data = result.data.filter(
-        (s) =>
-          s.title.toLowerCase().includes(q) ||
-          s.primary_discipline.toLowerCase().includes(q) ||
-          s.discipline_tags.some((t) => t.toLowerCase().includes(q))
-      );
-    }
-
-    if (result.data && filters.hasWarnings) {
-      result.data = result.data.filter(
-        (s) => (s.coverage_warnings?.length || 0) > 0
-      );
-    }
-
-    return result;
   },
 
   async getSpecimen(id: number): Promise<ApiResult<EaselSpecimen>> {
-    if (HTTP_ENABLED) {
-      try {
-        return await apiFetch<ApiResult<EaselSpecimen>>(`/v1/specimens/${id}`);
-      } catch (error) {
-        return { data: null, error: safeError(error, "Could not load specimen.") };
-      }
+    try {
+      return await apiFetch<ApiResult<EaselSpecimen>>(`/v1/admin/specimens/${id}`);
+    } catch (error) {
+      return { data: null, error: safeError(error, "Could not load specimen.") };
     }
-
-    return easelClient.get<EaselSpecimen>("admin_specimens", id);
   },
 
   async getApprovedSpecimens(): Promise<ApiListResult<EaselSpecimen>> {
-    return easelClient.list<EaselSpecimen>("admin_specimens", {
+    return AdminApiService.list<EaselSpecimen>("admin_specimens", {
       eq: { status: "approved", founder_review_status: "approved" },
     });
   },
 
   async getPendingReviewSpecimens(): Promise<ApiListResult<EaselSpecimen>> {
-    return easelClient.list<EaselSpecimen>("admin_specimens", {
+    return AdminApiService.list<EaselSpecimen>("admin_specimens", {
       eq: { status: "needs_review" },
       orderColumn: "created_at",
       orderAscending: true,
@@ -190,7 +166,7 @@ export const SpecimenService = {
     atoms: AtomAssignment[],
     notes?: string
   ): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", id, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", id, {
       corrected_atoms: atoms,
       curator_notes: notes || null,
     });
@@ -202,7 +178,7 @@ export const SpecimenService = {
     id: number,
     note?: string
   ): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", id, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", id, {
       status: "approved",
       founder_review_status: "approved",
       curator_notes: note || null,
@@ -213,7 +189,7 @@ export const SpecimenService = {
     id: number,
     reason: string
   ): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", id, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", id, {
       status: "rejected",
       founder_review_status: "rejected",
       curator_notes: reason,
@@ -221,7 +197,7 @@ export const SpecimenService = {
   },
 
   async archiveSpecimen(id: number): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", id, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", id, {
       status: "archived",
     });
   },
@@ -231,7 +207,7 @@ export const SpecimenService = {
   async getMarketplaceListings(
     orgId?: number
   ): Promise<ApiListResult<MarketplaceListing>> {
-    const { data: specimens, error } = await easelClient.list<EaselSpecimen>(
+    const { data: specimens, error } = await AdminApiService.list<EaselSpecimen>(
       "admin_specimens",
       {
         eq: { status: "approved", founder_review_status: "approved", marketplace_status: "listed" },
@@ -275,7 +251,7 @@ export const SpecimenService = {
     specimenId: number,
     price?: number
   ): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", specimenId, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", specimenId, {
       marketplace_status: "listed",
       marketplace_price: price || null,
       marketplace_listed_at: new Date().toISOString(),
@@ -283,7 +259,7 @@ export const SpecimenService = {
   },
 
   async unlistSpecimen(specimenId: number): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", specimenId, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", specimenId, {
       marketplace_status: "unlisted",
     });
   },
@@ -292,7 +268,7 @@ export const SpecimenService = {
     specimenId: number,
     purchaserOrgId: number
   ): Promise<ApiResult<EaselSpecimen>> {
-    return easelClient.update<EaselSpecimen>("admin_specimens", specimenId, {
+    return AdminApiService.update<EaselSpecimen>("admin_specimens", specimenId, {
       marketplace_status: "sold",
       marketplace_purchaser_org_id: purchaserOrgId,
     });
@@ -325,7 +301,7 @@ export const SpecimenService = {
           );
         } else if (payload.action === "save") {
           // Save without atoms — just update notes
-          await easelClient.update("admin_specimens", id, {
+          await AdminApiService.update("admin_specimens", id, {
             curator_notes: payload.note || null,
           });
         }
@@ -350,7 +326,7 @@ export const SpecimenService = {
       bySchool: Record<string, number>;
     }>
   > {
-    const { data, error } = await easelClient.list<EaselSpecimen>(
+    const { data, error } = await AdminApiService.list<EaselSpecimen>(
       "admin_specimens",
       { limit: 1000 }
     );
