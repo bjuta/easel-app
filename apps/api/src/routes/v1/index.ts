@@ -4,6 +4,7 @@ import { getLastDbCheckAt, healthCheck } from '../../db/client.js';
 import { getMigrationStatus } from '../../db/migration-status.js';
 import { queueStatus } from '../../jobs/queue.js';
 import { getStorageDriverStatus, getStorageStatus } from '../../storage/client.js';
+import { getMemberships, isProductAdmin } from '../../services/authz.js';
 import { registerWave1Routes } from './wave1.js';
 
 export async function registerV1Routes(app: FastifyInstance): Promise<void> {
@@ -21,12 +22,14 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
       reply.code(401);
       return { data: null, error: 'Authentication required.', requestId: request.requestId };
     }
+    const memberships = await getMemberships(request.user.userId);
     return {
       data: {
         userId: request.user.userId,
         email: request.user.email,
         globalRole: request.user.globalRole,
-        organizationId: request.user.organizationId,
+        memberships,
+        activeOrganizationId: memberships[0]?.organizationId ?? null,
       },
       error: null,
       requestId: request.requestId,
@@ -34,8 +37,7 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/v1/diagnostics', async (request, reply) => {
-    const isProductAdmin = request.user?.globalRole === 'product_owner' || request.user?.globalRole === 'product_admin';
-    if (!isProductAdmin) {
+    if (!request.user || !isProductAdmin(request.user)) {
       reply.code(403);
       return { data: null, error: 'Forbidden.', requestId: request.requestId };
     }

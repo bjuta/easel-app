@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { assetCompleteSchema, assetUploadUrlSchema, basicBodySchema, brandBodySchema, idParamSchema, listQuerySchema, orgBodySchema } from '../../services/wave1-schemas.js';
 import { listFailure, listSuccess, mutationSuccess, singleFailure, singleSuccess } from '../../utils/api-response.js';
 import { getStorageService } from '../../storage/client.js';
+import { addOwnerMembership, getMemberships, hasOrganizationAccess, isProductAdmin } from '../../services/authz.js';
 
 
 const safeFilename = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 128);
@@ -50,7 +51,27 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     });
   };
 
-  registerCrud('/v1/organizations', repos.organizations, orgBodySchema);
+  app.get('/v1/organizations', async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query); if (!q.success) return listFailure(reply, q.error.message);
+    if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401);
+    if (isProductAdmin(req.user)) {
+      const { data, count } = await repos.organizations.list(q.data);
+      return listSuccess(reply, data, count);
+    }
+    const memberships = await getMemberships(req.user.userId);
+    const allowed = new Set(memberships.map((m) => m.organizationId));
+    const { data } = await repos.organizations.list(q.data);
+    const filtered = data.filter((o) => allowed.has(o.id));
+    return listSuccess(reply, filtered, filtered.length);
+  });
+  app.post('/v1/organizations', async (req, reply) => {
+    const b = orgBodySchema.safeParse(req.body); if (!b.success) return singleFailure(reply, b.error.message, 400);
+    if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401);
+    const created = await repos.organizations.create(b.data);
+    await addOwnerMembership(req.user.userId, created.id);
+    return singleSuccess(reply, created);
+  });
+  app.get('/v1/organizations/:id', async (req, reply) => { const p = idParamSchema.safeParse(req.params); if (!p.success) return singleFailure(reply, p.error.message, 400); const item = await repos.organizations.get(p.data.id); if (!item) return singleFailure(reply, '/v1/organizations record not found.'); if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401); if (!isProductAdmin(req.user) && !(await hasOrganizationAccess(req.user.userId, p.data.id))) return singleFailure(reply, 'Forbidden.', 403); return singleSuccess(reply, item); });
   registerCrud('/v1/brands', repos.brands, brandBodySchema);
   registerCrud('/v1/assets', repos.assets, basicBodySchema, {
     delete: async (id, reply) => {
@@ -72,6 +93,8 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     await cleanupPendingUploads();
     const b = assetUploadUrlSchema.safeParse(req.body);
     if (!b.success) return singleFailure(reply, b.error.message, 400);
+    if (!req.user?.userId) return singleFailure(reply, 'Authentication required.', 401);
+    if (!isProductAdmin(req.user) && !(await hasOrganizationAccess(req.user.userId, b.data.organizationId))) return singleFailure(reply, 'Forbidden.', 403);
     const storage = getStorageService();
     if (!storage) return singleFailure(reply, 'Asset upload signing is not configured.', 501);
     const assetId = randomUUID();
