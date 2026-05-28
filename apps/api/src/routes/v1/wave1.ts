@@ -1001,8 +1001,294 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  // ── CMS ──
-  registerCmsCrud("/v1/cms/site-settings", repos.cmsSiteSettings);
+  // ── CMS Site Settings (organization-scoped config, not key/value) ──
+  const siteSettingsKeyMap: Record<string, string> = {
+    brand_name: "siteName",
+    site_name: "siteName",
+    logo_url: "logoUrl",
+    logo_dark_url: "metadata.logo_dark_url",
+    primary_color: "primaryColor",
+    site_description: "siteDescription",
+    favicon_url: "faviconUrl",
+    custom_css: "customCss",
+  };
+
+  const defaultSiteSettings: Record<string, unknown> = {
+    siteName: "Easel Studio",
+    siteDescription: "",
+    primaryColor: "#1a1a1a",
+    logoUrl: "",
+    faviconUrl: "",
+    customCss: "",
+    metadata: {},
+  };
+
+  const getSiteSettingsRawValue = (row: BasicEntity, key: string): unknown => {
+    const mapped = siteSettingsKeyMap[key];
+    if (!mapped) {
+      const metadata = row.metadata;
+      if (
+        metadata &&
+        typeof metadata === "object" &&
+        !Array.isArray(metadata)
+      ) {
+        return (metadata as Record<string, unknown>)[key] ?? "";
+      }
+      return row[key] ?? "";
+    }
+    if (mapped.startsWith("metadata.")) {
+      const metaKey = mapped.slice(9);
+      const metadata = row.metadata;
+      if (
+        metadata &&
+        typeof metadata === "object" &&
+        !Array.isArray(metadata)
+      ) {
+        return (metadata as Record<string, unknown>)[metaKey] ?? "";
+      }
+      return "";
+    }
+    return row[mapped] ?? "";
+  };
+
+  app.get("/v1/cms/site-settings", async (req, reply) => {
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const { data: rows } = await repos.cmsSiteSettings.list({
+      organizationId: q.data.organizationId,
+      limit: 1,
+    });
+
+    const row = rows[0] || { ...defaultSiteSettings };
+
+    const requestedKeys = [
+      q.data.key,
+      ...(q.data.keys ? q.data.keys.split(",") : []),
+    ].filter(Boolean);
+
+    const allKeys = [
+      "site_name",
+      "site_description",
+      "primary_color",
+      "logo_url",
+      "favicon_url",
+      "custom_css",
+      "brand_name",
+      "logo_dark_url",
+    ];
+
+    const metadata =
+      row.metadata &&
+      typeof row.metadata === "object" &&
+      !Array.isArray(row.metadata)
+        ? (row.metadata as Record<string, unknown>)
+        : {};
+
+    Object.keys(metadata).forEach((k) => {
+      if (!allKeys.includes(k)) allKeys.push(k);
+    });
+
+    Object.keys(row).forEach((k) => {
+      if (
+        !allKeys.includes(k) &&
+        !["id", "createdAt", "updatedAt", "organizationId", "metadata"].includes(
+          k,
+        )
+      ) {
+        allKeys.push(k);
+      }
+    });
+
+    const keysToReturn = requestedKeys.length ? requestedKeys : allKeys;
+
+    const data = keysToReturn.map((k) => {
+      const rawValue = getSiteSettingsRawValue(row, k);
+      const mapped = siteSettingsKeyMap[k];
+      if (!mapped) {
+        return { id: row.id, key: k, value: rawValue };
+      }
+      return { id: row.id, key: k, value: { text: String(rawValue ?? "") } };
+    });
+
+    return listSuccess(reply, data, data.length);
+  });
+
+  app.get("/v1/cms/site-settings/:id", async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+    const item = await repos.cmsSiteSettings.get(p.data.id);
+    return item
+      ? singleSuccess(reply, item)
+      : singleFailure(reply, "Site settings not found.");
+  });
+
+  app.post("/v1/cms/site-settings", async (req, reply) => {
+    const b = basicBodySchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+
+    const body = b.data;
+    const orgId = body.organizationId || body.organization_id;
+
+    // Legacy key/value upsert path
+    if (body.key !== undefined && body.value !== undefined) {
+      const key = String(body.key);
+      const mapped = siteSettingsKeyMap[key];
+      const value =
+        (body.value as Record<string, unknown>)?.text ||
+        (body.value as Record<string, unknown>)?.url ||
+        "";
+
+      const { data: rows } = await repos.cmsSiteSettings.list({
+        organizationId: orgId,
+        limit: 1,
+      });
+
+      const existing = rows[0];
+
+      if (!mapped) {
+        // Store unknown key in metadata (preserve complex objects)
+        const rawValue = body.value;
+        if (existing) {
+          const metadata = { ...(existing.metadata || {}), [key]: rawValue };
+          const updated = await repos.cmsSiteSettings.update(existing.id, {
+            metadata,
+          });
+          return singleSuccess(reply, updated);
+        }
+        const created = await repos.cmsSiteSettings.create({
+          organizationId: orgId,
+          organization_id: orgId,
+          siteName: "",
+          metadata: { [key]: rawValue },
+        });
+        return singleSuccess(reply, created);
+      }
+
+      if (mapped.startsWith("metadata.")) {
+        const metaKey = mapped.slice(9);
+        if (existing) {
+          const metadata = {
+            ...(existing.metadata || {}),
+            [metaKey]: value,
+          };
+          const updated = await repos.cmsSiteSettings.update(existing.id, {
+            metadata,
+          });
+          return singleSuccess(reply, updated);
+        }
+        const created = await repos.cmsSiteSettings.create({
+          organizationId: orgId,
+          organization_id: orgId,
+          siteName: "",
+          metadata: { [metaKey]: value },
+        });
+        return singleSuccess(reply, created);
+      }
+
+      // Direct column
+      if (existing) {
+        const updated = await repos.cmsSiteSettings.update(existing.id, {
+          [mapped]: value,
+        });
+        return singleSuccess(reply, updated);
+      }
+
+      const createData: Record<string, unknown> = {
+        organizationId: orgId,
+        organization_id: orgId,
+        siteName: "",
+        siteDescription: "",
+        primaryColor: "",
+        logoUrl: "",
+        faviconUrl: "",
+        customCss: "",
+        metadata: {},
+      };
+      createData[mapped] = value;
+      if (mapped === "siteName") createData.site_name = value;
+
+      const created = await repos.cmsSiteSettings.create(createData);
+      return singleSuccess(reply, created);
+    }
+
+    // Direct column upsert path
+    const { data: rows } = await repos.cmsSiteSettings.list({
+      organizationId: orgId,
+      limit: 1,
+    });
+
+    const existing = rows[0];
+
+    if (existing) {
+      const updated = await repos.cmsSiteSettings.update(existing.id, body);
+      return singleSuccess(reply, updated);
+    }
+
+    const created = await repos.cmsSiteSettings.create({
+      ...body,
+      siteName: body.siteName || body.site_name || "",
+    });
+    return singleSuccess(reply, created);
+  });
+
+  app.patch("/v1/cms/site-settings/:id", async (req, reply) => {
+    const p = idParamSchema.safeParse(req.params);
+    const b = basicBodySchema.partial().safeParse(req.body);
+    if (!p.success || !b.success)
+      return singleFailure(reply, "Invalid request.", 400);
+
+    const body = b.data;
+
+    // Legacy key/value patch
+    if (body.key !== undefined && body.value !== undefined) {
+      const key = String(body.key);
+      const mapped = siteSettingsKeyMap[key];
+      const value =
+        (body.value as Record<string, unknown>)?.text ||
+        (body.value as Record<string, unknown>)?.url ||
+        "";
+
+      if (!mapped) {
+        const item = await repos.cmsSiteSettings.get(p.data.id);
+        if (!item)
+          return singleFailure(reply, "Site settings not found.");
+        const rawValue = body.value;
+        const metadata = { ...(item.metadata || {}), [key]: rawValue };
+        const updated = await repos.cmsSiteSettings.update(p.data.id, {
+          metadata,
+        });
+        return singleSuccess(reply, updated);
+      }
+
+      if (mapped.startsWith("metadata.")) {
+        const metaKey = mapped.slice(9);
+        const item = await repos.cmsSiteSettings.get(p.data.id);
+        if (!item)
+          return singleFailure(reply, "Site settings not found.");
+        const metadata = {
+          ...(item.metadata || {}),
+          [metaKey]: value,
+        };
+        const updated = await repos.cmsSiteSettings.update(p.data.id, {
+          metadata,
+        });
+        return singleSuccess(reply, updated);
+      }
+
+      const updated = await repos.cmsSiteSettings.update(p.data.id, {
+        [mapped]: value,
+      });
+      return singleSuccess(reply, updated);
+    }
+
+    const item = await repos.cmsSiteSettings.update(p.data.id, body);
+    return item
+      ? singleSuccess(reply, item)
+      : singleFailure(reply, "Site settings not found.");
+  });
+
+  // ── CMS Pages, Articles, Categories (key/value or content tables) ──
   registerCmsCrud("/v1/cms/pages", repos.cmsPages);
   registerCmsCrud("/v1/cms/articles", repos.cmsArticles);
   registerCmsCrud("/v1/cms/article-categories", repos.cmsArticleCategories);

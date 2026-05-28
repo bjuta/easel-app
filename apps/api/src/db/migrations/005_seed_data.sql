@@ -136,6 +136,13 @@ values
   ('dddddddd-dddd-dddd-dddd-ddddddddddde', null, 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222', 'Editorial Split Screen', 'A split-screen layout for editorial content', 'needs_review', '{"layout": "split", "ratio": "50-50"}'::jsonb, '{"composition": "balanced", "typography": "hierarchy"}'::jsonb, 'pending', '{}')
 on conflict do nothing;
 
+-- Seed CMS site settings
+insert into cms_site_settings (id, organization_id, site_name, site_description, primary_color, logo_url, favicon_url, custom_css, metadata)
+values
+  ('00000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Acme Creative', 'A creative technology studio.', '#1a1a1a', 'https://placehold.co/200x80?text=AC', 'https://placehold.co/100x100?text=AC', '', '{}'),
+  ('00000000-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', 'Bloom Agency', 'A boutique fashion agency.', '#d4a574', 'https://placehold.co/200x80?text=BA', 'https://placehold.co/100x100?text=BA', '', '{}')
+on conflict do nothing;
+
 -- Seed CMS article categories
 insert into cms_article_categories (id, name, slug, metadata)
 values

@@ -148,10 +148,18 @@ export const ContentService = {
     orgId: string | number,
   ): Promise<ApiResult<CMSSiteSettings>> {
     try {
-      const result = await apiFetch<ApiListResult<CMSSiteSettings>>(
+      const result = await apiFetch<ApiListResult<CMSLegacySiteSetting>>(
         `/v1/cms/site-settings${qs({ organizationId: orgId })}`,
       );
-      return { data: result.data?.[0] || null, error: result.error };
+      // Convert key-value list back to a row object
+      const row: Record<string, unknown> = {};
+      result.data?.forEach((item) => {
+        if (item.key) {
+          row[item.key] =
+            item.value?.text || item.value?.url || "";
+        }
+      });
+      return { data: row as unknown as CMSSiteSettings, error: result.error };
     } catch (err) {
       return { data: null, error: safeError(err) };
     }
@@ -162,16 +170,6 @@ export const ContentService = {
     data: Partial<CMSSiteSettings>,
   ): Promise<ApiResult<CMSSiteSettings>> {
     try {
-      const result = await apiFetch<ApiListResult<CMSSiteSettings>>(
-        `/v1/cms/site-settings${qs({ organizationId: orgId })}`,
-      );
-      const existing = result.data?.[0];
-      if (existing) {
-        return await apiFetch<ApiResult<CMSSiteSettings>>(
-          `/v1/cms/site-settings/${encodeURIComponent(String(existing.id))}`,
-          { method: "PATCH", body: data },
-        );
-      }
       return await apiFetch<ApiResult<CMSSiteSettings>>(
         "/v1/cms/site-settings",
         {
