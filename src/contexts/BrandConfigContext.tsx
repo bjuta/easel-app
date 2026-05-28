@@ -147,43 +147,9 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     init();
   }, [loadOrgs]);
 
-  // Load brand config when active org changes
+  // Brand config is temporarily local/default until Easel API endpoint exists.
   useEffect(() => {
-    async function loadConfig() {
-      if (!activeOrgId) {
-        setConfig(DEFAULT_CONFIG);
-        return;
-      }
-      const { data: existing } = await easelClient.list<Record<string, unknown>>(
-        "studio_brand_configs",
-        { eq: { organization_id: activeOrgId, status: "active" }, limit: 1 }
-      );
-      const data = existing[0] as Record<string, unknown> | undefined;
-
-      if (data) {
-        setConfig({
-          brand_name: (data.brand_name as string) || DEFAULT_CONFIG.brand_name,
-          primary_color: (data.primary_color as string) || DEFAULT_CONFIG.primary_color,
-          secondary_color: (data.secondary_color as string) || DEFAULT_CONFIG.secondary_color,
-          text_dark: (data.text_dark as string) || DEFAULT_CONFIG.text_dark,
-          text_light: (data.text_light as string) || DEFAULT_CONFIG.text_light,
-          bg_paper: (data.bg_paper as string) || DEFAULT_CONFIG.bg_paper,
-          bg_dark: (data.bg_dark as string) || DEFAULT_CONFIG.bg_dark,
-          text_muted: (data.text_muted as string) || DEFAULT_CONFIG.text_muted,
-          border_light: (data.border_light as string) || DEFAULT_CONFIG.border_light,
-          bg_accent: (data.bg_accent as string) || DEFAULT_CONFIG.bg_accent,
-          font_primary: (data.font_primary as string) || DEFAULT_CONFIG.font_primary,
-          font_secondary: (data.font_secondary as string) || DEFAULT_CONFIG.font_secondary,
-          font_url_primary: (data.font_url_primary as string) || null,
-          font_url_secondary: (data.font_url_secondary as string) || null,
-          logo_url_light: (data.logo_url_light as string) || null,
-          logo_url_dark: (data.logo_url_dark as string) || null,
-        });
-      } else {
-        setConfig(DEFAULT_CONFIG);
-      }
-    }
-    loadConfig();
+    setConfig(DEFAULT_CONFIG);
   }, [activeOrgId]);
 
   // Inject custom font faces when URLs change

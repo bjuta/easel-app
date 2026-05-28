@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { easelClient } from "@/lib/easel-api";
+import { easelClient, OrganizationService } from "@/lib/easel-api";
 import { supabase } from "@/lib/supabase";
 
 interface OnboardingProgress {
@@ -50,26 +50,9 @@ export default function OnboardingMiniWidget() {
       return;
     }
 
-    // Check profile flag
-    const { data: profileData } = await easelClient.list<{ onboarding_completed: boolean }>(
-      "profiles",
-      { eq: { id: currentUser.id }, limit: 1 }
-    );
-
-    if (profileData[0]?.onboarding_completed) {
-      setOnboardingCompleted(true);
-      setLoading(false);
-      return;
-    }
     setOnboardingCompleted(false);
-
-    // Get user's organizations
-    const { data: memberships } = await easelClient.list<{ organization_id: number }>(
-      "studio_organization_members",
-      { eq: { user_id: currentUser.id }, limit: 1 }
-    );
-
-    const orgId = memberships?.[0]?.organization_id;
+    const { data: orgs } = await OrganizationService.getOrganizations();
+    const orgId = orgs?.[0]?.id;
     const hasOrg = !!orgId;
 
     let hasSource = false;

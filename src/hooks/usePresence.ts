@@ -47,13 +47,8 @@ export function usePresence(channelName: string) {
       if (session?.user) {
         myIdRef.current = session.user.id;
         myColorRef.current = hashToColor(session.user.id);
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", session.user.id)
-          .maybeSingle();
         myNameRef.current =
-          profile?.full_name ||
+          session.user.user_metadata?.full_name ||
           session.user.email?.split("@")[0] ||
           "Someone";
       }
@@ -156,12 +151,7 @@ export function useOrgPresence(organizationId: string | number | null | undefine
       if (session?.user) {
         myIdRef.current = session.user.id;
         myColorRef.current = hashToColor(session.user.id);
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", session.user.id)
-          .maybeSingle();
-        myNameRef.current = profile?.full_name || session.user.email?.split("@")[0] || "Someone";
+        myNameRef.current = (session.user.user_metadata?.full_name as string | undefined) || session.user.email?.split("@")[0] || "Someone";
       }
     }
     resolveUser();

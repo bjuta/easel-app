@@ -16,7 +16,6 @@ import {
   Save,
   Globe,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { OrganizationService } from "@/lib/easel-api";
 import {
   useBrandConfig,
@@ -110,37 +109,7 @@ export default function OrgDetailDrawer({
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
-    if (!inviteEmail.trim() || !isAdmin) return;
-    if (hasReachedTeamLimit) {
-      setInviteError(`Your ${effectivePlan} plan allows up to ${maxTeamMembers} team members. Upgrade to invite more.`);
-      return;
-    }
-    setInviting(true);
-    setInviteError(null);
-
-    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-    const { error } = await supabase.from("studio_organization_invites").insert({
-      organization_id: org.id,
-      email: inviteEmail.trim().toLowerCase(),
-      role: inviteRole,
-      token,
-      invited_by: user?.id || "",
-      status: "pending",
-    });
-
-    if (error) {
-      if (error.message.includes("unique constraint")) {
-        setInviteError("An invite already exists for this email.");
-      } else {
-        setInviteError(error.message);
-      }
-      setInviting(false);
-      return;
-    }
-
-    setInviteEmail("");
-    setInviting(false);
-    onReload();
+    setInviteError("Invites are coming soon via Easel API.");
   }
 
   async function copyInviteLink(token: string, id: number) {
@@ -150,35 +119,16 @@ export default function OrgDetailDrawer({
     setTimeout(() => setCopiedToken(null), 2000);
   }
 
-  async function removeMember(memberId: number) {
-    if (!isAdmin) return;
-    setRemovingMember(memberId);
-    const { error } = await supabase
-      .from("studio_organization_members")
-      .update({ status: "removed" })
-      .eq("id", memberId);
-    if (!error) onReload();
-    setRemovingMember(null);
+  async function removeMember(_memberId: number) {
+    setInviteError("Member management is coming soon via Easel API.");
   }
 
-  async function cancelInvite(inviteId: number) {
-    if (!isAdmin) return;
-    setCancellingInvite(inviteId);
-    const { error } = await supabase
-      .from("studio_organization_invites")
-      .update({ status: "cancelled" })
-      .eq("id", inviteId);
-    if (!error) onReload();
-    setCancellingInvite(null);
+  async function cancelInvite(_inviteId: number) {
+    setInviteError("Invite management is coming soon via Easel API.");
   }
 
-  async function updateMemberRole(memberId: number, newRole: string) {
-    if (!isAdmin) return;
-    const { error } = await supabase
-      .from("studio_organization_members")
-      .update({ role: newRole })
-      .eq("id", memberId);
-    if (!error) onReload();
+  async function updateMemberRole(_memberId: number, _newRole: string) {
+    setInviteError("Role management is coming soon via Easel API.");
   }
 
   async function handleDeleteOrg() {
@@ -248,7 +198,7 @@ export default function OrgDetailDrawer({
       <div className="flex items-center gap-1 px-6 pt-4 border-b border-soft-grey">
         {(["members", "invites", "settings"] as const).map((tab) => (
           <button
-            key={tab}
+            key={tab === "invites" ? "invites (coming soon)" : tab}
             onClick={() => setActiveTab(tab)}
             className={`px-3 py-2 text-xs font-inter font-medium capitalize border-b-2 transition-colors whitespace-nowrap ${
               activeTab === tab
@@ -256,7 +206,7 @@ export default function OrgDetailDrawer({
                 : "border-transparent text-metadata-grey hover:text-ink-black"
             }`}
           >
-            {tab}
+            {tab === "invites" ? "invites (coming soon)" : tab}
             {tab === "members" && members.length > 0 && (
               <span className="ml-1.5 text-[10px] text-metadata-grey">({members.length})</span>
             )}
