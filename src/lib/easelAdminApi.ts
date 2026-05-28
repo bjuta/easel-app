@@ -114,8 +114,6 @@ async function wpFetch<T>(
 
 // Capability gating
 export function hasCapability(cap: EaselAdminCapability): boolean {
-  const demoBypass = localStorage.getItem("easel_demo_bypass") === "true";
-  if (demoBypass) return true;
   const cfg = getConfig();
   return cfg.capabilities.includes(cap);
 }

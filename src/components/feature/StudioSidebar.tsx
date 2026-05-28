@@ -13,7 +13,6 @@ import {
   Building2,
   Receipt,
   Crown,
-  ShieldCheck,
   ChevronRight,
   ChevronLeft,
   Kanban,
@@ -49,7 +48,6 @@ const navLinks: NavLink[] = [
   { path: "/studio/organizations", label: "Organization", icon: Building2 },
   { path: "/studio/orders", label: "Orders", icon: Receipt },
   { path: "/studio/upgrade", label: "Upgrade", icon: Crown },
-  { path: "/studio/admin", label: "Admin", icon: ShieldCheck },
 ];
 
 interface StudioSidebarProps {
