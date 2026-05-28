@@ -29,7 +29,7 @@ import OnboardingChecklist from "./components/OnboardingChecklist";
 import OrgDetailDrawer, { type OrgWithMeta, type Member, type Invite } from "./components/OrgDetailDrawer";
 
 function useOrgsData() {
-  const { user, organizations } = useBrandConfig();
+  const { user, organizations: sessionOrganizations } = useBrandConfig();
   const [orgs, setOrgs] = useState<OrgWithMeta[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,24 +41,24 @@ function useOrgsData() {
     }
     setLoading(true);
 
-    const { data: organizations, error: orgError } = await OrganizationService.getOrganizations();
+    const { data: apiOrganizations, error: orgError } = await OrganizationService.getOrganizations();
     if (orgError) {
       setOrgs([]);
       setLoading(false);
       return;
     }
-    if ((organizations || []).length === 0) {
+    if ((apiOrganizations || []).length === 0) {
       setOrgs([]);
       setLoading(false);
       return;
     }
 
-    const orgData = organizations || [];
+    const orgData = apiOrganizations || [];
     const membersByOrg: Record<number, Member[]> = {};
 
     const orgList: OrgWithMeta[] = [];
     for (const o of orgData || []) {
-      const myRole = organizations.find((org) => org.id === o.id)?.role || "designer";
+      const myRole = sessionOrganizations.find((org) => org.id === o.id)?.role || "viewer";
       orgList.push({
         id: o.id,
         name: o.name,
@@ -81,7 +81,7 @@ function useOrgsData() {
 
     setOrgs(orgList);
     setLoading(false);
-  }, [user, organizations]);
+  }, [user, sessionOrganizations]);
 
   useEffect(() => {
     load();
