@@ -80,7 +80,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       loading,
       isAuthenticated,
       me,
-      isProductAdmin: me?.isProductAdmin ?? me?.globalRole === "product_owner" || me?.globalRole === "product_admin",
+      isProductAdmin:
+        me?.isProductAdmin ??
+        (me?.globalRole === "product_owner" || me?.globalRole === "product_admin"),
       activeOrganization:
         me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId) ??
         me?.memberships?.[0] ??

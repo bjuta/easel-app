@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { apiFetch } from "@/lib/easel-api/http";
 
 export interface TeamMember {
   id: string;
@@ -41,41 +42,15 @@ export function useTeamCapacity(organizationId: number | null) {
     setError(null);
 
     try {
-      // Fetch org members with profiles
-      const { data: memData, error: memErr } = await supabase
-        .from("studio_organization_members")
-        .select("user_id, role")
-        .eq("organization_id", organizationId);
-
-      if (memErr) throw memErr;
-
-      const userIds = (memData || []).map((m) => m.user_id);
-
-      let profileMap = new Map<string, { full_name: string; avatar_url: string; email: string }>();
-      if (userIds.length > 0) {
-        const { data: profData } = await supabase
-          .from("profiles")
-          .select("id, full_name, avatar_url, email")
-          .in("id", userIds);
-        for (const p of profData || []) {
-          profileMap.set(p.id, {
-            full_name: p.full_name,
-            avatar_url: p.avatar_url,
-            email: p.email,
-          });
-        }
-      }
-
-      const teamMembers: TeamMember[] = (memData || []).map((m) => {
-        const prof = profileMap.get(m.user_id);
-        return {
-          id: m.user_id,
-          full_name: prof?.full_name || prof?.email || "Team Member",
-          avatar_url: prof?.avatar_url || null,
-          role: m.role || "member",
-          email: prof?.email || null,
-        };
-      });
+      const me = await apiFetch<{ data?: { memberships?: Array<{ organizationId: string; role: string }> } }>("/v1/me");
+      const activeMemberships = (me.data?.memberships || []).filter((m) => Number(m.organizationId) === organizationId);
+      const teamMembers: TeamMember[] = activeMemberships.map((m, idx) => ({
+        id: `${m.organizationId}-${idx}`,
+        full_name: "Team member",
+        avatar_url: null,
+        role: m.role,
+        email: null,
+      }));
       setMembers(teamMembers);
 
       // Fetch assigned briefs

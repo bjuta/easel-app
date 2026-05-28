@@ -19,7 +19,6 @@ import {
   Globe,
   Clock,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { OrganizationService } from "@/lib/easel-api";
 import {
   BrandConfigProvider,
@@ -30,10 +29,8 @@ import OnboardingChecklist from "./components/OnboardingChecklist";
 import OrgDetailDrawer, { type OrgWithMeta, type Member, type Invite } from "./components/OrgDetailDrawer";
 
 function useOrgsData() {
-  const { user } = useBrandConfig();
+  const { user, organizations } = useBrandConfig();
   const [orgs, setOrgs] = useState<OrgWithMeta[]>([]);
-  const [membersMap, setMembersMap] = useState<Record<number, Member[]>>();
-  const [invitesMap, setInvitesMap] = useState<Record<number, Invite[]>>();
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -50,64 +47,18 @@ function useOrgsData() {
       setLoading(false);
       return;
     }
-    const orgIds = (organizations || []).map((o) => o.id);
-    if (orgIds.length === 0) {
+    if ((organizations || []).length === 0) {
       setOrgs([]);
       setLoading(false);
       return;
     }
 
     const orgData = organizations || [];
-
-    const { data: allMembers } = await supabase
-      .from("studio_organization_members")
-      .select("id, user_id, email, display_name, role, status, created_at, organization_id")
-      .in("organization_id", orgIds)
-      .eq("status", "active");
-
-    const { data: allInvites } = await supabase
-      .from("studio_organization_invites")
-      .select("id, email, role, status, created_at, token, organization_id")
-      .in("organization_id", orgIds)
-      .eq("status", "pending");
-
-    // Fetch onboarding checklist data for all orgs
-    const { data: allChecklists } = await supabase
-      .from("studio_onboarding_checklists")
-      .select("organization_id, explore_templates, invite_member, create_campaign, setup_brand, upload_assets, dismissed")
-      .eq("user_id", user.id)
-      .in("organization_id", orgIds);
-
     const membersByOrg: Record<number, Member[]> = {};
-    for (const m of allMembers || []) {
-      if (!membersByOrg[m.organization_id]) membersByOrg[m.organization_id] = [];
-      membersByOrg[m.organization_id].push(m);
-    }
-
-    const invitesByOrg: Record<number, Invite[]> = {};
-    for (const i of allInvites || []) {
-      if (!invitesByOrg[i.organization_id]) invitesByOrg[i.organization_id] = [];
-      invitesByOrg[i.organization_id].push(i);
-    }
-
-    const checklistByOrg: Record<number, typeof allChecklists[0]> = {};
-    for (const c of allChecklists || []) {
-      checklistByOrg[c.organization_id] = c;
-    }
 
     const orgList: OrgWithMeta[] = [];
     for (const o of orgData || []) {
-      const myRole = (membersByOrg[o.id] || []).find((m) => m.user_id === user.id)?.role || "designer";
-      const checklist = checklistByOrg[o.id];
-      const completedFields = [
-        checklist?.explore_templates,
-        checklist?.invite_member,
-        checklist?.create_campaign,
-        checklist?.setup_brand,
-        checklist?.upload_assets,
-      ].filter(Boolean).length;
-      const percent = checklist ? Math.round((completedFields / 5) * 100) : undefined;
-
+      const myRole = organizations.find((org) => org.id === o.id)?.role || "designer";
       orgList.push({
         id: o.id,
         name: o.name,
@@ -124,21 +75,19 @@ function useOrgsData() {
         website_url: o.website_url,
         team_size: o.team_size,
         creative_tone: o.creative_tone,
-        checklistPercent: percent,
+        checklistPercent: undefined,
       });
     }
 
     setOrgs(orgList);
-    setMembersMap(membersByOrg);
-    setInvitesMap(invitesByOrg);
     setLoading(false);
-  }, [user]);
+  }, [user, organizations]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  return { orgs, membersMap, invitesMap, loading, reload: load };
+  return { orgs, membersMap: {}, invitesMap: {}, loading, reload: load };
 }
 
 function normalizePlan(plan: string | null | undefined) {
