@@ -28,25 +28,26 @@ import {
   Palette,
 } from "lucide-react";
 import AdminLayout from "../AdminLayout";
-import {
-  AdminPageHeader,
-  LoadingSpinner,
-} from "../components/AdminComponents";
-import {
-  useCMSSettings,
-  useCMSPage,
-  useCMSArticles,
-} from "@/hooks/useCMS";
+import { AdminPageHeader, LoadingSpinner } from "../components/AdminComponents";
+import { useCMSSettings, useCMSPage, useCMSArticles } from "@/hooks/useCMS";
 import LexicalRichTextEditor from "./components/LexicalEditor";
 import PageSectionEditor from "./components/PageSectionEditor";
 import { supabase } from "@/lib/supabase";
+import { ContentService } from "@/lib/easel-api";
 import SiteBrandingTab from "./components/SiteBrandingTab";
 
 /* ═══════════════════════════════════════════════════════════════════
    TYPES
    ═══════════════════════════════════════════════════════════════════ */
 
-type TabId = "settings" | "branding" | "landing" | "about" | "blog" | "help" | "media";
+type TabId =
+  | "settings"
+  | "branding"
+  | "landing"
+  | "about"
+  | "blog"
+  | "help"
+  | "media";
 
 interface TabDef {
   id: TabId;
@@ -112,18 +113,53 @@ function SettingsTab() {
     if (settings?.logo_dark_url) setDarkLogoPreview(settings.logo_dark_url);
   }, [settings?.logo_url, settings?.favicon_url, settings?.logo_dark_url]);
 
-  if (loading || !settings) return <LoadingSpinner text="Loading settings..." />;
+  if (loading || !settings)
+    return <LoadingSpinner text="Loading settings..." />;
 
   const fields = [
     { key: "brand_name", label: "Brand Name", placeholder: "Easel" },
-    { key: "brand_tagline", label: "Brand Tagline", placeholder: "The editorial content studio..." },
-    { key: "contact_email", label: "Contact Email", placeholder: "hello@example.com", type: "email" },
-    { key: "social_twitter", label: "Twitter URL", placeholder: "https://twitter.com/..." },
-    { key: "social_instagram", label: "Instagram URL", placeholder: "https://instagram.com/..." },
-    { key: "social_linkedin", label: "LinkedIn URL", placeholder: "https://linkedin.com/..." },
-    { key: "seo_default_title", label: "Default SEO Title", placeholder: "Easel — Editorial Content Studio" },
-    { key: "seo_default_description", label: "Default SEO Description", placeholder: "AI-powered content studio..." },
-    { key: "seo_keywords", label: "SEO Keywords", placeholder: "brand production, content studio, AI copy generation, design system" },
+    {
+      key: "brand_tagline",
+      label: "Brand Tagline",
+      placeholder: "The editorial content studio...",
+    },
+    {
+      key: "contact_email",
+      label: "Contact Email",
+      placeholder: "hello@example.com",
+      type: "email",
+    },
+    {
+      key: "social_twitter",
+      label: "Twitter URL",
+      placeholder: "https://twitter.com/...",
+    },
+    {
+      key: "social_instagram",
+      label: "Instagram URL",
+      placeholder: "https://instagram.com/...",
+    },
+    {
+      key: "social_linkedin",
+      label: "LinkedIn URL",
+      placeholder: "https://linkedin.com/...",
+    },
+    {
+      key: "seo_default_title",
+      label: "Default SEO Title",
+      placeholder: "Easel — Editorial Content Studio",
+    },
+    {
+      key: "seo_default_description",
+      label: "Default SEO Description",
+      placeholder: "AI-powered content studio...",
+    },
+    {
+      key: "seo_keywords",
+      label: "SEO Keywords",
+      placeholder:
+        "brand production, content studio, AI copy generation, design system",
+    },
   ] as const;
 
   const handleChange = (key: string, value: string) => {
@@ -135,7 +171,7 @@ function SettingsTab() {
     key: string,
     path: string,
     onSuccess: (url: string) => void,
-    setUploading: (v: boolean) => void
+    setUploading: (v: boolean) => void,
   ) => {
     setUploading(true);
     const { data: buckets } = await supabase.storage.listBuckets();
@@ -143,13 +179,15 @@ function SettingsTab() {
     if (!exists) {
       await supabase.storage.createBucket("cms-media", { public: true });
     }
-    await supabase.storage.from("cms-media").upload(path, file, { upsert: true });
-    const { data: urlData } = supabase.storage.from("cms-media").getPublicUrl(path);
+    await supabase.storage
+      .from("cms-media")
+      .upload(path, file, { upsert: true });
+    const { data: urlData } = supabase.storage
+      .from("cms-media")
+      .getPublicUrl(path);
     const publicUrl = urlData?.publicUrl || "";
     if (publicUrl) {
-      await supabase
-        .from("cms_site_settings")
-        .upsert({ key, value: { url: publicUrl }, updated_at: new Date().toISOString() });
+      await ContentService.upsertSiteSetting(key, { url: publicUrl });
       onSuccess(publicUrl);
     }
     setUploading(false);
@@ -168,18 +206,18 @@ function SettingsTab() {
         setLogoSaved(true);
         setTimeout(() => setLogoSaved(false), 2500);
       },
-      setLogoUploading
+      setLogoUploading,
     );
   };
 
   const handleLogoClear = async () => {
-    await supabase
-      .from("cms_site_settings")
-      .upsert({ key: "logo_url", value: { url: "" }, updated_at: new Date().toISOString() });
+    await ContentService.upsertSiteSetting("logo_url", { url: "" });
     setLogoPreview(null);
   };
 
-  const handleFaviconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFaviconUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith("image/")) return;
     const ext = file.name.split(".").pop() || "png";
@@ -192,18 +230,18 @@ function SettingsTab() {
         setFaviconSaved(true);
         setTimeout(() => setFaviconSaved(false), 2500);
       },
-      setFaviconUploading
+      setFaviconUploading,
     );
   };
 
   const handleFaviconClear = async () => {
-    await supabase
-      .from("cms_site_settings")
-      .upsert({ key: "favicon_url", value: { url: "" }, updated_at: new Date().toISOString() });
+    await ContentService.upsertSiteSetting("favicon_url", { url: "" });
     setFaviconPreview(null);
   };
 
-  const handleDarkLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDarkLogoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith("image/")) return;
     const ext = file.name.split(".").pop() || "png";
@@ -216,14 +254,12 @@ function SettingsTab() {
         setDarkLogoSaved(true);
         setTimeout(() => setDarkLogoSaved(false), 2500);
       },
-      setDarkLogoUploading
+      setDarkLogoUploading,
     );
   };
 
   const handleDarkLogoClear = async () => {
-    await supabase
-      .from("cms_site_settings")
-      .upsert({ key: "logo_dark_url", value: { url: "" }, updated_at: new Date().toISOString() });
+    await ContentService.upsertSiteSetting("logo_dark_url", { url: "" });
     setDarkLogoPreview(null);
   };
 
@@ -238,26 +274,45 @@ function SettingsTab() {
 
       {/* Logo upload */}
       <div className="bg-white rounded-xl border border-soft-grey p-5">
-        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">App Logo</h3>
+        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">
+          App Logo
+        </h3>
         <p className="text-xs text-metadata-grey font-inter mb-4">
-          Appears in navbars and footers across the public site. Recommended: SVG or PNG with transparent background, at least 200px wide.
+          Appears in navbars and footers across the public site. Recommended:
+          SVG or PNG with transparent background, at least 200px wide.
         </p>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
           <div className="w-24 h-14 rounded-lg border border-soft-grey bg-paper flex items-center justify-center overflow-hidden shrink-0">
             {logoPreview ? (
-              <img src={logoPreview} alt="Logo preview" className="max-w-full max-h-full object-contain" />
+              <img
+                src={logoPreview}
+                alt="Logo preview"
+                className="max-w-full max-h-full object-contain"
+              />
             ) : (
               <div className="flex flex-col items-center gap-1">
                 <ImagePlus className="w-5 h-5 text-metadata-grey" />
-                <span className="text-[10px] text-metadata-grey font-inter">No logo</span>
+                <span className="text-[10px] text-metadata-grey font-inter">
+                  No logo
+                </span>
               </div>
             )}
           </div>
           <div className="flex flex-col gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-ink-black text-white rounded-lg text-xs font-inter font-medium hover:bg-soft-black transition-colors whitespace-nowrap cursor-pointer">
-              {logoUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+              {logoUploading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
               {logoUploading ? "Uploading..." : "Upload Logo"}
-              <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} disabled={logoUploading} />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleLogoUpload}
+                disabled={logoUploading}
+              />
             </label>
             {logoPreview && (
               <button
@@ -278,34 +333,57 @@ function SettingsTab() {
         </div>
         {logoPreview && (
           <div className="mt-3 p-3 bg-paper rounded-lg">
-            <p className="text-[10px] text-metadata-grey font-inter mb-1">Preview URL</p>
-            <p className="text-[11px] font-mono text-ink-black break-all">{logoPreview}</p>
+            <p className="text-[10px] text-metadata-grey font-inter mb-1">
+              Preview URL
+            </p>
+            <p className="text-[11px] font-mono text-ink-black break-all">
+              {logoPreview}
+            </p>
           </div>
         )}
       </div>
 
       {/* Dark logo upload */}
       <div className="bg-white rounded-xl border border-soft-grey p-5">
-        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">Dark Mode Logo</h3>
+        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">
+          Dark Mode Logo
+        </h3>
         <p className="text-xs text-metadata-grey font-inter mb-4">
-          Shown on dark navbars and footers. Upload a light-colored variant so your brand stays visible in dark mode.
+          Shown on dark navbars and footers. Upload a light-colored variant so
+          your brand stays visible in dark mode.
         </p>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
           <div className="w-24 h-14 rounded-lg border border-soft-grey bg-[#0a0a0a] flex items-center justify-center overflow-hidden shrink-0">
             {darkLogoPreview ? (
-              <img src={darkLogoPreview} alt="Dark logo preview" className="max-w-full max-h-full object-contain" />
+              <img
+                src={darkLogoPreview}
+                alt="Dark logo preview"
+                className="max-w-full max-h-full object-contain"
+              />
             ) : (
               <div className="flex flex-col items-center gap-1">
                 <ImagePlus className="w-5 h-5 text-metadata-grey" />
-                <span className="text-[10px] text-metadata-grey font-inter">No dark logo</span>
+                <span className="text-[10px] text-metadata-grey font-inter">
+                  No dark logo
+                </span>
               </div>
             )}
           </div>
           <div className="flex flex-col gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-ink-black text-white rounded-lg text-xs font-inter font-medium hover:bg-soft-black transition-colors whitespace-nowrap cursor-pointer">
-              {darkLogoUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+              {darkLogoUploading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
               {darkLogoUploading ? "Uploading..." : "Upload Dark Logo"}
-              <input type="file" accept="image/*" className="hidden" onChange={handleDarkLogoUpload} disabled={darkLogoUploading} />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleDarkLogoUpload}
+                disabled={darkLogoUploading}
+              />
             </label>
             {darkLogoPreview && (
               <button
@@ -326,31 +404,52 @@ function SettingsTab() {
         </div>
         {darkLogoPreview && (
           <div className="mt-3 p-3 bg-paper rounded-lg">
-            <p className="text-[10px] text-metadata-grey font-inter mb-1">Preview URL</p>
-            <p className="text-[11px] font-mono text-ink-black break-all">{darkLogoPreview}</p>
+            <p className="text-[10px] text-metadata-grey font-inter mb-1">
+              Preview URL
+            </p>
+            <p className="text-[11px] font-mono text-ink-black break-all">
+              {darkLogoPreview}
+            </p>
           </div>
         )}
       </div>
 
       {/* Favicon upload */}
       <div className="bg-white rounded-xl border border-soft-grey p-5">
-        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">Browser Favicon</h3>
+        <h3 className="text-sm font-inter font-semibold text-ink-black mb-1">
+          Browser Favicon
+        </h3>
         <p className="text-xs text-metadata-grey font-inter mb-4">
-          The icon that appears in browser tabs. Recommended: 32&times;32 or 64&times;64 PNG, or a multi-resolution ICO file.
+          The icon that appears in browser tabs. Recommended: 32&times;32 or
+          64&times;64 PNG, or a multi-resolution ICO file.
         </p>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
           <div className="w-14 h-14 rounded-lg border border-soft-grey bg-paper flex items-center justify-center overflow-hidden shrink-0">
             {faviconPreview ? (
-              <img src={faviconPreview} alt="Favicon preview" className="w-8 h-8 object-contain" />
+              <img
+                src={faviconPreview}
+                alt="Favicon preview"
+                className="w-8 h-8 object-contain"
+              />
             ) : (
               <ImagePlus className="w-5 h-5 text-metadata-grey" />
             )}
           </div>
           <div className="flex flex-col gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-ink-black text-white rounded-lg text-xs font-inter font-medium hover:bg-soft-black transition-colors whitespace-nowrap cursor-pointer">
-              {faviconUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+              {faviconUploading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
               {faviconUploading ? "Uploading..." : "Upload Favicon"}
-              <input type="file" accept="image/*" className="hidden" onChange={handleFaviconUpload} disabled={faviconUploading} />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFaviconUpload}
+                disabled={faviconUploading}
+              />
             </label>
             {faviconPreview && (
               <button
@@ -371,8 +470,12 @@ function SettingsTab() {
         </div>
         {faviconPreview && (
           <div className="mt-3 p-3 bg-paper rounded-lg">
-            <p className="text-[10px] text-metadata-grey font-inter mb-1">Preview URL</p>
-            <p className="text-[11px] font-mono text-ink-black break-all">{faviconPreview}</p>
+            <p className="text-[10px] text-metadata-grey font-inter mb-1">
+              Preview URL
+            </p>
+            <p className="text-[11px] font-mono text-ink-black break-all">
+              {faviconPreview}
+            </p>
           </div>
         )}
       </div>
@@ -405,9 +508,17 @@ function PageEditorTab({ slug, title }: { slug: string; title: string }) {
   const { page, loading, updatePage } = useCMSPage(slug);
 
   if (loading) return <LoadingSpinner text={`Loading ${title}...`} />;
-  if (!page) return <p className="text-sm text-metadata-grey">Page not found.</p>;
+  if (!page)
+    return <p className="text-sm text-metadata-grey">Page not found.</p>;
 
-  const handleSaveSections = async (sections: { id: string; type: string; label: string; data: Record<string, unknown> }[]) => {
+  const handleSaveSections = async (
+    sections: {
+      id: string;
+      type: string;
+      label: string;
+      data: Record<string, unknown>;
+    }[],
+  ) => {
     await updatePage({ sections });
   };
 
@@ -529,7 +640,9 @@ function ArticlePreview({
               <Clock className="w-3 h-3" />
               {readTime}
             </span>
-            <span className="text-xs font-inter text-wk-meta-grey">{dateStr}</span>
+            <span className="text-xs font-inter text-wk-meta-grey">
+              {dateStr}
+            </span>
           </div>
 
           <h1 className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink leading-[1.08] tracking-tight mb-5">
@@ -543,7 +656,9 @@ function ArticlePreview({
               </span>
             </div>
             <div>
-              <p className="text-sm font-inter font-medium text-wk-ink">{author}</p>
+              <p className="text-sm font-inter font-medium text-wk-ink">
+                {author}
+              </p>
               <p className="text-xs font-inter text-wk-meta-grey">Easel</p>
             </div>
           </div>
@@ -664,18 +779,26 @@ function ArticlePreview({
    ═══════════════════════════════════════════════════════════════════ */
 
 function ArticleManager({ type }: { type: "blog" | "help" }) {
-  const { articles, categories, loading, createArticle, updateArticle, deleteArticle, publishArticle } =
-    useCMSArticles(type);
+  const {
+    articles,
+    categories,
+    loading,
+    createArticle,
+    updateArticle,
+    deleteArticle,
+    publishArticle,
+  } = useCMSArticles(type);
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Partial<ReturnType<typeof useCMSArticles>["articles"][number]>>();
+  const [editing, setEditing] = useState<string | number | null>(null);
+  const [draft, setDraft] =
+    useState<Partial<ReturnType<typeof useCMSArticles>["articles"][number]>>();
   const [creating, setCreating] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
 
   const filtered = articles.filter(
     (a) =>
       a.title.toLowerCase().includes(search.toLowerCase()) ||
-      (a.excerpt || "").toLowerCase().includes(search.toLowerCase())
+      (a.excerpt || "").toLowerCase().includes(search.toLowerCase()),
   );
 
   const openEditor = (article: (typeof articles)[number]) => {
@@ -701,7 +824,7 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string | number) => {
     if (!confirm("Delete this article? This cannot be undone.")) return;
     await deleteArticle(id);
   };
@@ -780,7 +903,10 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                   Preview
                 </button>
               </div>
-              <button onClick={closeEditor} className="text-metadata-grey hover:text-ink-black">
+              <button
+                onClick={closeEditor}
+                className="text-metadata-grey hover:text-ink-black"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -792,27 +918,42 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">Title</label>
+                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">
+                    Title
+                  </label>
                   <input
                     value={draft.title || ""}
-                    onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, title: e.target.value }))
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black focus:outline-none focus:border-ink-black"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">Slug</label>
+                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">
+                    Slug
+                  </label>
                   <input
                     value={draft.slug || ""}
-                    onChange={(e) => setDraft((p) => ({ ...p, slug: e.target.value }))}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, slug: e.target.value }))
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black focus:outline-none focus:border-ink-black"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">Category</label>
+                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">
+                    Category
+                  </label>
                   <select
                     value={draft.category_id || ""}
                     onChange={(e) =>
-                      setDraft((p) => ({ ...p, category_id: e.target.value ? Number(e.target.value) : null }))
+                      setDraft((p) => ({
+                        ...p,
+                        category_id: e.target.value
+                          ? Number(e.target.value)
+                          : null,
+                      }))
                     }
                     className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black focus:outline-none focus:border-ink-black"
                   >
@@ -824,21 +965,29 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">Author</label>
+                  <label className="block text-xs font-inter font-medium text-ink-black mb-1">
+                    Author
+                  </label>
                   <input
                     value={draft.author_name || ""}
-                    onChange={(e) => setDraft((p) => ({ ...p, author_name: e.target.value }))}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, author_name: e.target.value }))
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black focus:outline-none focus:border-ink-black"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-inter font-medium text-ink-black mb-1">Excerpt</label>
+                <label className="block text-xs font-inter font-medium text-ink-black mb-1">
+                  Excerpt
+                </label>
                 <textarea
                   value={draft.excerpt || ""}
                   rows={2}
-                  onChange={(e) => setDraft((p) => ({ ...p, excerpt: e.target.value }))}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, excerpt: e.target.value }))
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black focus:outline-none focus:border-ink-black resize-none"
                 />
               </div>
@@ -849,7 +998,9 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                 </label>
                 <input
                   value={draft.cover_image_url || ""}
-                  onChange={(e) => setDraft((p) => ({ ...p, cover_image_url: e.target.value }))}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, cover_image_url: e.target.value }))
+                  }
                   placeholder="https://..."
                   className="w-full px-3 py-2 rounded-lg border border-soft-grey bg-white text-sm font-inter text-ink-black placeholder:text-metadata-grey focus:outline-none focus:border-ink-black"
                 />
@@ -862,7 +1013,11 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                 <LexicalRichTextEditor
                   initialValue={draft.content || undefined}
                   onChange={(json, html) =>
-                    setDraft((p) => ({ ...p, content: json, content_html: html }))
+                    setDraft((p) => ({
+                      ...p,
+                      content: json,
+                      content_html: html,
+                    }))
                   }
                   placeholder="Write your article here..."
                   minHeight="360px"
@@ -874,7 +1029,9 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                   <input
                     type="checkbox"
                     checked={!!draft.is_featured}
-                    onChange={(e) => setDraft((p) => ({ ...p, is_featured: e.target.checked }))}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, is_featured: e.target.checked }))
+                    }
                     className="rounded border-soft-grey"
                   />
                   Featured
@@ -903,7 +1060,11 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                     : "bg-green-50 text-green-700 border border-green-200 hover:bg-green-100"
                 }`}
               >
-                {draft.is_published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {draft.is_published ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" />
+                )}
                 {draft.is_published ? "Unpublish" : "Publish"}
               </button>
             )}
@@ -954,13 +1115,19 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
             <tbody className="divide-y divide-soft-grey/60">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-metadata-grey font-inter">
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-sm text-metadata-grey font-inter"
+                  >
                     No articles found.
                   </td>
                 </tr>
               ) : (
                 filtered.map((a) => (
-                  <tr key={a.id} className="hover:bg-paper/30 transition-colors">
+                  <tr
+                    key={a.id}
+                    className="hover:bg-paper/30 transition-colors"
+                  >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {a.cover_image_url && (
@@ -971,8 +1138,12 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                           />
                         )}
                         <div className="min-w-0">
-                          <p className="text-sm font-inter font-medium text-ink-black truncate">{a.title}</p>
-                          <p className="text-[11px] text-metadata-grey font-inter truncate">{a.slug}</p>
+                          <p className="text-sm font-inter font-medium text-ink-black truncate">
+                            {a.title}
+                          </p>
+                          <p className="text-[11px] text-metadata-grey font-inter truncate">
+                            {a.slug}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -989,12 +1160,18 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
                             : "bg-amber-50 text-amber-700 border border-amber-200"
                         }`}
                       >
-                        {a.is_published ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                        {a.is_published ? (
+                          <Eye className="w-3 h-3" />
+                        ) : (
+                          <EyeOff className="w-3 h-3" />
+                        )}
                         {a.is_published ? "Published" : "Draft"}
                       </span>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
-                      <span className="text-xs font-inter text-metadata-grey">{a.view_count}</span>
+                      <span className="text-xs font-inter text-metadata-grey">
+                        {a.view_count}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
@@ -1039,7 +1216,9 @@ function ArticleManager({ type }: { type: "blog" | "help" }) {
 
 function MediaUploader() {
   const [uploading, setUploading] = useState(false);
-  const [files, setFiles] = useState<{ name: string; url: string; created: string }[]>([]);
+  const [files, setFiles] = useState<
+    { name: string; url: string; created: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -1055,13 +1234,15 @@ function MediaUploader() {
     if (data) {
       const mapped = await Promise.all(
         data.map(async (f) => {
-          const { data: urlData } = supabase.storage.from("cms-media").getPublicUrl(f.name);
+          const { data: urlData } = supabase.storage
+            .from("cms-media")
+            .getPublicUrl(f.name);
           return {
             name: f.name,
             url: urlData?.publicUrl || "",
             created: new Date(f.created_at || Date.now()).toLocaleDateString(),
           };
-        })
+        }),
       );
       setFiles(mapped);
     }
@@ -1077,7 +1258,9 @@ function MediaUploader() {
     if (!file) return;
     setUploading(true);
     const path = `${Date.now()}-${file.name}`;
-    await supabase.storage.from("cms-media").upload(path, file, { upsert: true });
+    await supabase.storage
+      .from("cms-media")
+      .upload(path, file, { upsert: true });
     await listFiles();
     setUploading(false);
   };
@@ -1098,15 +1281,27 @@ function MediaUploader() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-garamond text-lg font-semibold text-ink-black">Media Library</h2>
+          <h2 className="font-garamond text-lg font-semibold text-ink-black">
+            Media Library
+          </h2>
           <p className="text-xs text-metadata-grey font-inter mt-0.5">
-            Upload images for use across landing page, blog, about, and help content.
+            Upload images for use across landing page, blog, about, and help
+            content.
           </p>
         </div>
         <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-ink-black text-white rounded-lg text-xs font-inter font-medium hover:bg-soft-black transition-colors whitespace-nowrap cursor-pointer">
-          {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+          {uploading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Upload className="w-3.5 h-3.5" />
+          )}
           {uploading ? "Uploading..." : "Upload Image"}
-          <input type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleUpload}
+          />
         </label>
       </div>
 
@@ -1115,7 +1310,9 @@ function MediaUploader() {
       ) : files.length === 0 ? (
         <div className="bg-white rounded-xl border border-soft-grey p-12 text-center">
           <Image className="w-8 h-8 text-metadata-grey mx-auto mb-3" />
-          <p className="text-sm text-metadata-grey font-inter">No media uploaded yet.</p>
+          <p className="text-sm text-metadata-grey font-inter">
+            No media uploaded yet.
+          </p>
           <p className="text-xs text-metadata-grey/70 font-inter mt-1">
             Upload images to use in articles, hero sections, and page content.
           </p>
@@ -1123,9 +1320,16 @@ function MediaUploader() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {files.map((f) => (
-            <div key={f.name} className="bg-white rounded-xl border border-soft-grey overflow-hidden group">
+            <div
+              key={f.name}
+              className="bg-white rounded-xl border border-soft-grey overflow-hidden group"
+            >
               <div className="aspect-square relative">
-                <img src={f.url} alt={f.name} className="w-full h-full object-cover" />
+                <img
+                  src={f.url}
+                  alt={f.name}
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-black/20 md:bg-black/0 md:group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100">
                   <div className="flex items-center gap-1">
                     <button
@@ -1133,7 +1337,11 @@ function MediaUploader() {
                       className="p-1.5 bg-white rounded-md text-ink-black hover:bg-paper transition-colors"
                       title="Copy URL"
                     >
-                      {copied === f.url ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> : <Edit3 className="w-3.5 h-3.5" />}
+                      {copied === f.url ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                      ) : (
+                        <Edit3 className="w-3.5 h-3.5" />
+                      )}
                     </button>
                     <button
                       onClick={() => handleDelete(f.name)}
@@ -1146,8 +1354,12 @@ function MediaUploader() {
                 </div>
               </div>
               <div className="p-2.5">
-                <p className="text-[11px] font-inter text-ink-black truncate">{f.name}</p>
-                <p className="text-[10px] font-inter text-metadata-grey">{f.created}</p>
+                <p className="text-[11px] font-inter text-ink-black truncate">
+                  {f.name}
+                </p>
+                <p className="text-[10px] font-inter text-metadata-grey">
+                  {f.created}
+                </p>
               </div>
             </div>
           ))}
@@ -1198,8 +1410,12 @@ export default function CMSAdminPage() {
       <div className="min-h-[400px]">
         {activeTab === "settings" && <SettingsTab />}
         {activeTab === "branding" && <SiteBrandingTab />}
-        {activeTab === "landing" && <PageEditorTab slug="home" title="Landing Page" />}
-        {activeTab === "about" && <PageEditorTab slug="about" title="About Page" />}
+        {activeTab === "landing" && (
+          <PageEditorTab slug="home" title="Landing Page" />
+        )}
+        {activeTab === "about" && (
+          <PageEditorTab slug="about" title="About Page" />
+        )}
         {activeTab === "blog" && <ArticleManager type="blog" />}
         {activeTab === "help" && <ArticleManager type="help" />}
         {activeTab === "media" && <MediaUploader />}
