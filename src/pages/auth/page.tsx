@@ -70,7 +70,7 @@ export default function AuthPage() {
     if (!hash) return;
     const params = new URLSearchParams(hash.replace(/^#/, ""));
     if (params.get("type") === "recovery") {
-      navigate("/auth/reset-password", { replace: true });
+      navigate(`/auth/reset-password${hash}`, { replace: true });
     }
   }, [navigate]);
 
@@ -245,13 +245,9 @@ export default function AuthPage() {
     }
 
     setLoading(true);
-    const basePath = __BASE_PATH__.split("/").filter(Boolean).join("/");
-    const pathPrefix = basePath ? `/${basePath}` : "";
-    const redirectTo = `${window.location.origin}${pathPrefix}/auth/reset-password`;
-
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
-      { redirectTo }
+      { redirectTo: "https://app.easelmode.com/auth/reset-password" }
     );
     setLoading(false);
 

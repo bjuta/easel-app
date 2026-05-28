@@ -20,8 +20,8 @@ import { supabase } from "@/lib/supabase";
 /* =========================================================
    RESET PASSWORD — /auth/reset-password
    Handles Supabase recovery links, consumes tokens from
-   URL hash, clears the URL, and lets the user set a new
-   password via updateUser().
+   URL hash/query, clears the URL, and lets the user set a
+   new password via updateUser().
    ========================================================= */
 
 export default function ResetPasswordPage() {
@@ -50,7 +50,7 @@ export default function ResetPasswordPage() {
     return () => clearInterval(t);
   }, [resendCooldown]);
 
-  /* ---- Consume recovery hash / query params ---- */
+  /* ---- Consume recovery hash / query params, or detect existing session ---- */
   useEffect(() => {
     async function processRecoveryTokens() {
       if (processedRef.current) return;
@@ -69,30 +69,36 @@ export default function ResetPasswordPage() {
       const type =
         hashParams.get("type") || searchParams.get("type");
 
-      if (!accessToken || type !== "recovery") {
-        setError("Invalid or expired reset link. Please request a new one.");
-        setVerifying(false);
-        return;
+      if (accessToken && type === "recovery") {
+        const { error: setSessionError } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken || "",
+        });
+
+        if (setSessionError) {
+          setError(
+            "This reset link has expired or is invalid. Please request a new one."
+          );
+          setVerifying(false);
+          return;
+        }
       }
 
-      const { error: setSessionError } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken || "",
-      });
-
-      if (setSessionError) {
-        setError(
-          "This reset link has expired or is invalid. Please request a new one."
-        );
+      // If no hash tokens, check if an active session already exists
+      // (e.g., user refreshed the page after setSession previously succeeded)
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setError("This reset link is invalid or expired. Request a new one.");
         setVerifying(false);
         return;
       }
 
       // Clear tokens from URL so they never stay visible
-      const cleanUrl =
-        window.location.pathname + window.location.search.replace(/[?&]access_token=[^&]*/g, "").replace(/[?&]refresh_token=[^&]*/g, "").replace(/[?&]type=[^&]*/g, "").replace(/[?&]expires_in=[^&]*/g, "").replace(/[?&]token_type=[^&]*/g, "");
-      window.history.replaceState({}, document.title, cleanUrl.replace(/\?&/, "?").replace(/\?$/, ""));
-      window.location.hash = "";
+      if (accessToken || rawHash) {
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+        window.location.hash = "";
+      }
 
       setSessionReady(true);
       setVerifying(false);
@@ -154,13 +160,9 @@ export default function ResetPasswordPage() {
     }
 
     setResendLoading(true);
-    const basePath = __BASE_PATH__.split("/").filter(Boolean).join("/");
-    const pathPrefix = basePath ? `/${basePath}` : "";
-    const redirectTo = `${window.location.origin}${pathPrefix}/auth/reset-password`;
-
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
       resendEmail.trim(),
-      { redirectTo }
+      { redirectTo: "https://app.easelmode.com/auth/reset-password" }
     );
     setResendLoading(false);
 
