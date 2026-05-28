@@ -6,9 +6,9 @@ import {
   useMemo,
   useCallback,
 } from "react";
-import { supabase } from "@/lib/supabase";
 import { easelClient } from "@/lib/easel-api";
 import { OrganizationService } from "@/lib/easel-api";
+import { apiFetch } from "@/lib/easel-api/http";
 
 export interface BrandConfig {
   brand_name: string;
@@ -108,26 +108,16 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
         return;
       }
 
+      const meResult = await apiFetch<{ data?: { memberships?: Array<{ organizationId: string; role: string }> } }>("/v1/me");
+      const memberships = meResult.data?.memberships ?? [];
+
       const orgs: Organization[] = orgsData.map((org) => ({
         id: org.id,
         name: org.name,
-        role: "designer", // Default role; updated below via membership if needed
+        role: String(
+          memberships.find((m) => Number(m.organizationId) === org.id)?.role || "viewer"
+        ),
       }));
-
-      // For role info, still check membership via Supabase (member data isn't on /v1/organizations yet)
-      const { data: memberships } = await easelClient.list<{
-        organization_id: number;
-        role: string;
-      }>("studio_organization_members", {
-        eq: { user_id: currentUser.id },
-      });
-
-      if (memberships && memberships.length > 0) {
-        for (const m of memberships) {
-          const org = orgs.find((o) => o.id === m.organization_id);
-          if (org) org.role = String(m.role || "designer");
-        }
-      }
 
       setOrganizations(orgs);
 

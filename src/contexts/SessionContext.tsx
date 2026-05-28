@@ -8,8 +8,10 @@ type MePayload = {
   userId: string;
   email: string | null;
   globalRole: string | null;
+  isProductAdmin?: boolean;
   memberships?: Membership[];
   activeOrganizationId?: string | null;
+  planLabel?: string | null;
 };
 
 type SessionState = {
@@ -17,6 +19,9 @@ type SessionState = {
   isAuthenticated: boolean;
   me: MePayload | null;
   isProductAdmin: boolean;
+  activeOrganization: Membership | null;
+  activeOrganizationRole: string | null;
+  planLabel: string | null;
   refreshMe: () => Promise<void>;
 };
 
@@ -25,6 +30,9 @@ const SessionContext = createContext<SessionState>({
   isAuthenticated: false,
   me: null,
   isProductAdmin: false,
+  activeOrganization: null,
+  activeOrganizationRole: null,
+  planLabel: null,
   refreshMe: async () => {},
 });
 
@@ -72,7 +80,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       loading,
       isAuthenticated,
       me,
-      isProductAdmin: me?.globalRole === "product_owner" || me?.globalRole === "product_admin",
+      isProductAdmin: me?.isProductAdmin ?? me?.globalRole === "product_owner" || me?.globalRole === "product_admin",
+      activeOrganization:
+        me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId) ??
+        me?.memberships?.[0] ??
+        null,
+      activeOrganizationRole:
+        me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId)?.role ??
+        me?.memberships?.[0]?.role ??
+        null,
+      planLabel: me?.planLabel ?? "Starter",
       refreshMe,
     }),
     [loading, isAuthenticated, me]
@@ -84,4 +101,3 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 export function useSessionContext() {
   return useContext(SessionContext);
 }
-

@@ -51,6 +51,7 @@ import { supabase } from "@/lib/supabase";
 import { easelClient } from "@/lib/easel-api";
 import { useSessionContext } from "@/contexts/SessionContext";
 import { useChecklistAutoComplete } from "@/hooks/useChecklistAutoComplete";
+import type { PlanTier } from "@/hooks/useSubscription";
 
 // Deferred onboarding checklist auto-complete
 function ChecklistAutoCompleteInner({ userId, orgId }: { userId: string | null; orgId: number | null }) {
@@ -143,8 +144,8 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
     user,
   } = useBrandConfig();
   const { profile } = useProfile();
-  const { isProductAdmin } = useSessionContext();
-  const { effectivePlan, loading: subLoading } = useSubscription(organizationId);
+  const { isProductAdmin, me, activeOrganizationRole, planLabel } = useSessionContext();
+  const { effectivePlan } = useSubscription(organizationId);
 
   const [mountChecklist, setMountChecklist] = useState(false);
   useEffect(() => {
@@ -155,6 +156,20 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
   const activeOrg = organizations.find((o) => o.id === organizationId);
   const hasMultipleOrgs = organizations.length > 1;
   const isAdmin = isProductAdmin;
+  const roleLabel = useMemo(() => {
+    if (me?.globalRole === "product_owner") return "Product Owner";
+    if (me?.globalRole === "product_admin") return "Product Admin";
+    if (me?.globalRole === "support_admin") return "Support Admin";
+    if (!activeOrganizationRole) return "No organization role";
+    return `Organization ${activeOrganizationRole.charAt(0).toUpperCase()}${activeOrganizationRole.slice(1)}`;
+  }, [activeOrganizationRole, me?.globalRole]);
+  const normalizedPlan = useMemo<PlanTier>(() => {
+    const value = (planLabel || effectivePlan || "starter").toLowerCase();
+    if (value === "enterprise") return "enterprise";
+    if (value === "team") return "team";
+    if (value === "creator" || value === "pro") return "creator";
+    return "starter";
+  }, [effectivePlan, planLabel]);
   const pageTitle = getPageTitle(location.pathname);
 
   // ── Org switcher ──
@@ -690,12 +705,10 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-ink-black truncate">{userDisplayName || "Account"}</p>
-                      <p className="text-[11px] text-metadata-grey truncate">{profile?.bio?.slice(0, 40) || "Team member"}</p>
-                      {!subLoading && (
-                        <div className="mt-1">
-                          <PlanBadge plan={effectivePlan} size="sm" />
-                        </div>
-                      )}
+                      <p className="text-[11px] text-metadata-grey truncate">{roleLabel}</p>
+                      <div className="mt-1">
+                        <PlanBadge plan={normalizedPlan} size="sm" />
+                      </div>
                     </div>
                   </div>
 
