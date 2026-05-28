@@ -1,4 +1,3 @@
-import { Pool } from 'pg';
 import { appEnv } from '../config/env.js';
 import { getDbClient } from '../db/client.js';
 
@@ -19,30 +18,30 @@ export function resolveGlobalRole(email: string | null, tokenGlobalRole: string 
   return tokenGlobalRole;
 }
 
-async function ensureMembershipTable(pool: Pool): Promise<void> {
-  await pool.query(`create table if not exists organization_memberships (
-    id uuid primary key default gen_random_uuid(),
-    user_id text not null,
-    organization_id uuid not null references organizations(id) on delete cascade,
-    role text not null,
-    status text not null default 'active',
-    created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now(),
-    unique(user_id, organization_id)
-  )`);
+
+function throwIfMembershipTableMissing(error: unknown): never {
+  if ((error as { code?: string }).code === '42P01') {
+    throw new Error(
+      'organization_memberships table is missing. Run database migrations before starting the authz service.',
+    );
+  }
+  throw error;
 }
 
 export async function addOwnerMembership(userId: string, organizationId: string): Promise<void> {
   if (appEnv.REPOSITORY_DRIVER === 'postgres') {
     const pool = getDbClient();
     if (!pool) return;
-    await ensureMembershipTable(pool);
-    await pool.query(
+    try {
+      await pool.query(
       `insert into organization_memberships (user_id, organization_id, role, status)
        values ($1, $2, 'owner', 'active')
        on conflict (user_id, organization_id) do update set role = excluded.role, status = excluded.status, updated_at = now()`,
       [userId, organizationId],
-    );
+      );
+    } catch (error) {
+      throwIfMembershipTableMissing(error);
+    }
     return;
   }
   const rows = memoryMemberships.get(userId) ?? [];
@@ -60,15 +59,18 @@ export async function getMemberships(userId: string): Promise<Membership[]> {
   if (appEnv.REPOSITORY_DRIVER === 'postgres') {
     const pool = getDbClient();
     if (!pool) return [];
-    await ensureMembershipTable(pool);
-    const rows = await pool.query(
+    try {
+      const rows = await pool.query(
       `select organization_id as "organizationId", role, status
        from organization_memberships
        where user_id = $1 and status = 'active'
        order by created_at asc`,
       [userId],
-    );
-    return rows.rows as Membership[];
+      );
+      return rows.rows as Membership[];
+    } catch (error) {
+      throwIfMembershipTableMissing(error);
+    }
   }
   return memoryMemberships.get(userId) ?? [];
 }
