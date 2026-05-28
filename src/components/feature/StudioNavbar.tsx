@@ -86,7 +86,6 @@ const commandItems: CommandItem[] = [
   { id: "orders", label: "Order History", path: "/studio/orders", icon: Receipt, section: "Account", keywords: ["billing", "purchases"] },
   { id: "upgrade", label: "Upgrade Plan", path: "/studio/upgrade", icon: UpgradeIcon, section: "Account", keywords: ["pricing", "billing", "plan"] },
   { id: "profile", label: "Your Profile", path: "/studio/profile", icon: User, section: "Account", keywords: ["settings", "account"] },
-  { id: "admin", label: "Admin Console", path: "/studio/admin", icon: ShieldCheck, section: "Admin", keywords: ["system", "founder", "settings"] },
 ];
 
 /* ═════════════════ Page title lookup ═════════════════ */

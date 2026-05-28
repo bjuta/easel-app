@@ -65,12 +65,6 @@ export default function AuthPage() {
 
   useEffect(() => {
     async function checkSession() {
-      // Demo bypass — redirect straight to studio
-      if (localStorage.getItem("easel_demo_bypass") === "true") {
-        navigate("/studio", { replace: true });
-        return;
-      }
-
       const { data } = await supabase.auth.getUser();
       if (data.user) {
         // If user chose "don't remember", but this is a new tab/session,
@@ -849,18 +843,6 @@ export default function AuthPage() {
               </p>
             </div>
 
-            {/* QA bypass */}
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  localStorage.setItem("easel_demo_bypass", "true");
-                  navigate("/studio", { replace: true });
-                }}
-                className="text-[10px] text-wk-meta-grey/60 hover:text-wk-meta-grey font-inter transition-colors"
-              >
-                Skip auth for QA
-              </button>
             </div>
           </div>
         </div>

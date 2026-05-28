@@ -4,7 +4,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 declare module 'fastify' {
   interface FastifyRequest {
     requestId: string;
-    user?: { userId: string | null; organizationId: string | null };
+    user?: { userId: string | null; email: string | null; globalRole: string | null; organizationId: string | null };
   }
 }
 

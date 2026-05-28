@@ -15,7 +15,30 @@ export async function registerV1Routes(app: FastifyInstance): Promise<void> {
     timestamp: new Date().toISOString()
   }));
 
-  app.get('/v1/diagnostics', async (request) => {
+
+  app.get('/v1/me', async (request, reply) => {
+    if (!request.user?.userId) {
+      reply.code(401);
+      return { data: null, error: 'Authentication required.', requestId: request.requestId };
+    }
+    return {
+      data: {
+        userId: request.user.userId,
+        email: request.user.email,
+        globalRole: request.user.globalRole,
+        organizationId: request.user.organizationId,
+      },
+      error: null,
+      requestId: request.requestId,
+    };
+  });
+
+  app.get('/v1/diagnostics', async (request, reply) => {
+    const isProductAdmin = request.user?.globalRole === 'product_owner' || request.user?.globalRole === 'product_admin';
+    if (!isProductAdmin) {
+      reply.code(403);
+      return { data: null, error: 'Forbidden.', requestId: request.requestId };
+    }
     const dbReachability = await healthCheck();
     const migrationStatus = await getMigrationStatus();
     const database = dbReachability === 'missing' ? 'missing' : dbReachability;

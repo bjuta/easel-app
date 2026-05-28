@@ -16,13 +16,6 @@ export function useAdminOrg() {
     setLoading(true);
     setError(null);
 
-    const bypass = localStorage.getItem("easel_demo_bypass") === "true";
-    if (bypass) {
-      setOrg({ id: 1, name: "Easel Demo Studio", slug: "demo-studio" });
-      setLoading(false);
-      return;
-    }
-
     const currentUser = await easelClient.getCurrentUser();
     const userId = currentUser?.id;
 
