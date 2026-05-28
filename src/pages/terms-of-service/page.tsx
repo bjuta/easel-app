@@ -33,7 +33,7 @@ function TermsNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
+          ? "bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
           : "bg-transparent"
       }`}
     >
@@ -128,7 +128,7 @@ function TableOfContents() {
 
 function TermsFooter() {
   return (
-    <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+    <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
           &copy; {new Date().getFullYear()} Easel. All rights reserved.
@@ -157,11 +157,11 @@ export default function TermsOfServicePage() {
         pageTitle="Terms of Service"
         pageDescription="Easel's terms of service — the rules and guidelines for using our platform."
       />
-      <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+      <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
         <TermsNav />
 
         {/* Hero */}
-        <section className="pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#2a1810]">
+        <section className="pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#1D1D2C]">
           <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#c45d3a]/8 border border-[#c45d3a]/15 mb-6">

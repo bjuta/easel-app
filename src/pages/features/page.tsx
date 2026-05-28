@@ -92,7 +92,7 @@ const EXTRA_FEATURES = [
 
 function SupplementaryFeatures() {
   return (
-    <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-28">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-28">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
@@ -169,7 +169,7 @@ function ComparisonSection() {
   const visibleCategories = expanded ? categories : categories.slice(0, 2);
 
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1e1814] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-5xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
@@ -295,7 +295,7 @@ function ComparisonSection() {
    ================================================================ */
 export default function FeaturesPage() {
   return (
-    <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+    <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
       <FeaturesNav />
       <FeatureHero />
       <FeatureDeepDive />

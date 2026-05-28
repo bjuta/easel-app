@@ -82,7 +82,7 @@ function AboutNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/90 dark:bg-[#2a1810]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5"
+          ? "bg-white/90 dark:bg-[#1D1D2C]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5"
           : "bg-transparent"
       }`}
     >
@@ -148,7 +148,7 @@ function AboutNav() {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-xl border-b border-wk-line dark:border-white/10 px-4 py-4 space-y-3">
+        <div className="md:hidden bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-xl border-b border-wk-line dark:border-white/10 px-4 py-4 space-y-3">
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
@@ -212,7 +212,7 @@ function AboutHero({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const badge = (cmsData?.badge as string) || "Our Story";
   const subheadline = (cmsData?.subheadline as string) || "Easel was built for the teams who stay up late getting the headline right. Who argue about kerning in group chats. Who believe that a single post can carry an entire movement.";
   return (
-    <section className="relative min-h-[92vh] flex items-end overflow-hidden bg-wk-paper dark:bg-[#2a1810]">
+    <section className="relative min-h-[92vh] flex items-end overflow-hidden bg-wk-paper dark:bg-[#1D1D2C]">
       <div className="absolute inset-0">
         <img
           src="https://readdy.ai/api/search-image?query=Interior%20of%20a%20modern%20creative%20agency%20workspace%20with%20open%20floor%20plan%20several%20people%20working%20at%20desks%20with%20large%20monitors%20displaying%20design%20software%20concrete%20floors%20potted%20plants%20near%20floor-to-ceiling%20windows%20natural%20daylight%20filling%20the%20room%20candid%20office%20environment%20shot&width=1600&height=1000&seq=about-hero-real-v1&orientation=landscape"
@@ -267,7 +267,7 @@ function TheProblemSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
     "So we built the studio we wished we had.",
   ];
   return (
-    <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-32">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
           <ScrollReveal>
@@ -295,7 +295,7 @@ function TheProblemSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
                   className="w-full h-full object-cover object-center"
                 />
               </div>
-              <div className="absolute -bottom-6 -left-6 bg-white dark:bg-[#1e1814] rounded-xl border border-wk-line/60 dark:border-white/5 p-4 max-w-[220px] hidden md:block">
+              <div className="absolute -bottom-6 -left-6 bg-white dark:bg-[#1D1D2C] rounded-xl border border-wk-line/60 dark:border-white/5 p-4 max-w-[220px] hidden md:block">
                 <p className="text-sm font-garamond text-wk-meta-grey dark:text-white/70 leading-snug italic">
                   &ldquo;The best creative work happens in the space between tools — we
                   wanted to close that gap.&rdquo;
@@ -360,7 +360,7 @@ function PhilosophySection({ cmsData }: { cmsData?: Record<string, unknown> }) {
     : defaultPillars;
 
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1e1814] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <ScrollReveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -421,7 +421,7 @@ function CraftSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const stats = cmsStats.length > 0 ? cmsStats : defaultStats;
 
   return (
-    <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
           <ScrollReveal>
@@ -493,7 +493,7 @@ function VoicesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const voices = cmsQuotes.length > 0 ? cmsQuotes : defaultVoices;
 
   return (
-    <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <ScrollReveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -590,7 +590,7 @@ function ValuesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
     : defaultValues;
 
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1e1814] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-start">
           <ScrollReveal>
@@ -647,7 +647,7 @@ function AboutCTA({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const primaryCta = (cmsData?.primaryCta as string) || "Start your free trial";
   const secondaryCta = (cmsData?.secondaryCta as string) || "Explore features";
   return (
-    <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
       <ScrollReveal>
         <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
           <h2 className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white leading-tight mb-5">
@@ -687,7 +687,7 @@ function AboutCTA({ cmsData }: { cmsData?: Record<string, unknown> }) {
 
 function AboutFooter() {
   return (
-    <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+    <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
           <div className="lg:col-span-1">
@@ -820,7 +820,7 @@ export default function AboutPage() {
   return (
     <>
       <SiteMeta pageTitle="About" pageDescription="Easel was built for teams who stay up late getting the headline right. The editorial content studio for modern creative teams." />
-    <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+    <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
       <AboutNav />
       <AboutHero cmsData={heroData} />
       <TheProblemSection cmsData={problemData} />

@@ -473,9 +473,9 @@ export default function PricingPage() {
   return (
     <>
       <SiteMeta pageTitle="Pricing" pageDescription="Simple pricing for the Easel content studio. Start free, upgrade when you're ready. 14-day free trial on all paid plans." />
-    <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+    <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
       {/* Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 dark:bg-[#2a1810]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/90 dark:bg-[#1D1D2C]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
           <div className="flex items-center justify-between h-16 md:h-20">
             <SiteLogo dark />
@@ -499,7 +499,7 @@ export default function PricingPage() {
       </nav>
 
       {/* Hero */}
-      <section className="relative pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#2a1810]">
+      <section className="relative pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#1D1D2C]">
         <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
           <ScrollReveal>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#c45d3a]/8 border border-[#c45d3a]/15 mb-6">
@@ -534,7 +534,7 @@ export default function PricingPage() {
       </section>
 
       {/* ROI Calculator */}
-      <section className="bg-wk-paper-warm dark:bg-[#1e1814] border-y border-wk-line/60 dark:border-white/5 py-12 md:py-16">
+      <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-12 md:py-16">
         <div className="max-w-5xl mx-auto px-4 md:px-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
             <ScrollReveal delay={100}>
@@ -594,7 +594,7 @@ export default function PricingPage() {
       </section>
 
       {/* Pricing Cards */}
-      <section className="bg-wk-paper dark:bg-[#2a1810] py-16 md:py-24">
+      <section className="bg-wk-paper dark:bg-[#1D1D2C] py-16 md:py-24">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
             {tiers.map((tier, idx) => (
@@ -656,7 +656,7 @@ export default function PricingPage() {
       </section>
 
       {/* Comparison table */}
-      <section className="bg-wk-paper-warm dark:bg-[#1e1814] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
+      <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
         <div className="max-w-5xl mx-auto px-4 md:px-6">
           <ScrollReveal>
             <div className="text-center max-w-2xl mx-auto mb-10 md:mb-14">
@@ -676,7 +676,7 @@ export default function PricingPage() {
       </section>
 
       {/* FAQ */}
-      <section className="bg-wk-paper dark:bg-[#2a1810] py-16 md:py-24">
+      <section className="bg-wk-paper dark:bg-[#1D1D2C] py-16 md:py-24">
         <div className="max-w-3xl mx-auto px-4 md:px-6">
           <ScrollReveal>
             <div className="text-center mb-12">
@@ -707,7 +707,7 @@ export default function PricingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-wk-paper-warm dark:bg-[#1e1814] border-t border-wk-line/60 dark:border-white/5 py-10">
+      <footer className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5 py-10">
         <div className="max-w-7xl mx-auto px-4 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-wk-meta-grey/50 dark:text-white/20 font-inter">
             &copy; {new Date().getFullYear()} Easel. All rights reserved.

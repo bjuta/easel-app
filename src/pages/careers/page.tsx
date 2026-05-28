@@ -39,7 +39,7 @@ function CareersNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
+          ? "bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
           : "bg-transparent"
       }`}
     >
@@ -189,7 +189,7 @@ function RoleCard({ role }: { role: Role }) {
 
 function CareersFooter() {
   return (
-    <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+    <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
           &copy; {new Date().getFullYear()} Easel. All rights reserved.
@@ -222,11 +222,11 @@ export default function CareersPage() {
         pageTitle="Careers at Easel"
         pageDescription="Join the team building the future of creative work. Open roles in engineering, design, AI, and operations."
       />
-      <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+      <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
         <CareersNav />
 
         {/* Hero */}
-        <section className="relative pt-32 md:pt-40 pb-16 md:pb-24 bg-wk-paper dark:bg-[#2a1810] overflow-hidden">
+        <section className="relative pt-32 md:pt-40 pb-16 md:pb-24 bg-wk-paper dark:bg-[#1D1D2C] overflow-hidden">
           <div className="absolute top-0 right-0 w-[50%] h-full opacity-20">
             <div className="absolute top-[15%] right-[10%] w-80 h-80 rounded-full bg-gradient-to-br from-[#c45d3a]/8 to-transparent blur-3xl" />
             <div className="absolute bottom-[25%] right-[5%] w-96 h-96 rounded-full bg-gradient-to-br from-[#d4a853]/6 to-transparent blur-3xl" />
@@ -266,7 +266,7 @@ export default function CareersPage() {
         </section>
 
         {/* Values */}
-        <section className="bg-wk-paper-warm dark:bg-[#1e1814] border-y border-wk-line/60 dark:border-white/5 py-16 md:py-20">
+        <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-16 md:py-20">
           <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12">
               {[
@@ -337,7 +337,7 @@ export default function CareersPage() {
         </section>
 
         {/* Open roles */}
-        <section className="bg-wk-paper-warm dark:bg-[#1e1814] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
+        <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
           <div className="max-w-4xl mx-auto px-4 md:px-6">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
               <div>

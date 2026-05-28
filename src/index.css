@@ -65,6 +65,13 @@
   --sh-xl: 0 32px 80px rgba(0,0,0,0.42);
 }
 
+html.dark {
+  --wk-ink: #1D1D2C;
+  --wk-soft-black: #1D1D2C;
+  --wk-charcoal: #1D1D2C;
+  --wk-plum: #1D1D2C;
+}
+
 @layer base {
   html {
     font-family: var(--font-inter);

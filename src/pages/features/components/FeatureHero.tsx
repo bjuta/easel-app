@@ -29,7 +29,7 @@ export default function FeatureHero() {
   return (
     <section
       ref={ref}
-      className="relative min-h-[85vh] flex items-center overflow-hidden bg-wk-paper dark:bg-[#2a1810] pt-20"
+      className="relative min-h-[85vh] flex items-center overflow-hidden bg-wk-paper dark:bg-[#1D1D2C] pt-20"
     >
       {/* Background texture */}
       <div

@@ -132,7 +132,7 @@ const FEATURES = [
 
 export default function FeatureDeepDive() {
   return (
-    <section id="capabilities" className="bg-wk-paper dark:bg-[#2a1810] py-24 md:py-32">
+    <section id="capabilities" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <ScrollReveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">

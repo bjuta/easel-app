@@ -38,7 +38,7 @@ function PressNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
+          ? "bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
           : "bg-transparent"
       }`}
     >
@@ -132,7 +132,7 @@ const ASSETS = [
 
 function PressFooter() {
   return (
-    <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+    <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
           &copy; {new Date().getFullYear()} Easel. All rights reserved.
@@ -161,11 +161,11 @@ export default function PressPage() {
         pageTitle="Press & Media"
         pageDescription="Press kit, media assets, and recent coverage for Easel. Download logos, brand guidelines, and fact sheets."
       />
-      <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+      <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
         <PressNav />
 
         {/* Hero */}
-        <section className="relative pt-32 md:pt-40 pb-16 md:pb-24 bg-wk-paper dark:bg-[#2a1810] overflow-hidden">
+        <section className="relative pt-32 md:pt-40 pb-16 md:pb-24 bg-wk-paper dark:bg-[#1D1D2C] overflow-hidden">
           <div className="absolute top-0 right-0 w-[50%] h-full opacity-20">
             <div className="absolute top-[15%] right-[10%] w-80 h-80 rounded-full bg-gradient-to-br from-[#c45d3a]/8 to-transparent blur-3xl" />
           </div>
@@ -206,7 +206,7 @@ export default function PressPage() {
         </section>
 
         {/* Quick facts */}
-        <section className="bg-wk-paper-warm dark:bg-[#1e1814] border-y border-wk-line/60 dark:border-white/5 py-12 md:py-16">
+        <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-12 md:py-16">
           <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
               {[
@@ -270,7 +270,7 @@ export default function PressPage() {
         </section>
 
         {/* Brand assets */}
-        <section id="assets" className="bg-wk-paper-warm dark:bg-[#1e1814] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
+        <section id="assets" className="bg-wk-paper-warm dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5 py-16 md:py-24">
           <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
               <span className="wk-label mb-3 block">Assets</span>

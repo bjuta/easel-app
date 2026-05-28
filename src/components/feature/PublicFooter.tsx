@@ -30,7 +30,7 @@ export default function PublicFooter() {
   const copyrightText = effectiveFooter.copyright || `\u00a9 ${year} Easel. All rights reserved.`;
 
   return (
-    <footer className="bg-[--wk-paper] dark:bg-[--wk-soft-black] border-t border-[--wk-line]">
+    <footer className="bg-[--wk-paper] dark:bg-[#1D1D2C] border-t border-[--wk-line]">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
           {/* Brand */}

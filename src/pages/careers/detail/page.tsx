@@ -219,7 +219,7 @@ function RoleNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
+          ? "bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-md border-b border-wk-line dark:border-white/5 shadow-sm"
           : "bg-transparent"
       }`}
     >
@@ -392,7 +392,7 @@ function ApplicationForm({ roleTitle }: { roleTitle: string }) {
 
 function RoleFooter() {
   return (
-    <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+    <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
           &copy; {new Date().getFullYear()} Easel. All rights reserved.
@@ -428,11 +428,11 @@ export default function CareersDetailPage() {
         pageTitle={`${role.title} — Careers at Easel`}
         pageDescription={`Apply for the ${role.title} position at Easel. ${role.description}`}
       />
-      <div className="min-h-screen bg-wk-paper dark:bg-[#2a1810] font-inter animate-page-enter">
+      <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
         <RoleNav />
 
         {/* Hero */}
-        <section className="pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#2a1810]">
+        <section className="pt-32 md:pt-40 pb-12 md:pb-20 bg-wk-paper dark:bg-[#1D1D2C]">
           <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="max-w-4xl">
               <div className="flex flex-wrap items-center gap-2 mb-6">

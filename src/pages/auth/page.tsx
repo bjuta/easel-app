@@ -49,6 +49,7 @@ export default function AuthPage() {
   );
 
   const formRef = useRef<HTMLDivElement>(null);
+  const magicLinkGuard = useRef(false);
 
   useEffect(() => {
     // Show session-expired notice when kicked back from enforced sign-out
@@ -62,6 +63,16 @@ export default function AuthPage() {
       setSuccess("Email verified! Signing you in…");
     }
   }, [searchParams]);
+
+  /* ---- Recovery hash detection — redirect to dedicated reset page ---- */
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash) return;
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    if (params.get("type") === "recovery") {
+      navigate("/auth/reset-password", { replace: true });
+    }
+  }, [navigate]);
 
   useEffect(() => {
     async function checkSession() {
@@ -236,7 +247,7 @@ export default function AuthPage() {
     setLoading(true);
     const basePath = __BASE_PATH__.split("/").filter(Boolean).join("/");
     const pathPrefix = basePath ? `/${basePath}` : "";
-    const redirectTo = `${window.location.origin}${pathPrefix}/auth/reset`;
+    const redirectTo = `${window.location.origin}${pathPrefix}/auth/reset-password`;
 
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
@@ -285,6 +296,9 @@ export default function AuthPage() {
 
   async function handleMagicLink(e: React.FormEvent) {
     e.preventDefault();
+    if (magicLinkGuard.current) return;
+    magicLinkGuard.current = true;
+
     setError(null);
     setSuccess(null);
     setInfo(null);
@@ -292,6 +306,7 @@ export default function AuthPage() {
     if (!email.trim()) {
       setError("Please enter your email address.");
       triggerShake();
+      magicLinkGuard.current = false;
       return;
     }
 
@@ -309,6 +324,7 @@ export default function AuthPage() {
     if (otpError) {
       setError(otpError.message);
       triggerShake();
+      magicLinkGuard.current = false;
       return;
     }
 
@@ -317,6 +333,10 @@ export default function AuthPage() {
     }
     setSuccess("Magic link sent! Check your inbox (and spam folder).");
     setCooldown(60);
+    // Release guard after cooldown so the button text can update
+    setTimeout(() => {
+      magicLinkGuard.current = false;
+    }, 60000);
   }
 
   /* ---- Left-panel value props ---- */

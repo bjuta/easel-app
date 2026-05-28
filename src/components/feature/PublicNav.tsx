@@ -42,7 +42,7 @@ export default function PublicNav({ dark = true }: PublicNavProps) {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/90 dark:bg-[--wk-soft-black]/90 backdrop-blur-xl border-b border-[--wk-line]"
+          ? "bg-white/90 dark:bg-[#1D1D2C]/90 backdrop-blur-xl border-b border-[--wk-line]"
           : "bg-transparent"
       }`}
     >
@@ -108,7 +108,7 @@ export default function PublicNav({ dark = true }: PublicNavProps) {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="md:hidden bg-white/95 dark:bg-[--wk-soft-black]/95 backdrop-blur-xl border-b border-[--wk-line] px-4 py-4 space-y-3">
+        <div className="md:hidden bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-xl border-b border-[--wk-line] px-4 py-4 space-y-3">
           {effectiveNav.items.map((item) => (
             item.isExternal ? (
               <a

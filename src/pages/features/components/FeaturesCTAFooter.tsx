@@ -6,7 +6,7 @@ import SiteLogo from "@/components/feature/SiteLogo";
 export default function FeaturesCTAFooter() {
   return (
     <>
-      <section className="bg-wk-paper dark:bg-[#2a1810] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
+      <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
         <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
           <h2 className="font-garamond text-3xl md:text-4xl lg:text-5xl font-semibold text-wk-ink dark:text-white leading-tight mb-5">
             Your ideas deserve better tools.
@@ -47,7 +47,7 @@ export default function FeaturesCTAFooter() {
         </div>
       </section>
 
-      <footer className="bg-wk-paper dark:bg-[#2a1810] border-t border-wk-line/60 dark:border-white/5">
+      <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
             <div className="lg:col-span-1">

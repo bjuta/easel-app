@@ -174,7 +174,7 @@ function HeroSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   return (
     <section
       ref={heroRef}
-      className="relative min-h-screen flex items-center overflow-hidden bg-wk-paper dark:bg-wk-plum"
+      className="relative min-h-screen flex items-center overflow-hidden bg-wk-paper dark:bg-[#1D1D2C]"
     >
       {/* Animated background */}
       <div className="absolute inset-0 opacity-[0.02]"
@@ -291,7 +291,7 @@ function LogoBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
     "Index Creative",
   ];
   return (
-    <section className="bg-wk-paper dark:bg-wk-soft-black border-y border-wk-line/60 dark:border-white/5 py-10">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-10">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <p className="text-center text-[11px] font-inter font-semibold text-wk-meta-grey/50 dark:text-white/20 uppercase tracking-widest mb-6">
           {label}
@@ -412,7 +412,7 @@ function FeaturesSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
     : defaultFeatures;
 
   return (
-    <section id="features" className="bg-wk-paper dark:bg-wk-plum py-24 md:py-32">
+    <section id="features" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -562,7 +562,7 @@ function ShowcaseSection() {
   ];
 
   return (
-    <section id="showcase" className="bg-wk-paper dark:bg-wk-soft-black py-24 md:py-32 relative overflow-hidden">
+    <section id="showcase" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 md:px-6 relative">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -678,7 +678,7 @@ function WorkflowSection() {
   ];
 
   return (
-    <section className="bg-wk-paper dark:bg-wk-plum py-24 md:py-32">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -744,7 +744,7 @@ function StatsBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
     : defaultStats;
 
   return (
-    <section className="bg-wk-paper dark:bg-wk-soft-black border-y border-wk-line/60 dark:border-white/5 py-16 md:py-20">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] border-y border-wk-line/60 dark:border-white/5 py-16 md:py-20">
       <div className="max-w-6xl mx-auto px-4 md:px-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12">
           {stats.map((stat, idx) => (
@@ -773,7 +773,7 @@ function StatsBar({ cmsData }: { cmsData?: Record<string, unknown> }) {
    ================================================================ */
 function PricingPreview() {
   return (
-    <section id="pricing" className="bg-wk-paper dark:bg-wk-plum py-24 md:py-32">
+    <section id="pricing" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-5xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-12">
@@ -909,7 +909,7 @@ function TestimonialsSection({ cmsData }: { cmsData?: Record<string, unknown> })
   const quotes = cmsQuotes.length > 0 ? cmsQuotes : defaultQuotes;
 
   return (
-    <section className="bg-wk-paper dark:bg-wk-soft-black py-24 md:py-32">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
@@ -997,7 +997,7 @@ function FAQSection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const faqs = cmsFaqs.length > 0 ? cmsFaqs : defaultFaqs;
 
   return (
-    <section id="faq" className="bg-wk-paper dark:bg-wk-plum py-24 md:py-32">
+    <section id="faq" className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32">
       <div className="max-w-3xl mx-auto px-4 md:px-6">
         <Reveal>
           <div className="text-center mb-12 md:mb-16">
@@ -1054,7 +1054,7 @@ function CTASection({ cmsData }: { cmsData?: Record<string, unknown> }) {
   const secondaryCta = (cmsData?.secondaryCta as string) || "Try interactive demo";
 
   return (
-    <section className="bg-wk-paper dark:bg-wk-soft-black py-24 md:py-32 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-24 md:py-32 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
         <Reveal>
           <h2 className="font-garamond text-3xl md:text-4xl lg:text-[56px] font-semibold text-wk-ink dark:text-white leading-tight mb-5">
@@ -1106,7 +1106,7 @@ export default function Home() {
   return (
     <>
       <SiteMeta />
-      <div className="min-h-screen bg-wk-paper dark:bg-wk-paper dark:bg-wk-plum font-inter animate-page-enter">
+      <div className="min-h-screen bg-wk-paper dark:bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
       <PublicNav />
       <HeroSection cmsData={getSectionData(sections, "hero")} />
       <LogoBar cmsData={getSectionData(sections, "logoBar")} />

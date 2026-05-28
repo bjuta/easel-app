@@ -20,7 +20,7 @@ export default function FeaturesNav() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-white/90 dark:bg-[#2a1810]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5"
+          ? "bg-white/90 dark:bg-[#1D1D2C]/90 backdrop-blur-xl border-b border-wk-line dark:border-white/5"
           : "bg-transparent"
       }`}
     >
@@ -88,7 +88,7 @@ export default function FeaturesNav() {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden bg-white/95 dark:bg-[#2a1810]/95 backdrop-blur-xl border-b border-wk-line dark:border-white/10 px-4 py-4 space-y-3">
+        <div className="md:hidden bg-white/95 dark:bg-[#1D1D2C]/95 backdrop-blur-xl border-b border-wk-line dark:border-white/10 px-4 py-4 space-y-3">
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}

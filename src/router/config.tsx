@@ -5,7 +5,7 @@ import NotFound from "../pages/NotFound";
 /* ─── PUBLIC / MARKETING PAGES (lazy-loaded) ─── */
 const Home = lazy(() => import("../pages/home/page"));
 const AuthPage = lazy(() => import("../pages/auth/page"));
-const ResetPasswordPage = lazy(() => import("../pages/auth/reset/page"));
+const ResetPasswordPage = lazy(() => import("../pages/auth/reset-password/page"));
 const VerifyEmailPage = lazy(() => import("../pages/auth/verify/page"));
 const OnboardingPage = lazy(() => import("../pages/onboarding/page"));
 const PricingPage = lazy(() => import("../pages/pricing/page"));
@@ -79,6 +79,7 @@ const routes: RouteObject[] = [
   { path: "/", element: <Home /> },
   { path: "/auth", element: <AuthPage /> },
   { path: "/auth/reset", element: <ResetPasswordPage /> },
+  { path: "/auth/reset-password", element: <ResetPasswordPage /> },
   { path: "/auth/verify", element: <VerifyEmailPage /> },
   { path: "/onboarding", element: <OnboardingPage /> },
   { path: "/pricing", element: <PricingPage /> },

@@ -214,7 +214,7 @@ function DesktopCompare() {
     <div className="hidden md:block">
       <div className="rounded-2xl border border-wk-line/60 dark:border-white/8 overflow-hidden bg-white dark:bg-white/[0.02]">
         {/* Header row — plan names + prices */}
-        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] bg-wk-paper-warm/60 dark:bg-[#1e1814] border-b border-wk-line/60 dark:border-white/8">
+        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] bg-wk-paper-warm/60 dark:bg-[#1D1D2C] border-b border-wk-line/60 dark:border-white/8">
           <div className="px-6 py-5" />
           {PLANS.map((p, i) => (
             <div
@@ -294,7 +294,7 @@ function DesktopCompare() {
         ))}
 
         {/* Footer row */}
-        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-wk-line/60 dark:border-white/8 bg-wk-paper-warm/40 dark:bg-[#1e1814]">
+        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-wk-line/60 dark:border-white/8 bg-wk-paper-warm/40 dark:bg-[#1D1D2C]">
           <div className="px-6 py-5" />
           {PLANS.map((p, i) => (
             <div
@@ -317,7 +317,7 @@ function DesktopCompare() {
 
 export default function PlanCompare() {
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1e1814] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
+    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
       <div className="max-w-5xl mx-auto px-4 md:px-6">
         {/* Section header */}
         <div className="text-center max-w-2xl mx-auto mb-10 md:mb-14">
