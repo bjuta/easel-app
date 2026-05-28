@@ -171,7 +171,7 @@ export default function StudioSidebar({ mobileOpen = false, onMobileClose }: Stu
     <>
       {/* Desktop sidebar */}
       <aside
-        className={`fixed left-0 top-0 bottom-0 ${widthClass} bg-white border-r border-soft-grey z-[100] flex flex-col transition-all duration-200 ease-out hidden md:flex`}
+        className={`fixed left-0 top-12 bottom-0 ${widthClass} bg-white border-r border-soft-grey z-40 flex flex-col transition-all duration-200 ease-out hidden md:flex`}
       >
         <SidebarContent />
       </aside>
@@ -185,7 +185,7 @@ export default function StudioSidebar({ mobileOpen = false, onMobileClose }: Stu
             onClick={onMobileClose}
           />
           {/* Sheet */}
-          <aside className="fixed left-0 top-0 bottom-0 w-64 bg-white border-r border-soft-grey z-[95] flex flex-col md:hidden shadow-xl animate-slide-in-left">
+          <aside className="fixed left-0 top-12 bottom-0 w-64 bg-white border-r border-soft-grey z-[95] flex flex-col md:hidden shadow-xl animate-slide-in-left">
             <SidebarContent isMobile onClose={onMobileClose} />
           </aside>
         </>

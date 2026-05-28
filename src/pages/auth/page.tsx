@@ -441,61 +441,6 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* ── Demo Quick Access (login mode only) ── */}
-            {mode === "login" && !forgotMode && !magicMode && (
-              <div className="mb-5">
-                <p className="text-[10px] text-wk-meta-grey font-inter uppercase tracking-wider mb-2">Quick Access</p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail("demo-founder@easel.local");
-                      setPassword("demofounder123");
-                      // Auto-submit after a tick so state updates
-                      setTimeout(() => {
-                        const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
-                        handleLogin(fakeEvent);
-                      }, 50);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-wk-green/10 border border-wk-green/25 text-wk-green text-[11px] font-inter font-medium hover:bg-wk-green/15 transition-colors whitespace-nowrap"
-                  >
-                    <ShieldCheck className="w-3 h-3" />
-                    Founder
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail("demo-editor@easel.local");
-                      setPassword("demoeditor123");
-                      setTimeout(() => {
-                        const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
-                        handleLogin(fakeEvent);
-                      }, 50);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-wk-paper border border-wk-soft-grey text-wk-meta-grey text-[11px] font-inter font-medium hover:text-wk-ink hover:border-wk-line transition-colors whitespace-nowrap"
-                  >
-                    <Users className="w-3 h-3" />
-                    Editor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail("demo-viewer@easel.local");
-                      setPassword("demoviewer123");
-                      setTimeout(() => {
-                        const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
-                        handleLogin(fakeEvent);
-                      }, 50);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-wk-paper border border-wk-soft-grey text-wk-meta-grey text-[11px] font-inter font-medium hover:text-wk-ink hover:border-wk-line transition-colors whitespace-nowrap"
-                  >
-                    <Eye className="w-3 h-3" />
-                    Viewer
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* Alerts */}
             {info && (
               <div className="mb-5 p-3.5 rounded-wkLg bg-amber-50 border border-amber-100 flex items-start gap-2.5">

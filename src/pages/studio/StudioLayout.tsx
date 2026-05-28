@@ -60,7 +60,7 @@ export default function StudioLayout() {
         onMobileClose={() => setMobileSidebarOpen(false)}
       />
       <OnboardingMiniWidget />
-      <div className={`min-h-screen ${isAdminRoute ? "" : "md:ml-14"}`}>
+      <div className={`min-h-screen pt-12 ${isAdminRoute ? "" : "md:ml-14"}`}>
         <Suspense fallback={<StudioPageSkeleton />}>
           <Outlet />
         </Suspense>
