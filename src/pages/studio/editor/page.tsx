@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 const LeftPanel = lazy(() => import("./components/LeftPanel"));
 import Canvas from "./components/Canvas";
 const RightPanel = lazy(() => import("./components/RightPanel"));
@@ -971,9 +971,5 @@ function EditorPage() {
 }
 
 export default function StudioEditor() {
-  return (
-    <BrandConfigProvider>
-      <EditorPage />
-    </BrandConfigProvider>
-  );
+  return <EditorPage />;
 }

@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { AssetService, CampaignService } from "@/lib/easel-api";
-import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 
 interface Campaign {
@@ -72,11 +71,7 @@ const STRICTNESS_OPTIONS = [
 ];
 
 export default function StudioCampaigns() {
-  return (
-    <BrandConfigProvider>
-      <CampaignsContent />
-    </BrandConfigProvider>
-  );
+  return <CampaignsContent />;
 }
 
 function CampaignsContent() {

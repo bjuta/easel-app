@@ -20,10 +20,7 @@ import {
   Clock,
 } from "lucide-react";
 import { OrganizationService } from "@/lib/easel-api";
-import {
-  BrandConfigProvider,
-  useBrandConfig,
-} from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import CreateOrgModal from "./components/CreateOrgModal";
 import OnboardingChecklist from "./components/OnboardingChecklist";
 import OrgDetailDrawer, { type OrgWithMeta, type Member, type Invite } from "./components/OrgDetailDrawer";
@@ -106,11 +103,7 @@ function isRecent(createdAt: string | null): boolean {
 }
 
 export default function OrganizationsPage() {
-  return (
-    <BrandConfigProvider>
-      <OrgsPageContent />
-    </BrandConfigProvider>
-  );
+  return <OrgsPageContent />;
 }
 
 function OrgsPageContent() {

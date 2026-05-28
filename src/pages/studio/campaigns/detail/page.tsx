@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { AssetService } from "@/lib/easel-api";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import CampaignBriefEditor, { type Campaign } from "@/pages/studio/campaigns/components/CampaignBriefEditor";
 import BeliefPathEditor from "@/pages/studio/campaigns/components/BeliefPathEditor";
 import MessageArchitectureEditor from "@/pages/studio/campaigns/components/MessageArchitectureEditor";
@@ -99,11 +99,7 @@ const LOGO_OPTIONS = [
 ];
 
 export default function CampaignDetail() {
-  return (
-    <BrandConfigProvider>
-      <CampaignDetailContent />
-    </BrandConfigProvider>
-  );
+  return <CampaignDetailContent />;
 }
 
 function CampaignDetailContent() {

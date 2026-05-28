@@ -162,9 +162,10 @@ export default function StudioNavbar({ onMenuClick }: StudioNavbarProps) {
     if (me?.globalRole === "product_owner") return "Product Owner";
     if (me?.globalRole === "product_admin") return "Product Admin";
     if (me?.globalRole === "support_admin") return "Support Admin";
-    if (!activeOrganizationRole) return "No organization role";
-    return `Organization ${activeOrganizationRole.charAt(0).toUpperCase()}${activeOrganizationRole.slice(1)}`;
-  }, [activeOrganizationRole, me?.globalRole]);
+    const role = activeOrg?.role ?? activeOrganizationRole;
+    if (!role) return "No organization role";
+    return `Organization ${role.charAt(0).toUpperCase()}${role.slice(1)}`;
+  }, [activeOrg?.role, activeOrganizationRole, me?.globalRole]);
   const normalizedPlan = useMemo<PlanTier>(() => {
     const value = (planLabel || effectivePlan || "starter").toLowerCase();
     if (value === "enterprise") return "enterprise";

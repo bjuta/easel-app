@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useBriefRequests } from "@/hooks/useBriefRequests";
 import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { supabase } from "@/lib/supabase";
@@ -235,9 +235,5 @@ function BriefsPageContent() {
 }
 
 export default function BriefsPage() {
-  return (
-    <BrandConfigProvider>
-      <BriefsPageContent />
-    </BrandConfigProvider>
-  );
+  return <BriefsPageContent />;
 }

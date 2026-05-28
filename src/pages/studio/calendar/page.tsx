@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { hasPlanAtLeast, useSubscription } from "@/hooks/useSubscription";
 import { useContentCalendar } from "@/hooks/useContentCalendar";
 import { useTeamCapacity } from "@/hooks/useTeamCapacity";
@@ -299,9 +299,5 @@ function CalendarPageContent() {
 }
 
 export default function CalendarPage() {
-  return (
-    <BrandConfigProvider>
-      <CalendarPageContent />
-    </BrandConfigProvider>
-  );
+  return <CalendarPageContent />;
 }

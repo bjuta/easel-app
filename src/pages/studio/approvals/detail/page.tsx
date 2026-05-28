@@ -19,7 +19,7 @@ import {
   Check,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useProfile } from "@/hooks/useProfile";
 import { workflowTriggers } from "@/lib/workflowEngine";
 import { AssetService } from "@/lib/easel-api";
@@ -74,11 +74,7 @@ interface NotificationSettings {
 }
 
 export default function ApprovalDetailPage() {
-  return (
-    <BrandConfigProvider>
-      <ApprovalDetailContent />
-    </BrandConfigProvider>
-  );
+  return <ApprovalDetailContent />;
 }
 
 function isQuietHours(start: string, end: string, offsetMinutes: number): boolean {

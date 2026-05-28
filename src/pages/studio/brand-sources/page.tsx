@@ -15,7 +15,7 @@ import {
   X,
   Activity,
 } from "lucide-react";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { supabase } from "@/lib/supabase";
 import { BrandSourceService } from "@/lib/easel-api";
 import SummaryCards from "./components/SummaryCards";
@@ -965,9 +965,5 @@ function BrandSourcesContent() {
 }
 
 export default function BrandSourcesPage() {
-  return (
-    <BrandConfigProvider>
-      <BrandSourcesContent />
-    </BrandConfigProvider>
-  );
+  return <BrandSourcesContent />;
 }

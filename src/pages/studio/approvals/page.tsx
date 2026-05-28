@@ -16,7 +16,7 @@ import {
   Inbox,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import UpgradeBanner from "@/components/feature/UpgradeBanner";
 import PlanBadge from "@/components/feature/PlanBadge";
@@ -49,11 +49,7 @@ interface ApprovalRequest {
 const STATUS_OPTIONS = ["all", "pending", "approved", "rejected", "expired"];
 
 export default function ApprovalsPage() {
-  return (
-    <BrandConfigProvider>
-      <ApprovalsContent />
-    </BrandConfigProvider>
-  );
+  return <ApprovalsContent />;
 }
 
 function ApprovalsContent() {

@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { StudioNotificationProvider } from "@/contexts/StudioNotificationContext";
 import { useScheduledJobs } from "@/hooks/useScheduledJobs";
-import { useBrandConfig } from "@/contexts/BrandConfigContext";
+import { BrandConfigProvider, useBrandConfig } from "@/contexts/BrandConfigContext";
 import { markStudioVisited } from "@/lib/prefetch";
 import OnboardingMiniWidget from "@/components/feature/OnboardingMiniWidget";
 import StudioNavbar from "@/components/feature/StudioNavbar";
@@ -15,6 +15,14 @@ import { useSessionContext } from "@/contexts/SessionContext";
 function ScheduledJobsPoller({ organizationId }: { organizationId: number | null }) {
   useScheduledJobs(organizationId);
   return null;
+}
+
+export default function StudioLayout() {
+  return (
+    <BrandConfigProvider>
+      <StudioLayoutShell />
+    </BrandConfigProvider>
+  );
 }
 
 /* Read sidebar expanded state from localStorage — mirrors StudioSidebar logic */
@@ -48,7 +56,7 @@ function useSidebarWidth(): string {
   return sidebarExpanded ? "14rem" : "3.5rem"; // w-56 : w-14
 }
 
-export default function StudioLayout() {
+function StudioLayoutShell() {
   const authReady = useAuthGuard();
   const navigate = useNavigate();
   const location = useLocation();

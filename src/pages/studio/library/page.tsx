@@ -23,7 +23,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
-import { BrandConfigProvider } from "@/contexts/BrandConfigContext";
 import { rasterizeAsset, triggerDownload } from "@/lib/assetExport";
 import { useMobileDetect } from "@/hooks/useMobileDetect";
 import MobileLibraryView from "./components/MobileLibraryView";
@@ -69,11 +68,7 @@ const ENTITY_OPTIONS = [
 
 
 export default function StudioLibrary() {
-  return (
-    <BrandConfigProvider>
-      <LibraryContent />
-    </BrandConfigProvider>
-  );
+  return <LibraryContent />;
 }
 
 function LibraryContent() {
