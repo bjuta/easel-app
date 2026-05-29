@@ -1,4 +1,4 @@
-import { Sun, Moon } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 
 interface ThemeToggleProps {
@@ -11,15 +11,11 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
   return (
     <button
       onClick={toggle}
-      className={`relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${className}`}
+      className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] text-[var(--easel-text-muted)] transition-colors hover:bg-[var(--easel-bg-raised)] hover:text-[var(--easel-text)] ${className}`}
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
     >
-      {theme === "dark" ? (
-        <Sun className="w-4 h-4 text-white/50 hover:text-white transition-colors" />
-      ) : (
-        <Moon className="w-4 h-4 text-wk-meta-grey hover:text-wk-ink transition-colors" />
-      )}
+      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }
