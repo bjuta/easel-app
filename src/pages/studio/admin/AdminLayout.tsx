@@ -15,6 +15,7 @@ import {
   Menu,
   FileText,
   Ticket,
+  Palette,
 } from "lucide-react";
 import { hasCapability, type EaselAdminCapability } from "@/lib/easelAdminApi";
 import NotificationBell from "./components/NotificationBell";
@@ -28,6 +29,7 @@ interface AdminNavItem {
 
 const adminNav: AdminNavItem[] = [
   { path: "/studio/admin", label: "Overview", icon: LayoutDashboard, capability: "view_system_readiness" },
+  { path: "/studio/admin/brand-system", label: "Brand System", icon: Palette, capability: "view_system_readiness" },
   { path: "/studio/admin/cms", label: "CMS", icon: FileText, capability: "view_system_readiness" },
   { path: "/studio/admin/disciplines", label: "Training", icon: GraduationCap, capability: "ratify_affinity_matrix" },
   { path: "/studio/admin/test-bench", label: "Quality", icon: FlaskConical, capability: "run_composer_tests" },
@@ -102,19 +104,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (path === "/studio/admin/cms") {
       return location.pathname === "/studio/admin/cms";
     }
+    if (path === "/studio/admin/brand-system") {
+      return location.pathname === "/studio/admin/brand-system";
+    }
     return location.pathname.startsWith(path);
   };
 
   return (
-    <div className="min-h-screen bg-paper font-inter">
+    <div className="min-h-screen bg-paper font-inter text-ink-black dark:bg-paper dark:text-ink-black">
       <div className="flex">
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 w-52 bg-white border-r border-soft-grey pt-12 pb-6 flex flex-col overflow-y-auto transition-transform duration-200 lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 w-52 bg-white border-r border-soft-grey pt-12 pb-6 flex flex-col overflow-y-auto transition-transform duration-200 lg:translate-x-0 dark:bg-wk-softBlack dark:border-wk-line ${
             mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           }`}
         >
-          <div className="px-4 py-3 border-b border-soft-grey mb-2 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-soft-grey mb-2 flex items-center justify-between dark:border-wk-line">
             <p className="text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wider">
               Founder Console
             </p>
@@ -134,8 +139,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-inter font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? "bg-ink-black text-white"
-                      : "text-metadata-grey hover:text-ink-black hover:bg-soft-grey/30"
+                      ? "bg-easel-green text-[var(--easel-accent-on)]"
+                      : "text-metadata-grey hover:text-ink-black hover:bg-soft-grey/30 dark:hover:bg-wk-charcoal"
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -146,7 +151,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             })}
           </nav>
 
-          <div className="px-4 pt-3 border-t border-soft-grey">
+          <div className="px-4 pt-3 border-t border-soft-grey dark:border-wk-line">
             <p className="text-[10px] text-metadata-grey font-inter">
               {secondaryPaths.includes(location.pathname) && (
                 <Link
@@ -170,7 +175,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
         {/* Mobile top bar — sticky */}
-        <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-white border-b border-soft-grey px-4 h-12 flex items-center justify-between">
+        <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-white border-b border-soft-grey px-4 h-12 flex items-center justify-between dark:bg-wk-softBlack dark:border-wk-line">
           <p className="text-xs font-inter font-semibold text-ink-black">Founder Console</p>
           <button
             onClick={() => setMobileOpen(true)}
