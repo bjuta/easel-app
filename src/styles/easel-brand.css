@@ -147,6 +147,97 @@ code,
   border-color: rgba(142, 228, 186, 0.28);
 }
 
+/* Customer-facing legacy color bridge.
+   Several public pages came from the old rust palette and use Tailwind arbitrary values.
+   These selectors remap those still-visible classes to the canonical Easel reference without
+   breaking route-specific layouts while the JSX is progressively cleaned up. */
+[class*="bg-[#c45d3a]"],
+[class*="bg-\[\#c45d3a\]"],
+[class*="bg-[#C45D3A]"],
+[class*="bg-\[\#C45D3A\]"] {
+  background-color: var(--easel-accent) !important;
+  color: var(--easel-accent-on) !important;
+}
+
+[class*="text-[#c45d3a]"],
+[class*="text-\[\#c45d3a\]"],
+[class*="text-[#C45D3A]"],
+[class*="text-\[\#C45D3A\]"] {
+  color: var(--easel-accent-label) !important;
+}
+
+[class*="border-[#c45d3a]"],
+[class*="border-\[\#c45d3a\]"],
+[class*="border-[#C45D3A]"],
+[class*="border-\[\#C45D3A\]"] {
+  border-color: rgba(142, 228, 186, 0.28) !important;
+}
+
+[class*="from-[#c45d3a]"],
+[class*="from-\[\#c45d3a\]"],
+[class*="from-[#C45D3A]"],
+[class*="from-\[\#C45D3A\]"] {
+  --tw-gradient-from: rgba(142, 228, 186, 0.12) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(142, 228, 186, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+[class*="bg-[#1D1D2C]"],
+[class*="bg-\[\#1D1D2C\]"],
+[class*="dark:bg-[#1D1D2C]"],
+[class*="dark:bg-\[\#1D1D2C\]"] {
+  background-color: var(--easel-bg) !important;
+}
+
+[class*="bg-[#1e1814]"],
+[class*="bg-\[\#1e1814\]"],
+[class*="bg-[#2a1810]"],
+[class*="bg-\[\#2a1810\]"] {
+  background-color: var(--easel-bg-surface) !important;
+}
+
+[class*="text-[#2a1810]"],
+[class*="text-\[\#2a1810\]"],
+[class*="text-[#0D3D28]"],
+[class*="text-\[\#0D3D28\]"] {
+  color: var(--easel-accent-on) !important;
+}
+
+[class*="bg-[#c45d3a]/"],
+[class*="bg-\[\#c45d3a\]\/"],
+[class*="border-[#c45d3a]/"],
+[class*="border-\[\#c45d3a\]\/"],
+[class*="text-[#c45d3a]/"],
+[class*="text-\[\#c45d3a\]\/"] {
+  border-color: rgba(142, 228, 186, 0.28) !important;
+}
+
+.easel-home[data-theme="light"] {
+  --accent-on: var(--easel-accent-on) !important;
+}
+
+.easel-home[data-theme="dark"],
+.easel-home[data-theme="light"] {
+  --bg: var(--easel-bg) !important;
+  --bg-surface: var(--easel-bg-surface) !important;
+  --bg-raised: var(--easel-bg-raised) !important;
+  --bg-overlay: var(--easel-bg-overlay) !important;
+  --text: var(--easel-text) !important;
+  --text-muted: var(--easel-text-muted) !important;
+  --text-faint: var(--easel-text-faint) !important;
+  --accent: var(--easel-accent) !important;
+  --accent-dim: var(--easel-accent-dim) !important;
+  --accent-glow: var(--easel-accent-glow) !important;
+  --accent-hover: var(--easel-accent-hover) !important;
+  --accent-label: var(--easel-accent-label) !important;
+  --border: var(--easel-border) !important;
+  --border-strong: var(--easel-border-strong) !important;
+  --danger: var(--easel-danger) !important;
+  --danger-dim: var(--easel-danger-dim) !important;
+  --shadow: var(--easel-shadow-sm) !important;
+  --shadow-lg: var(--easel-shadow-lg) !important;
+}
+
 .hover-glow:hover,
 .hover-lift-glow:hover {
   border-color: rgba(142, 228, 186, 0.34);
