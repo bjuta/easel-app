@@ -1,160 +1,117 @@
 import { Link } from "react-router-dom";
 import { Zap, ArrowRight, CheckCircle2 } from "lucide-react";
-import ThemeToggle from "@/components/feature/ThemeToggle";
 import SiteLogo from "@/components/feature/SiteLogo";
 
 export default function FeaturesCTAFooter() {
+  const productLinks = [
+    { label: "Features", href: "/features" },
+    { label: "Pricing", href: "/pricing" },
+    { label: "Content Studio", href: "/studio" },
+    { label: "Campaign Packs", href: "/studio/campaigns" },
+  ];
+
+  const companyLinks = [
+    { label: "About", href: "/about" },
+    { label: "Blog", href: "/blog" },
+    { label: "Careers", href: "/careers" },
+    { label: "Press", href: "/press" },
+  ];
+
+  const supportLinks = [
+    { label: "Help Center", href: "/help" },
+    { label: "Contact Us", href: "/support" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+    { label: "Terms of Service", href: "/terms-of-service" },
+  ];
+
+  const FooterColumn = ({ title, links }: { title: string; links: { label: string; href: string }[] }) => (
+    <div>
+      <h4 className="mb-4 font-inter text-[11px] font-semibold uppercase tracking-wider text-[var(--easel-text-muted)]">
+        {title}
+      </h4>
+      <ul className="space-y-2.5">
+        {links.map((link) => (
+          <li key={link.label}>
+            <Link
+              to={link.href}
+              className="font-inter text-sm text-[var(--easel-text-muted)] transition-colors hover:text-[var(--easel-text)]"
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   return (
     <>
-      <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
-        <div className="max-w-4xl mx-auto px-4 md:px-6 text-center">
-          <h2 className="font-garamond text-3xl md:text-4xl lg:text-5xl font-semibold text-wk-ink dark:text-white leading-tight mb-5">
+      <section className="border-t border-[var(--easel-border)] bg-[var(--easel-bg)] py-20 md:py-28">
+        <div className="mx-auto max-w-4xl px-4 text-center md:px-6">
+          <h2 className="mb-5 font-garamond text-3xl font-semibold leading-tight text-[var(--easel-text)] md:text-4xl lg:text-5xl">
             Your ideas deserve better tools.
           </h2>
-          <p className="text-base text-wk-meta-grey/70 dark:text-white/30 leading-relaxed mb-10 max-w-lg mx-auto font-inter">
+          <p className="mx-auto mb-10 max-w-lg font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">
             One studio. No switching. No brand drift. Start shipping work you are proud of — today.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
+          <div className="mb-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               to="/auth"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#c45d3a] text-[#2a1810] rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--easel-accent)] px-7 py-3.5 font-inter text-sm font-semibold text-[var(--easel-accent-on)] transition-colors hover:bg-[var(--easel-accent-hover)] whitespace-nowrap"
             >
-              <Zap className="w-4 h-4" />
+              <Zap className="h-4 w-4" />
               Start your free trial
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               to="/pricing"
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-white dark:bg-white/[0.05] text-wk-ink dark:text-white border border-wk-line dark:border-white/10 rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] px-7 py-3.5 font-inter text-sm font-medium text-[var(--easel-text)] transition-colors hover:bg-[var(--easel-bg-raised)] whitespace-nowrap"
             >
               View pricing
             </Link>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-wk-meta-grey/50 dark:text-white/20 font-inter">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#c45d3a]" />
-              No credit card required
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#c45d3a]" />
-              14-day free trial
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#c45d3a]" />
-              Cancel anytime
-            </span>
+          <div className="flex flex-wrap items-center justify-center gap-4 font-inter text-xs text-[var(--easel-text-muted)]">
+            {["No credit card required", "14-day free trial", "Cancel anytime"].map((item) => (
+              <span key={item} className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--easel-accent-label)]" />
+                {item}
+              </span>
+            ))}
           </div>
         </div>
       </section>
 
-      <footer className="bg-wk-paper dark:bg-[#1D1D2C] border-t border-wk-line/60 dark:border-white/5">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
-            <div className="lg:col-span-1">
-              <div className="flex items-center gap-2 mb-4">
+      <footer className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
+        <div className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-16">
+          <div className="mb-12 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="mb-4 flex items-center gap-2">
                 <SiteLogo dark />
               </div>
-              <p className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter leading-relaxed mb-5 max-w-xs">
+              <p className="mb-5 max-w-xs font-inter text-sm leading-relaxed text-[var(--easel-text-muted)]">
                 The content studio for people who actually make things. AI-powered, brand-guarded, built so your work looks like you — not like a template.
               </p>
             </div>
-
-            <div>
-              <h4 className="text-[11px] font-inter font-semibold text-white/30 uppercase tracking-wider mb-4">
-                Product
-              </h4>
-              <ul className="space-y-2.5">
-                {[
-                  { label: "Features", href: "/features" },
-                  { label: "Pricing", href: "/pricing" },
-                  { label: "Content Studio", href: "/studio" },
-                  { label: "Campaign Packs", href: "/studio/campaigns" },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      to={link.href}
-                      className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter hover:text-wk-meta-grey dark:hover:text-white/50 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-[11px] font-inter font-semibold text-white/30 uppercase tracking-wider mb-4">
-                Company
-              </h4>
-              <ul className="space-y-2.5">
-                {[
-                  { label: "About", href: "/about" },
-                  { label: "Blog", href: "/blog" },
-                  { label: "Careers", href: "/careers" },
-                  { label: "Press", href: "/press" },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      to={link.href}
-                      className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter hover:text-wk-meta-grey dark:hover:text-white/50 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-[11px] font-inter font-semibold text-white/30 uppercase tracking-wider mb-4">
-                Support
-              </h4>
-              <ul className="space-y-2.5">
-                {[
-                  { label: "Help Center", href: "/support" },
-                  { label: "Contact Us", href: "/support" },
-                  { label: "Privacy Policy", href: "/privacy-policy" },
-                  { label: "Terms of Service", href: "/terms-of-service" },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      to={link.href}
-                      className="text-sm text-wk-meta-grey/60 dark:text-white/25 font-inter hover:text-wk-meta-grey dark:hover:text-white/50 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <FooterColumn title="Product" links={productLinks} />
+            <FooterColumn title="Company" links={companyLinks} />
+            <FooterColumn title="Support" links={supportLinks} />
           </div>
 
-          <div className="pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-wk-meta-grey/40 dark:text-white/15 font-inter">
+          <div className="flex flex-col items-center justify-between gap-4 border-t border-[var(--easel-border)] pt-8 sm:flex-row">
+            <p className="font-inter text-xs text-[var(--easel-text-muted)]">
               &copy; {new Date().getFullYear()} Easel. All rights reserved.
             </p>
             <div className="flex items-center gap-4">
-              <a
-                href="#"
-                className="text-wk-meta-grey/40 dark:text-white/15 hover:text-wk-meta-grey dark:hover:text-white/30 transition-colors"
-                aria-label="Twitter"
-              >
-                <i className="ri-twitter-x-line text-base w-5 h-5 flex items-center justify-center" />
-              </a>
-              <a
-                href="#"
-                className="text-wk-meta-grey/40 dark:text-white/15 hover:text-wk-meta-grey dark:hover:text-white/30 transition-colors"
-                aria-label="Instagram"
-              >
-                <i className="ri-instagram-line text-base w-5 h-5 flex items-center justify-center" />
-              </a>
-              <a
-                href="#"
-                className="text-wk-meta-grey/40 dark:text-white/15 hover:text-wk-meta-grey dark:hover:text-white/30 transition-colors"
-                aria-label="LinkedIn"
-              >
-                <i className="ri-linkedin-line text-base w-5 h-5 flex items-center justify-center" />
-              </a>
+              {["twitter-x", "instagram", "linkedin"].map((icon) => (
+                <a
+                  key={icon}
+                  href="#"
+                  className="text-[var(--easel-text-muted)] transition-colors hover:text-[var(--easel-text)]"
+                  aria-label={icon}
+                >
+                  <i className={`ri-${icon}-line flex h-5 w-5 items-center justify-center text-base`} />
+                </a>
+              ))}
             </div>
           </div>
         </div>
