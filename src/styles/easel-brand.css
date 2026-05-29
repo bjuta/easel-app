@@ -94,7 +94,8 @@ html.dark {
   --wk-gold: var(--easel-warning);
 }
 
-body, html.dark body {
+body,
+html.dark body {
   background: var(--easel-bg);
   color: var(--easel-text);
   font-family: var(--font-inter);
@@ -130,28 +131,6 @@ code,
 
 .easel-home[data-theme="light"] {
   --accent-on: var(--easel-accent-on) !important;
-}
-
-.easel-home[data-theme="dark"],
-.easel-home[data-theme="light"] {
-  --bg: var(--easel-bg) !important;
-  --bg-surface: var(--easel-bg-surface) !important;
-  --bg-raised: var(--easel-bg-raised) !important;
-  --bg-overlay: var(--easel-bg-overlay) !important;
-  --text: var(--easel-text) !important;
-  --text-muted: var(--easel-text-muted) !important;
-  --text-faint: var(--easel-text-faint) !important;
-  --accent: var(--easel-accent) !important;
-  --accent-dim: var(--easel-accent-dim) !important;
-  --accent-glow: var(--easel-accent-glow) !important;
-  --accent-hover: var(--easel-accent-hover) !important;
-  --accent-label: var(--easel-accent-label) !important;
-  --border: var(--easel-border) !important;
-  --border-strong: var(--easel-border-strong) !important;
-  --danger: var(--easel-danger) !important;
-  --danger-dim: var(--easel-danger-dim) !important;
-  --shadow: var(--easel-shadow-sm) !important;
-  --shadow-lg: var(--easel-shadow-lg) !important;
 }
 
 .hover-glow:hover,
