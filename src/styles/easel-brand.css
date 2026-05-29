@@ -1,13 +1,5 @@
-/* ============================================
-   EASEL BRAND SYSTEM — CANONICAL TOKENS
-   Source: Developer Reference — Easel Color System
-   Loaded after index.css to override legacy aliases safely.
-   ============================================ */
-
 :root {
   color-scheme: light;
-
-  /* Canonical Easel surfaces */
   --easel-bg: #f2f2f7;
   --easel-bg-surface: #ffffff;
   --easel-bg-raised: #e5e5ea;
@@ -29,8 +21,6 @@
   --easel-warning-dim: rgba(184, 134, 11, 0.1);
   --easel-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.05);
   --easel-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12), 0 32px 80px rgba(0, 0, 0, 0.09);
-
-  /* Existing Tailwind aliases now map to Easel instead of legacy rust/WAKILISHA values. */
   --easel-green: var(--easel-accent);
   --wk-green: var(--easel-accent);
   --wk-ink: var(--easel-text);
@@ -52,18 +42,15 @@
   --wk-gold: var(--easel-warning);
   --wk-line: var(--easel-border);
   --wk-plum: var(--easel-text);
-
   --font-inter: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-garamond: 'Cormorant Garamond', Georgia, serif;
   --font-mono: 'DM Mono', 'Fira Code', ui-monospace, monospace;
-
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-xl: 18px;
   --radius-full: 9999px;
-
   --sh-sm: var(--easel-shadow-sm);
   --sh-md: var(--easel-shadow-sm);
   --sh-lg: var(--easel-shadow-lg);
@@ -93,7 +80,6 @@ html.dark {
   --easel-warning-dim: rgba(245, 200, 66, 0.12);
   --easel-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.2);
   --easel-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.4), 0 32px 80px rgba(0, 0, 0, 0.35);
-
   --wk-ink: var(--easel-text);
   --wk-soft-black: var(--easel-bg-surface);
   --wk-charcoal: var(--easel-bg-raised);
@@ -108,15 +94,10 @@ html.dark {
   --wk-gold: var(--easel-warning);
 }
 
-body {
+body, html.dark body {
   background: var(--easel-bg);
   color: var(--easel-text);
   font-family: var(--font-inter);
-}
-
-html.dark body {
-  background: var(--easel-bg);
-  color: var(--easel-text);
 }
 
 ::selection {
@@ -145,71 +126,6 @@ code,
   background-color: var(--easel-accent-dim);
   color: var(--easel-accent-label);
   border-color: rgba(142, 228, 186, 0.28);
-}
-
-/* Customer-facing legacy color bridge.
-   Several public pages came from the old rust palette and use Tailwind arbitrary values.
-   These selectors remap those still-visible classes to the canonical Easel reference without
-   breaking route-specific layouts while the JSX is progressively cleaned up. */
-[class*="bg-[#c45d3a]"],
-[class*="bg-\[\#c45d3a\]"],
-[class*="bg-[#C45D3A]"],
-[class*="bg-\[\#C45D3A\]"] {
-  background-color: var(--easel-accent) !important;
-  color: var(--easel-accent-on) !important;
-}
-
-[class*="text-[#c45d3a]"],
-[class*="text-\[\#c45d3a\]"],
-[class*="text-[#C45D3A]"],
-[class*="text-\[\#C45D3A\]"] {
-  color: var(--easel-accent-label) !important;
-}
-
-[class*="border-[#c45d3a]"],
-[class*="border-\[\#c45d3a\]"],
-[class*="border-[#C45D3A]"],
-[class*="border-\[\#C45D3A\]"] {
-  border-color: rgba(142, 228, 186, 0.28) !important;
-}
-
-[class*="from-[#c45d3a]"],
-[class*="from-\[\#c45d3a\]"],
-[class*="from-[#C45D3A]"],
-[class*="from-\[\#C45D3A\]"] {
-  --tw-gradient-from: rgba(142, 228, 186, 0.12) var(--tw-gradient-from-position) !important;
-  --tw-gradient-to: rgba(142, 228, 186, 0) var(--tw-gradient-to-position) !important;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
-}
-
-[class*="bg-[#1D1D2C]"],
-[class*="bg-\[\#1D1D2C\]"],
-[class*="dark:bg-[#1D1D2C]"],
-[class*="dark:bg-\[\#1D1D2C\]"] {
-  background-color: var(--easel-bg) !important;
-}
-
-[class*="bg-[#1e1814]"],
-[class*="bg-\[\#1e1814\]"],
-[class*="bg-[#2a1810]"],
-[class*="bg-\[\#2a1810\]"] {
-  background-color: var(--easel-bg-surface) !important;
-}
-
-[class*="text-[#2a1810]"],
-[class*="text-\[\#2a1810\]"],
-[class*="text-[#0D3D28]"],
-[class*="text-\[\#0D3D28\]"] {
-  color: var(--easel-accent-on) !important;
-}
-
-[class*="bg-[#c45d3a]/"],
-[class*="bg-\[\#c45d3a\]\/"],
-[class*="border-[#c45d3a]/"],
-[class*="border-\[\#c45d3a\]\/"],
-[class*="text-[#c45d3a]/"],
-[class*="text-\[\#c45d3a\]\/"] {
-  border-color: rgba(142, 228, 186, 0.28) !important;
 }
 
 .easel-home[data-theme="light"] {
@@ -251,14 +167,8 @@ html.dark .hover-lift-glow:hover {
 }
 
 @keyframes pulse-soft {
-  0%, 100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(142, 228, 186, 0.25);
-  }
-  50% {
-    opacity: 0.85;
-    box-shadow: 0 0 0 6px rgba(142, 228, 186, 0);
-  }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(142, 228, 186, 0.25); }
+  50% { opacity: 0.85; box-shadow: 0 0 0 6px rgba(142, 228, 186, 0); }
 }
 
 @keyframes highlight-cycle {
