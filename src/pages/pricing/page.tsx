@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Menu, Moon, Star, Sun, X, Zap } from "lucide-react";
-import { useTheme } from "@/contexts/ThemeContext";
+import { ArrowRight, Check, ChevronDown, Menu, X, Zap, Star } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import PublicNav from "@/components/feature/PublicNav";
+import PublicFooter from "@/components/feature/PublicFooter";
 import ScrollReveal from "@/components/feature/ScrollReveal";
-import SiteLogo from "@/components/feature/SiteLogo";
 import SiteMeta from "@/components/feature/SiteMeta";
 
 type CellValue = boolean | string;
@@ -114,19 +114,6 @@ const FAQS = [
   },
 ];
 
-function ThemeToggle() {
-  const { theme, toggle } = useTheme();
-  return (
-    <button
-      onClick={toggle}
-      className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--easel-text-muted)] transition-colors hover:bg-[var(--easel-bg-raised)] hover:text-[var(--easel-text)]"
-      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-    >
-      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-    </button>
-  );
-}
-
 function BooleanCell({ value }: { value: CellValue }) {
   if (typeof value === "boolean") {
     return value ? (
@@ -187,28 +174,7 @@ export default function PricingPage() {
         pageDescription="Simple pricing for the Easel content studio. Start free, upgrade when you're ready."
       />
       <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)] animate-page-enter">
-        <nav className="fixed left-0 right-0 top-0 z-50 border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/90 backdrop-blur-xl">
-          <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="flex h-16 items-center justify-between md:h-20">
-              <SiteLogo dark />
-              <div className="hidden items-center gap-8 md:flex">
-                <Link to="/features" className="text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Features</Link>
-                <Link to="/about" className="text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">About</Link>
-                <Link to="/blog" className="text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Blog</Link>
-              </div>
-              <div className="hidden items-center gap-3 md:flex">
-                <ThemeToggle />
-                <Link to="/auth?mode=login" className="text-sm font-medium text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Sign in</Link>
-                <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--easel-accent-on)] hover:bg-[var(--easel-accent-hover)]">
-                  Start free trial <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-              <button className="flex h-9 w-9 items-center justify-center text-[var(--easel-text)] md:hidden">
-                <Menu className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-        </nav>
+        <PublicNav />
 
         <section className="relative bg-[var(--easel-bg)] px-4 pb-12 pt-32 text-center md:pb-20 md:pt-40">
           <ScrollReveal>
@@ -386,16 +352,7 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <footer className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)] py-10">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:px-6 sm:flex-row">
-            <p className="text-xs text-[var(--easel-text-muted)]">&copy; {new Date().getFullYear()} Easel. All rights reserved.</p>
-            <div className="flex items-center gap-6">
-              <Link to="/features" className="text-xs text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Features</Link>
-              <Link to="/pricing" className="text-xs text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Pricing</Link>
-              <Link to="/support" className="text-xs text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Support</Link>
-            </div>
-          </div>
-        </footer>
+        <PublicFooter minimal />
       </div>
     </>
   );

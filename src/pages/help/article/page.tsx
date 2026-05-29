@@ -28,6 +28,7 @@ import {
 } from "../data";
 import { usePublicArticle } from "@/hooks/useCMS";
 import SiteLogo from "@/components/feature/SiteLogo";
+import ThemeToggle from "@/components/feature/ThemeToggle";
 
 /* =====================================================================
    NAV
@@ -76,6 +77,7 @@ function ArticleNav() {
           </div>
 
           <div className="hidden md:flex items-center gap-3">
+            <ThemeToggle />
             <Link
               to="/auth?mode=login"
               className="text-sm font-inter font-medium text-wk-ink hover:text-wk-meta-grey transition-colors"
@@ -108,6 +110,10 @@ function ArticleNav() {
           <Link to="/blog" onClick={() => setMobileOpen(false)} className="block text-sm font-inter text-wk-meta-grey hover:text-wk-ink transition-colors py-2">Blog</Link>
           <Link to="/support" onClick={() => setMobileOpen(false)} className="block text-sm font-inter text-wk-meta-grey hover:text-wk-ink transition-colors py-2">Support</Link>
           <div className="pt-2 border-t border-wk-soft-grey flex flex-col gap-2">
+            <div className="flex items-center justify-between py-2">
+              <span className="text-sm font-inter text-wk-meta-grey">Theme</span>
+              <ThemeToggle />
+            </div>
             <Link to="/auth" onClick={() => setMobileOpen(false)} className="text-sm font-inter font-medium text-wk-ink py-2">Sign in</Link>
             <Link to="/auth" onClick={() => setMobileOpen(false)} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-wk-ink text-white rounded-wkMd text-sm font-inter font-medium whitespace-nowrap">Start free trial<ArrowRight className="w-3.5 h-3.5" /></Link>
           </div>

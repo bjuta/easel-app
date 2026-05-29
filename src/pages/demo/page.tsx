@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, RotateCcw, Share2, Zap } from "lucide-react";
 import DemoEditor from "../home/components/DemoEditor";
 import DemoTour from "../home/components/DemoTour";
 import SiteLogo from "@/components/feature/SiteLogo";
+import ThemeToggle from "@/components/feature/ThemeToggle";
 
 const TOUR_SEEN_KEY = "easel-demo-tour-seen-fullscreen";
 
@@ -73,6 +74,7 @@ export default function DemoPage() {
       <div className={`shrink-0 flex items-center justify-between border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/95 px-4 py-2.5 backdrop-blur-md transition-all duration-300 md:px-6 ${headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"}`}>
         <div className="flex items-center gap-2"><SiteLogo to="/" size="sm" /><span className="mx-1 text-[var(--easel-border-strong)]">|</span><span className="hidden font-inter text-[10px] text-[var(--easel-text-muted)] sm:inline">Interactive Studio Demo</span></div>
         <div className="flex items-center gap-2 md:gap-3">
+          <ThemeToggle />
           <button onClick={() => setShowTour(true)} className="hidden cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--easel-border)] px-2.5 py-1.5 font-inter text-[10px] text-[var(--easel-text-muted)] transition-all hover:border-[var(--easel-border-strong)] hover:text-[var(--easel-text)] sm:inline-flex"><RotateCcw className="h-3 w-3" />Tour</button>
           <button onClick={handleShare} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--easel-border)] px-2.5 py-1.5 font-inter text-[10px] text-[var(--easel-text-muted)] transition-all hover:border-[var(--easel-border-strong)] hover:text-[var(--easel-text)]">{copied ? <><CheckCircle2 className="h-3 w-3 text-[var(--easel-accent-label)]" />Copied</> : <><Share2 className="h-3 w-3" />Share</>}</button>
           <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-3 py-1.5 font-inter text-[11px] font-semibold text-[var(--easel-accent-on)] transition-colors hover:bg-[var(--easel-accent-hover)] whitespace-nowrap"><Zap className="h-3 w-3" />Start free trial<ArrowRight className="h-3 w-3" /></Link>

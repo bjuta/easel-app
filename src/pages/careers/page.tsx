@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   Briefcase,
@@ -16,9 +15,9 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import SiteLogo from "@/components/feature/SiteLogo";
+import PublicNav from "@/components/feature/PublicNav";
+import PublicFooter from "@/components/feature/PublicFooter";
 import SiteMeta from "@/components/feature/SiteMeta";
-import ThemeToggle from "@/components/feature/ThemeToggle";
 
 interface Role {
   id: string;
@@ -87,35 +86,6 @@ const BENEFITS = [
   { icon: <Coffee className="h-5 w-5" />, title: "Retreats", desc: "Periodic team gatherings in inspiring cities." },
 ];
 
-function CareersNav() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    function onScroll() {
-      setScrolled(window.scrollY > 40);
-    }
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  return (
-    <nav className={`fixed left-0 right-0 top-0 z-50 transition-all duration-300 ${scrolled ? "border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/92 shadow-[var(--easel-shadow-sm)] backdrop-blur-xl" : "bg-transparent"}`}>
-      <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <div className="flex h-16 items-center justify-between md:h-20">
-          <SiteLogo dark />
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <Link to="/" className="inline-flex items-center gap-1.5 font-inter text-sm text-[var(--easel-text-muted)] transition-colors hover:text-[var(--easel-text)]">
-              <ArrowLeft className="h-4 w-4" />
-              Back to home
-            </Link>
-          </div>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
 function RoleCard({ role }: { role: Role }) {
   return (
     <div className="group rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] p-6 transition-all duration-300 hover:border-[rgba(142,228,186,0.28)] md:p-7">
@@ -150,20 +120,6 @@ function RoleCard({ role }: { role: Role }) {
   );
 }
 
-function CareersFooter() {
-  return (
-    <footer className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 sm:flex-row md:px-6">
-        <p className="font-inter text-xs text-[var(--easel-text-muted)]">&copy; {new Date().getFullYear()} Easel. All rights reserved.</p>
-        <div className="flex items-center gap-4">
-          <Link to="/privacy-policy" className="font-inter text-xs text-[var(--easel-text-muted)] transition-colors hover:text-[var(--easel-text)]">Privacy Policy</Link>
-          <Link to="/terms-of-service" className="font-inter text-xs text-[var(--easel-text-muted)] transition-colors hover:text-[var(--easel-text)]">Terms of Service</Link>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
 export default function CareersPage() {
   const [activeDept, setActiveDept] = useState("All");
   const departments = ["All", ...new Set(OPEN_ROLES.map((role) => role.department))];
@@ -173,7 +129,7 @@ export default function CareersPage() {
     <>
       <SiteMeta pageTitle="Careers at Easel" pageDescription="Join the team building the future of creative work." />
       <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)] animate-page-enter">
-        <CareersNav />
+        <PublicNav />
         <section className="relative overflow-hidden bg-[var(--easel-bg)] pb-16 pt-32 md:pb-24 md:pt-40">
           <div className="absolute right-[10%] top-[15%] h-80 w-80 rounded-full bg-[var(--easel-accent-glow)] blur-3xl" />
           <div className="relative mx-auto max-w-7xl px-4 md:px-6">
@@ -257,7 +213,7 @@ export default function CareersPage() {
             </a>
           </div>
         </section>
-        <CareersFooter />
+        <PublicFooter />
       </div>
     </>
   );

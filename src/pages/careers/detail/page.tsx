@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import SiteLogo from "@/components/feature/SiteLogo";
 import SiteMeta from "@/components/feature/SiteMeta";
+import ThemeToggle from "@/components/feature/ThemeToggle";
 import NotFound from "@/pages/NotFound";
 
 /* =====================================================================
@@ -226,13 +227,16 @@ function RoleNav() {
       <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="flex items-center justify-between h-16 md:h-20">
           <SiteLogo dark />
-          <Link
-            to="/careers"
-            className="inline-flex items-center gap-1.5 text-sm font-inter text-wk-meta-grey dark:text-white/50 hover:text-wk-ink dark:hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            All roles
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              to="/careers"
+              className="inline-flex items-center gap-1.5 text-sm font-inter text-wk-meta-grey dark:text-white/50 hover:text-wk-ink dark:hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              All roles
+            </Link>
+          </div>
         </div>
       </div>
     </nav>

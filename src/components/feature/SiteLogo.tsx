@@ -22,12 +22,11 @@ export default function SiteLogo({
   const { logoUrl, logoDarkUrl, brandName } = useSiteLogo();
 
   // Use CMS settings if available, otherwise fall back to uploaded Easel logos
+  // Always use light logo to avoid recoloring across the site
   const activeLogo =
     variant === "mint" && DEFAULT_LOGO_MINT
       ? DEFAULT_LOGO_MINT
-      : dark && (logoDarkUrl || DEFAULT_LOGO_DARK)
-        ? (logoDarkUrl || DEFAULT_LOGO_DARK)
-        : (logoUrl || DEFAULT_LOGO_LIGHT);
+      : (logoUrl || DEFAULT_LOGO_LIGHT);
   const textClass = size === "sm" ? "text-base" : "text-lg";
   const diamondClass = size === "sm" ? "text-lg" : "text-xl";
   const imgClass = size === "sm" ? "h-5 w-auto" : "h-6 w-auto";

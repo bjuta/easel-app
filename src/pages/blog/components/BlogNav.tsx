@@ -61,6 +61,10 @@ export default function BlogNav() {
             </Link>
           ))}
           <div className="flex flex-col gap-2 border-t border-[var(--easel-border)] pt-2">
+            <div className="flex items-center justify-between py-2">
+              <span className="text-sm font-inter text-[var(--easel-text-muted)]">Theme</span>
+              <ThemeToggle />
+            </div>
             <Link to="/auth" onClick={() => setMobileOpen(false)} className="py-2 font-inter text-sm font-medium text-[var(--easel-text)]">
               Sign in
             </Link>

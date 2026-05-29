@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Compass, Feather, Globe, Heart, Menu, PenTool, Quote, Sparkles, Users, X, Zap } from "lucide-react";
-import ThemeToggle from "@/components/feature/ThemeToggle";
-import SiteLogo from "@/components/feature/SiteLogo";
+import { ArrowRight, Compass, Feather, Globe, Heart, PenTool, Quote, Sparkles, Users, Zap } from "lucide-react";
+import PublicNav from "@/components/feature/PublicNav";
+import PublicFooter from "@/components/feature/PublicFooter";
 import SiteMeta from "@/components/feature/SiteMeta";
 
 function ScrollReveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
@@ -36,12 +36,6 @@ function ScrollReveal({ children, className = "", delay = 0 }: { children: React
   );
 }
 
-const NAV_LINKS = [
-  ["Features", "/features"],
-  ["Pricing", "/pricing"],
-  ["Blog", "/blog"],
-];
-
 const VALUES = [
   {
     icon: <PenTool className="h-5 w-5" />,
@@ -64,63 +58,6 @@ const VALUES = [
     body: "The product should support distinct visual worlds without flattening every brand into SaaS sameness.",
   },
 ];
-
-function AboutNav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    function onScroll() {
-      setScrolled(window.scrollY > 40);
-    }
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  return (
-    <nav className={`fixed left-0 right-0 top-0 z-50 transition-all duration-300 ${scrolled ? "border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/90 backdrop-blur-xl" : "bg-transparent"}`}>
-      <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <div className="flex h-16 items-center justify-between md:h-20">
-          <SiteLogo dark />
-          <div className="hidden items-center gap-8 md:flex">
-            <Link to="/" className="text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Home</Link>
-            {NAV_LINKS.map(([label, href]) => (
-              <Link key={href} to={href} className="text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">
-                {label}
-              </Link>
-            ))}
-          </div>
-          <div className="hidden items-center gap-3 md:flex">
-            <ThemeToggle />
-            <Link to="/auth?mode=login" className="text-sm font-medium text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Sign in</Link>
-            <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--easel-accent-on)] hover:bg-[var(--easel-accent-hover)]">
-              Start free trial <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <button onClick={() => setMobileOpen(!mobileOpen)} className="flex h-9 w-9 items-center justify-center text-[var(--easel-text)] md:hidden">
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-      </div>
-      {mobileOpen && (
-        <div className="space-y-3 border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/95 px-4 py-4 backdrop-blur-xl md:hidden">
-          <Link to="/" onClick={() => setMobileOpen(false)} className="block py-2 text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">Home</Link>
-          {NAV_LINKS.map(([label, href]) => (
-            <Link key={href} to={href} onClick={() => setMobileOpen(false)} className="block py-2 text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]">
-              {label}
-            </Link>
-          ))}
-          <div className="flex flex-col gap-2 border-t border-[var(--easel-border)] pt-2">
-            <Link to="/auth" onClick={() => setMobileOpen(false)} className="py-2 text-sm font-medium text-[var(--easel-text)]">Sign in</Link>
-            <Link to="/auth" onClick={() => setMobileOpen(false)} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--easel-accent-on)]">
-              Start free trial <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      )}
-    </nav>
-  );
-}
 
 function AboutHero() {
   return (
@@ -166,7 +103,7 @@ export default function AboutPage() {
         pageDescription="Easel is a brand production studio for teams who care about creative quality and speed."
       />
       <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)] animate-page-enter">
-        <AboutNav />
+        <PublicNav />
         <AboutHero />
 
         <section className="border-y border-[var(--easel-border)] bg-[var(--easel-bg-surface)] py-20 md:py-28">
@@ -246,14 +183,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <footer className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)] py-10">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row md:px-6">
-            <p className="text-xs text-[var(--easel-text-muted)]">&copy; {new Date().getFullYear()} Easel. All rights reserved.</p>
-            <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--easel-accent-on)] hover:bg-[var(--easel-accent-hover)]">
-              Start free trial <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </footer>
+        <PublicFooter minimal />
       </div>
     </>
   );

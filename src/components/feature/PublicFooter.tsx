@@ -4,6 +4,10 @@ import { Mail } from "lucide-react";
 import SiteLogo from "@/components/feature/SiteLogo";
 import { usePublicFooter, SiteFooterConfig } from "@/hooks/useCMS";
 
+interface PublicFooterProps {
+  minimal?: boolean;
+}
+
 const DEFAULT_FOOTER: SiteFooterConfig = {
   tagline: "One studio for your entire content operation. Copy, design, review, export — all in one place.",
   columns: [
@@ -20,7 +24,7 @@ const DEFAULT_FOOTER: SiteFooterConfig = {
   copyright: "",
 };
 
-export default function PublicFooter() {
+export default function PublicFooter({ minimal = false }: PublicFooterProps) {
   const { footer, loading } = usePublicFooter();
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -28,6 +32,26 @@ export default function PublicFooter() {
   const effectiveFooter = loading ? DEFAULT_FOOTER : footer;
   const year = new Date().getFullYear();
   const copyrightText = effectiveFooter.copyright || `\u00a9 ${year} Easel. All rights reserved.`;
+
+  if (minimal) {
+    return (
+      <footer className="bg-[--wk-paper] dark:bg-[#1D1D2C] border-t border-[--wk-line]">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="text-xs text-[--wk-meta-grey]/40 dark:text-white/15 font-inter">
+            {copyrightText}
+          </p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy-policy" className="text-xs text-[--wk-meta-grey]/40 dark:text-white/15 font-inter hover:text-[--wk-meta-grey] dark:hover:text-white/40 transition-colors">
+              Privacy Policy
+            </Link>
+            <Link to="/terms-of-service" className="text-xs text-[--wk-meta-grey]/40 dark:text-white/15 font-inter hover:text-[--wk-meta-grey] dark:hover:text-white/40 transition-colors">
+              Terms of Service
+            </Link>
+          </div>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="bg-[--wk-paper] dark:bg-[#1D1D2C] border-t border-[--wk-line]">

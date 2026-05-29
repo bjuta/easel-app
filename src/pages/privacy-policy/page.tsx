@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, Cookie, Eye, FileText, Globe, Lock, MessageSquare, Shield } from "lucide-react";
-import SiteLogo from "@/components/feature/SiteLogo";
+import PublicNav from "@/components/feature/PublicNav";
+import PublicFooter from "@/components/feature/PublicFooter";
 import SiteMeta from "@/components/feature/SiteMeta";
-import ThemeToggle from "@/components/feature/ThemeToggle";
 
 const sections = [
   ["Information we collect", <Eye className="h-4 w-4" />, "We collect account information, workspace content, usage events, billing metadata, and support communications needed to operate Easel."],
@@ -19,12 +19,7 @@ export default function PrivacyPolicyPage() {
     <>
       <SiteMeta pageTitle="Privacy Policy" pageDescription="How Easel collects, uses, and protects personal data." />
       <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)]">
-        <nav className="sticky top-0 z-50 border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/92 backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:h-20 md:px-6">
-            <SiteLogo dark />
-            <div className="flex items-center gap-3"><ThemeToggle /><Link to="/" className="inline-flex items-center gap-1.5 text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]"><ArrowLeft className="h-4 w-4" />Back to home</Link></div>
-          </div>
-        </nav>
+        <PublicNav />
         <main className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-16 md:grid-cols-[260px_1fr] md:px-6 md:py-24">
           <aside className="hidden md:block"><div className="sticky top-28"><h3 className="mb-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--easel-text-muted)]">Contents</h3><ul className="space-y-2">{sections.map(([title, icon]) => <li key={title as string}><a href={`#${String(title).toLowerCase().replace(/\s+/g, "-")}`} className="flex items-center gap-2 text-sm text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]"><span className="text-[var(--easel-accent-label)]">{icon}</span>{title}</a></li>)}</ul></div></aside>
           <article>
@@ -32,6 +27,7 @@ export default function PrivacyPolicyPage() {
             <div className="space-y-12">{sections.map(([title, icon, body]) => <section key={title as string} id={String(title).toLowerCase().replace(/\s+/g, "-")} className="scroll-mt-28"><div className="mb-4 flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--easel-accent-dim)] text-[var(--easel-accent-label)]">{icon}</div><h2 className="font-garamond text-2xl font-semibold">{title}</h2></div><p className="max-w-3xl text-sm leading-7 text-[var(--easel-text-muted)]">{body}</p></section>)}</div>
           </article>
         </main>
+        <PublicFooter minimal />
       </div>
     </>
   );
