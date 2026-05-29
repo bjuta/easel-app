@@ -1,35 +1,25 @@
+import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import {
+  BarChart3,
+  Bell,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Search,
+  X,
+} from "lucide-react";
 import FeaturesNav from "./components/FeaturesNav";
 import FeatureHero from "./components/FeatureHero";
 import FeatureDeepDive from "./components/FeatureDeepDive";
 import FeaturesCTAFooter from "./components/FeaturesCTAFooter";
 import PlanCompare from "./components/PlanCompare";
-import { Link } from "react-router-dom";
-import {
-  Search,
-  Bell,
-  Download,
-  BarChart3,
-  CheckCircle2,
-  X,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
-import { useState, useEffect, useRef } from "react";
 
-/* ================================================================
-   SCROLL REVEAL UTILITY
-   ================================================================ */
-function Reveal({
-  children,
-  className = "",
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-}) {
+function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -45,14 +35,11 @@ function Reveal({
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
+
   return (
     <div
       ref={ref}
-      className={`transition-all duration-700 ease-out ${className} ${
-        visible
-          ? "opacity-100 translate-y-0"
-          : "opacity-0 translate-y-8"
-      }`}
+      className={`transition-all duration-700 ease-out ${className} ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
       style={{ transitionDelay: `${delay}ms` }}
     >
       {children}
@@ -60,65 +47,74 @@ function Reveal({
   );
 }
 
-/* ================================================================
-   SUPPLEMENTARY FEATURES
-   ================================================================ */
 const EXTRA_FEATURES = [
   {
-    icon: <Search className="w-5 h-5" />,
+    icon: <Search className="h-5 w-5" />,
     title: "Asset Library",
-    description:
-      "A central home for every asset your team creates. Search, filter by status or entity type, switch between grid and list views, and perform bulk actions on dozens of assets at once.",
+    description: "A central home for every asset your team creates. Search, filter by status, and perform bulk actions.",
   },
   {
-    icon: <Bell className="w-5 h-5" />,
+    icon: <Bell className="h-5 w-5" />,
     title: "Real-time Notifications",
-    description:
-      "Stay in the loop without leaving the studio. Toast notifications slide in when approvals come in, comments are posted, or campaign activity happens.",
+    description: "Stay in the loop when approvals come in, comments are posted, or campaign activity happens.",
   },
   {
-    icon: <Download className="w-5 h-5" />,
+    icon: <Download className="h-5 w-5" />,
     title: "Export System",
-    description:
-      "Download every composition at the exact resolution each platform demands. No reformatting, no second-guessing — just clean, brand-consistent files ready to publish.",
+    description: "Download every composition at the exact resolution each platform demands.",
   },
   {
-    icon: <BarChart3 className="w-5 h-5" />,
+    icon: <BarChart3 className="h-5 w-5" />,
     title: "Asset Analytics",
-    description:
-      "Track what your team creates, how fast you ship, and which compositions perform best. Dashboard stats give you instant visibility into drafts, approvals, and exports.",
+    description: "Track what your team creates, how fast you ship, and which compositions perform best.",
   },
 ];
 
+const COMPARE_ROWS = [
+  { feature: "AI copy generation", starter: true, creator: true, team: true },
+  { feature: "AI Strategy Panel", starter: false, creator: true, team: true },
+  { feature: "Smart Image Crops", starter: false, creator: true, team: true },
+  { feature: "Brand Configurations", starter: false, creator: true, team: true },
+  { feature: "Team Approvals", starter: false, creator: false, team: true },
+  { feature: "Shared Asset Library", starter: false, creator: false, team: true },
+];
+
+function CapabilityCell({ value }: { value: boolean }) {
+  return value ? (
+    <CheckCircle2 className="h-4 w-4 text-[var(--easel-accent-label)]" />
+  ) : (
+    <X className="h-4 w-4 text-[var(--easel-text-faint)]" />
+  );
+}
+
 function SupplementaryFeatures() {
   return (
-    <section className="bg-wk-paper dark:bg-[#1D1D2C] py-20 md:py-28">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
+    <section className="bg-[var(--easel-bg)] py-20 md:py-28">
+      <div className="mx-auto max-w-7xl px-4 md:px-6">
         <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
+          <div className="mx-auto mb-12 max-w-2xl text-center md:mb-16">
             <span className="wk-label mb-3 block">More capabilities</span>
-            <h2 className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white leading-tight mb-4">
+            <h2 className="mb-4 font-garamond text-3xl font-semibold leading-tight text-[var(--easel-text)] md:text-4xl">
               The full toolkit
             </h2>
-            <p className="text-base text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter">
-              Four more features that keep your team organized, informed, and
-              shipping faster.
+            <p className="font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">
+              Four more features that keep your team organized, informed, and shipping faster.
             </p>
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
-          {EXTRA_FEATURES.map((f, idx) => (
-            <Reveal key={f.title} delay={idx * 80}>
-              <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl p-6 hover:border-[#c45d3a]/15 hover:bg-white/80 dark:hover:bg-white/[0.03] transition-all duration-300 group h-full">
-                <div className="w-10 h-10 rounded-xl bg-[#c45d3a]/8 border border-[#c45d3a]/10 flex items-center justify-center mb-4 text-[#c45d3a] group-hover:bg-[#c45d3a]/12 transition-colors">
-                  {f.icon}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 md:gap-5">
+          {EXTRA_FEATURES.map((feature, idx) => (
+            <Reveal key={feature.title} delay={idx * 80}>
+              <div className="group h-full rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] p-6 transition-all duration-300 hover:border-[rgba(142,228,186,0.28)] hover:bg-[var(--easel-bg-raised)]">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-[rgba(142,228,186,0.22)] bg-[var(--easel-accent-dim)] text-[var(--easel-accent-label)] transition-colors">
+                  {feature.icon}
                 </div>
-                <h3 className="font-garamond text-lg font-semibold text-wk-ink dark:text-white mb-2">
-                  {f.title}
+                <h3 className="mb-2 font-garamond text-lg font-semibold text-[var(--easel-text)]">
+                  {feature.title}
                 </h3>
-                <p className="text-sm text-wk-meta-grey/60 dark:text-white/25 leading-relaxed font-inter">
-                  {f.description}
+                <p className="font-inter text-sm leading-relaxed text-[var(--easel-text-muted)]">
+                  {feature.description}
                 </p>
               </div>
             </Reveal>
@@ -129,124 +125,41 @@ function SupplementaryFeatures() {
   );
 }
 
-/* ================================================================
-   INTERACTIVE COMPARISON TABLE
-   ================================================================ */
 function ComparisonSection() {
   const [expanded, setExpanded] = useState(false);
-
-  const categories = [
-    {
-      name: "Content Creation",
-      rows: [
-        { feature: "AI Copy Generation", starter: true, creator: true, team: true },
-        { feature: "AI Strategy Panel", starter: false, creator: true, team: true },
-        { feature: "Smart Image Crops", starter: false, creator: true, team: true },
-        { feature: "All Compositions", starter: false, creator: true, team: true },
-        { feature: "Version History", starter: false, creator: true, team: true },
-        { feature: "Export Watermark", starter: true, creator: false, team: false },
-      ],
-    },
-    {
-      name: "Collaboration",
-      rows: [
-        { feature: "Brand Configurations", starter: false, creator: true, team: true },
-        { feature: "Team Approvals", starter: false, creator: false, team: true },
-        { feature: "Real-time Notifications", starter: false, creator: false, team: true },
-        { feature: "Campaign Packs", starter: false, creator: true, team: true },
-      ],
-    },
-    {
-      name: "Support & Limits",
-      rows: [
-        { feature: "Assets per month", starter: "5", creator: "Unlimited", team: "Unlimited" },
-        { feature: "Team members", starter: "1", creator: "1", team: "Up to 5" },
-        { feature: "Support level", starter: "Community", creator: "Priority", team: "Dedicated" },
-      ],
-    },
-  ];
-
-  const visibleCategories = expanded ? categories : categories.slice(0, 2);
+  const rows = expanded ? COMPARE_ROWS : COMPARE_ROWS.slice(0, 4);
 
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
-      <div className="max-w-5xl mx-auto px-4 md:px-6">
+    <section className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)] py-20 md:py-28">
+      <div className="mx-auto max-w-5xl px-4 md:px-6">
         <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-12 md:mb-16">
+          <div className="mx-auto mb-12 max-w-2xl text-center md:mb-16">
             <span className="wk-label mb-3 block">Compare</span>
-            <h2 className="font-garamond text-3xl md:text-4xl font-semibold text-white leading-tight mb-4">
+            <h2 className="mb-4 font-garamond text-3xl font-semibold leading-tight text-[var(--easel-text)] md:text-4xl">
               Pick the right plan for your workflow
             </h2>
-            <p className="text-base text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter">
-              Every feature at a glance. Upgrade when you need team
-              collaboration and brand guardrails.
+            <p className="font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">
+              Every feature at a glance. Upgrade when you need team collaboration and brand guardrails.
             </p>
           </div>
         </Reveal>
 
         <Reveal delay={100}>
-          <div className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/5 rounded-2xl overflow-hidden">
-            {/* Table header */}
-            <div className="grid grid-cols-[1fr_100px_100px_100px] md:grid-cols-[1fr_130px_130px_130px] border-b border-wk-line/60 dark:border-white/5 bg-white dark:bg-white/[0.02]">
-              <div className="px-4 py-3.5 text-[11px] font-inter font-semibold text-wk-meta-grey/50 dark:text-white/20 uppercase tracking-wider">
-                Feature
-              </div>
-              {["Starter", "Creator", "Team"].map((name, i) => (
-                <div
-                  key={name}
-                  className={`px-3 py-3.5 text-center text-[11px] font-inter font-semibold uppercase tracking-wider ${
-                    i === 1 ? "text-[#c45d3a]" : "text-wk-meta-grey/50 dark:text-white/20"
-                  }`}
-                >
+          <div className="overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg)]">
+            <div className="grid grid-cols-[1fr_90px_90px_90px] border-b border-[var(--easel-border)] bg-[var(--easel-bg-raised)] md:grid-cols-[1fr_130px_130px_130px]">
+              <div className="px-4 py-3.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--easel-text-muted)]">Feature</div>
+              {["Starter", "Creator", "Team"].map((name) => (
+                <div key={name} className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-[var(--easel-text-muted)]">
                   {name}
                 </div>
               ))}
             </div>
-
-            {/* Categories */}
-            {visibleCategories.map((cat) => (
-              <div key={cat.name}>
-                <div className="px-4 py-2 bg-white/50 dark:bg-white/[0.01] border-t border-wk-line/40 dark:border-white/3">
-                  <span className="text-[10px] font-inter font-bold text-wk-meta-grey/40 dark:text-white/15 uppercase tracking-wider">
-                    {cat.name}
-                  </span>
-                </div>
-                {cat.rows.map((row, idx) => (
-                  <div
-                    key={row.feature}
-                    className={`grid grid-cols-[1fr_100px_100px_100px] md:grid-cols-[1fr_130px_130px_130px] items-center ${
-                      idx % 2 === 1 ? "bg-white/50 dark:bg-white/[0.01]" : ""
-                    }`}
-                  >
-                    <div className="px-4 py-3 text-sm font-inter text-wk-meta-grey/70 dark:text-white/40 border-r border-wk-line/40 dark:border-white/3">
-                      {row.feature}
-                    </div>
-                    {[row.starter, row.creator, row.team].map((val, i) => (
-                      <div
-                        key={i}
-                        className="px-3 py-3 flex items-center justify-center"
-                      >
-                        {typeof val === "boolean" ? (
-                          val ? (
-                            <CheckCircle2 className="w-4 h-4 text-[#c45d3a]" />
-                          ) : (
-                            <X className="w-4 h-4 text-wk-line/70 dark:text-white/8" />
-                          )
-                        ) : (
-                          <span
-                            className={`text-sm font-inter ${
-                              i === 1
-                                ? "text-wk-ink/70 dark:text-white/60 font-medium"
-                                : "text-wk-meta-grey/60 dark:text-white/25"
-                            }`}
-                          >
-                            {val}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ))}
+            {rows.map((row) => (
+              <div key={row.feature} className="grid grid-cols-[1fr_90px_90px_90px] items-center border-b border-[var(--easel-border)] last:border-b-0 md:grid-cols-[1fr_130px_130px_130px]">
+                <div className="px-4 py-3 text-sm text-[var(--easel-text-muted)]">{row.feature}</div>
+                <div className="flex justify-center px-3 py-3"><CapabilityCell value={row.starter} /></div>
+                <div className="flex justify-center px-3 py-3"><CapabilityCell value={row.creator} /></div>
+                <div className="flex justify-center px-3 py-3"><CapabilityCell value={row.team} /></div>
               </div>
             ))}
           </div>
@@ -255,32 +168,23 @@ function ComparisonSection() {
         <div className="mt-6 text-center">
           <button
             onClick={() => setExpanded(!expanded)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-white/[0.03] border border-wk-line/60 dark:border-white/5 rounded-lg text-sm font-inter text-wk-meta-grey/70 dark:text-white/30 hover:text-wk-ink/80 dark:hover:text-white/60 hover:bg-white/80 dark:hover:bg-white/[0.06] transition-all"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--easel-border)] bg-[var(--easel-bg)] px-4 py-2.5 font-inter text-sm text-[var(--easel-text-muted)] transition-colors hover:bg-[var(--easel-bg-raised)] hover:text-[var(--easel-text)]"
           >
-            {expanded ? (
-              <>
-                <ChevronUp className="w-4 h-4" />
-                Show less
-              </>
-            ) : (
-              <>
-                <ChevronDown className="w-4 h-4" />
-                Show all categories
-              </>
-            )}
+            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            {expanded ? "Show less" : "Show all categories"}
           </button>
         </div>
 
-        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/pricing"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#c45d3a] text-[#2a1810] rounded-lg text-sm font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center justify-center rounded-lg bg-[var(--easel-accent)] px-6 py-3 font-inter text-sm font-semibold text-[var(--easel-accent-on)] transition-colors hover:bg-[var(--easel-accent-hover)]"
           >
             View full pricing
           </Link>
           <Link
             to="/auth"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white dark:bg-white/[0.05] border border-wk-line/70 dark:border-white/8 text-wk-ink dark:text-white rounded-lg text-sm font-inter font-medium hover:bg-wk-soft-grey dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--easel-border)] bg-[var(--easel-bg)] px-6 py-3 font-inter text-sm font-medium text-[var(--easel-text)] transition-colors hover:bg-[var(--easel-bg-raised)]"
           >
             Start free trial
           </Link>
@@ -290,17 +194,15 @@ function ComparisonSection() {
   );
 }
 
-/* ================================================================
-   PAGE
-   ================================================================ */
 export default function FeaturesPage() {
   return (
-    <div className="min-h-screen bg-wk-paper dark:bg-[#1D1D2C] font-inter animate-page-enter">
+    <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)] animate-page-enter">
       <FeaturesNav />
       <FeatureHero />
       <FeatureDeepDive />
       <SupplementaryFeatures />
       <PlanCompare />
+      <ComparisonSection />
       <FeaturesCTAFooter />
     </div>
   );
