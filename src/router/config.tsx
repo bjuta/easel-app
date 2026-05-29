@@ -74,6 +74,7 @@ const CMSAdminPage = lazy(() => import("../pages/studio/admin/cms/page"));
 const PaymentProvidersPage = lazy(() => import("../pages/studio/admin/payment-providers/page"));
 const PaymentHistoryPage = lazy(() => import("../pages/studio/admin/payment-history/page"));
 const AdminSupportTicketsPage = lazy(() => import("../pages/studio/admin/support-tickets/page"));
+const BrandSystemPage = lazy(() => import("../pages/studio/admin/brand-system/page"));
 
 const routes: RouteObject[] = [
   { path: "/", element: <Home /> },
@@ -146,6 +147,7 @@ const routes: RouteObject[] = [
       { path: "admin/system-readiness", element: <SystemReadinessPage /> },
       { path: "admin/settings", element: <AdminSettingsPage /> },
       { path: "admin/cms", element: <CMSAdminPage /> },
+      { path: "admin/brand-system", element: <BrandSystemPage /> },
     ],
   },
   { path: "/studio/invite", element: <InviteAcceptancePage /> },
