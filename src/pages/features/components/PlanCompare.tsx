@@ -2,67 +2,20 @@ import { CheckCircle2, X, ArrowRight, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 
-/* ================================================================
-   PLAN COMPARE — Fully redesigned, mobile-first
-   ================================================================ */
-
-const PLANS = [
-  {
-    name: "Starter",
-    price: "Free",
-    period: "forever",
-    description: "For solo creators exploring the platform.",
-    color: "text-wk-meta-grey/70 dark:text-white/40",
-    accentBg: "",
-    badge: "",
-    cta: "Get started free",
-    ctaStyle: "bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white hover:bg-wk-soft-grey dark:hover:bg-white/[0.08]",
-  },
-  {
-    name: "Creator",
-    price: "$19",
-    period: "/month",
-    description: "Unlimited assets, full AI, and all formats.",
-    color: "text-[#c45d3a]",
-    accentBg: "ring-2 ring-[#c45d3a]/30 bg-[#c45d3a]/[0.02]",
-    badge: "Most popular",
-    cta: "Start 14-day trial",
-    ctaStyle: "bg-[#c45d3a] text-[#2a1810] hover:opacity-90",
-  },
-  {
-    name: "Team",
-    price: "$39",
-    period: "/month",
-    description: "5 seats, approvals, and shared library.",
-    color: "text-wk-meta-grey/70 dark:text-white/40",
-    accentBg: "",
-    badge: "",
-    cta: "Start 14-day trial",
-    ctaStyle: "bg-white dark:bg-white/[0.05] border border-wk-line dark:border-white/10 text-wk-ink dark:text-white hover:bg-wk-soft-grey dark:hover:bg-white/[0.08]",
-  },
-];
-
 type CellValue = boolean | string;
 
-interface FeatureRow {
-  label: string;
-  starter: CellValue;
-  creator: CellValue;
-  team: CellValue;
-  emphasis?: boolean;
-}
+const PLANS = [
+  { name: "Starter", price: "Free", period: "forever", description: "For solo creators exploring the platform.", cta: "Get started free" },
+  { name: "Creator", price: "$19", period: "/month", description: "Unlimited assets, full AI, and all formats.", cta: "Start 14-day trial", popular: true },
+  { name: "Team", price: "$39", period: "/month", description: "5 seats, approvals, and shared library.", cta: "Start 14-day trial" },
+];
 
-interface FeatureGroup {
-  group: string;
-  rows: FeatureRow[];
-}
-
-const FEATURE_GROUPS: FeatureGroup[] = [
+const FEATURE_GROUPS = [
   {
     group: "Content Creation",
     rows: [
       { label: "Assets per month", starter: "5", creator: "Unlimited", team: "Unlimited", emphasis: true },
-      { label: "All compositions (Feed, Story, Portrait, Print)", starter: false, creator: true, team: true },
+      { label: "All compositions", starter: false, creator: true, team: true },
       { label: "AI Copy Generation", starter: false, creator: true, team: true },
       { label: "AI Strategy Panel", starter: false, creator: true, team: true },
       { label: "Smart Image Crops", starter: false, creator: true, team: true },
@@ -89,114 +42,75 @@ const FEATURE_GROUPS: FeatureGroup[] = [
   },
   {
     group: "Support",
-    rows: [
-      { label: "Support level", starter: "Community", creator: "Priority", team: "Dedicated", emphasis: true },
-    ],
+    rows: [{ label: "Support level", starter: "Community", creator: "Priority", team: "Dedicated", emphasis: true }],
   },
 ];
 
-function CellValue({ val, planIdx }: { val: CellValue; planIdx: number }) {
-  if (typeof val === "boolean") {
-    return val ? (
-      <CheckCircle2 className="w-4 h-4 text-[#c45d3a] mx-auto" />
+function CellValueView({ value, featured = false }: { value: CellValue; featured?: boolean }) {
+  if (typeof value === "boolean") {
+    return value ? (
+      <CheckCircle2 className="mx-auto h-4 w-4 text-[var(--easel-accent-label)]" />
     ) : (
-      <X className="w-3.5 h-3.5 text-wk-line/60 dark:text-white/10 mx-auto" />
+      <X className="mx-auto h-3.5 w-3.5 text-[var(--easel-text-faint)]" />
     );
   }
-  return (
-    <span
-      className={`text-[13px] font-inter font-medium ${
-        planIdx === 1
-          ? "text-[#c45d3a]"
-          : "text-wk-meta-grey/80 dark:text-white/50"
-      }`}
-    >
-      {val}
-    </span>
-  );
+  return <span className={`font-inter text-[13px] font-medium ${featured ? "text-[var(--easel-accent-label)]" : "text-[var(--easel-text-muted)]"}`}>{value}</span>;
 }
 
-/* ── MOBILE: tab per plan ── */
+function planCtaClass(featured?: boolean) {
+  return featured
+    ? "bg-[var(--easel-accent)] text-[var(--easel-accent-on)] hover:bg-[var(--easel-accent-hover)]"
+    : "border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] text-[var(--easel-text)] hover:bg-[var(--easel-bg-raised)]";
+}
+
 function MobileCompare() {
   const [activePlan, setActivePlan] = useState(1);
   const plan = PLANS[activePlan];
 
   return (
     <div className="md:hidden">
-      {/* Plan tabs */}
-      <div className="flex gap-1.5 mb-4 bg-wk-paper dark:bg-white/[0.03] border border-wk-line/60 dark:border-white/8 rounded-xl p-1">
-        {PLANS.map((p, i) => (
+      <div className="mb-4 flex gap-1.5 rounded-xl border border-[var(--easel-border)] bg-[var(--easel-bg)] p-1">
+        {PLANS.map((item, index) => (
           <button
-            key={p.name}
-            onClick={() => setActivePlan(i)}
-            className={`flex-1 py-2 px-2 rounded-lg text-xs font-inter font-medium transition-all whitespace-nowrap ${
-              activePlan === i
-                ? i === 1
-                  ? "bg-[#c45d3a] text-[#2a1810]"
-                  : "bg-wk-ink dark:bg-white text-white dark:text-[#2a1810]"
-                : "text-wk-meta-grey/60 dark:text-white/30 hover:text-wk-ink dark:hover:text-white"
-            }`}
+            key={item.name}
+            onClick={() => setActivePlan(index)}
+            className={`flex-1 rounded-lg px-2 py-2 font-inter text-xs font-medium transition-all whitespace-nowrap ${activePlan === index ? "bg-[var(--easel-accent)] text-[var(--easel-accent-on)]" : "text-[var(--easel-text-muted)] hover:text-[var(--easel-text)]"}`}
           >
-            {p.name}
+            {item.name}
           </button>
         ))}
       </div>
 
-      {/* Active plan header */}
-      <div
-        className={`rounded-xl border p-4 mb-4 ${
-          activePlan === 1
-            ? "border-[#c45d3a]/25 bg-[#c45d3a]/[0.03]"
-            : "border-wk-line/60 dark:border-white/8 bg-white dark:bg-white/[0.02]"
-        }`}
-      >
-        <div className="flex items-start justify-between mb-2">
+      <div className={`mb-4 rounded-xl border p-4 ${plan.popular ? "border-[rgba(142,228,186,0.34)] bg-[var(--easel-accent-dim)]" : "border-[var(--easel-border)] bg-[var(--easel-bg-surface)]"}`}>
+        <div className="mb-2 flex items-start justify-between">
           <div>
-            <h3 className="font-garamond text-lg font-semibold text-wk-ink dark:text-white">
-              {plan.name}
-            </h3>
-            <p className="text-xs text-wk-meta-grey/60 dark:text-white/30 font-inter mt-0.5">
-              {plan.description}
-            </p>
+            <h3 className="font-garamond text-lg font-semibold text-[var(--easel-text)]">{plan.name}</h3>
+            <p className="mt-0.5 font-inter text-xs text-[var(--easel-text-muted)]">{plan.description}</p>
           </div>
           <div className="text-right">
-            <span className="font-garamond text-2xl font-semibold text-wk-ink dark:text-white">
-              {plan.price}
-            </span>
-            <span className="text-xs text-wk-meta-grey/50 dark:text-white/25 font-inter ml-0.5">
-              {plan.period}
-            </span>
+            <span className="font-garamond text-2xl font-semibold text-[var(--easel-text)]">{plan.price}</span>
+            <span className="ml-0.5 font-inter text-xs text-[var(--easel-text-muted)]">{plan.period}</span>
           </div>
         </div>
-        <Link
-          to="/auth"
-          className={`mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-inter font-semibold transition-all whitespace-nowrap ${plan.ctaStyle}`}
-        >
+        <Link to="/auth" className={`mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-inter text-sm font-semibold transition-colors whitespace-nowrap ${planCtaClass(plan.popular)}`}>
           {plan.cta}
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
-      {/* Feature list for active plan */}
       <div className="space-y-3">
         {FEATURE_GROUPS.map((group) => (
-          <div key={group.group} className="bg-white dark:bg-white/[0.02] border border-wk-line/60 dark:border-white/6 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 bg-wk-paper-warm/60 dark:bg-white/[0.03] border-b border-wk-line/40 dark:border-white/5">
-              <span className="text-[10px] font-inter font-bold text-wk-meta-grey/50 dark:text-white/25 uppercase tracking-widest">
-                {group.group}
-              </span>
+          <div key={group.group} className="overflow-hidden rounded-xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
+            <div className="border-b border-[var(--easel-border)] bg-[var(--easel-bg-raised)] px-4 py-2.5">
+              <span className="font-inter text-[10px] font-bold uppercase tracking-widest text-[var(--easel-text-muted)]">{group.group}</span>
             </div>
-            <div className="divide-y divide-wk-line/30 dark:divide-white/4">
+            <div className="divide-y divide-[var(--easel-border)]">
               {group.rows.map((row) => {
-                const val = activePlan === 0 ? row.starter : activePlan === 1 ? row.creator : row.team;
+                const value = activePlan === 0 ? row.starter : activePlan === 1 ? row.creator : row.team;
                 return (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="text-sm font-inter text-wk-meta-grey/70 dark:text-white/50">
-                      {row.label}
-                    </span>
-                    <div className="shrink-0">
-                      <CellValue val={val} planIdx={activePlan} />
-                    </div>
+                    <span className="font-inter text-sm text-[var(--easel-text-muted)]">{row.label}</span>
+                    <div className="shrink-0"><CellValueView value={value} featured={activePlan === 1} /></div>
                   </div>
                 );
               })}
@@ -208,84 +122,36 @@ function MobileCompare() {
   );
 }
 
-/* ── DESKTOP: sticky header + grouped rows ── */
 function DesktopCompare() {
   return (
     <div className="hidden md:block">
-      <div className="rounded-2xl border border-wk-line/60 dark:border-white/8 overflow-hidden bg-white dark:bg-white/[0.02]">
-        {/* Header row — plan names + prices */}
-        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] bg-wk-paper-warm/60 dark:bg-[#1D1D2C] border-b border-wk-line/60 dark:border-white/8">
+      <div className="overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
+        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-b border-[var(--easel-border)] bg-[var(--easel-bg-raised)]">
           <div className="px-6 py-5" />
-          {PLANS.map((p, i) => (
-            <div
-              key={p.name}
-              className={`px-4 py-5 text-center ${i === 1 ? "bg-[#c45d3a]/[0.04] border-l border-r border-[#c45d3a]/15 relative" : ""}`}
-            >
-              {p.badge && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 bg-[#c45d3a] text-[#2a1810] text-[10px] font-inter font-semibold rounded-full whitespace-nowrap">
-                  <Star className="w-2.5 h-2.5" />
-                  {p.badge}
-                </span>
-              )}
-              <p className={`text-sm font-inter font-semibold mb-1 ${p.color}`}>
-                {p.name}
-              </p>
-              <div className="flex items-baseline justify-center gap-0.5 mb-1">
-                <span className="font-garamond text-2xl font-semibold text-wk-ink dark:text-white">
-                  {p.price}
-                </span>
-                <span className="text-xs text-wk-meta-grey/50 dark:text-white/25 font-inter">
-                  {p.period}
-                </span>
-              </div>
-              <p className="text-[11px] text-wk-meta-grey/50 dark:text-white/25 font-inter leading-snug mb-3 px-1">
-                {p.description}
-              </p>
-              <Link
-                to="/auth"
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-inter font-semibold transition-all whitespace-nowrap w-full ${p.ctaStyle}`}
-              >
-                {p.cta}
-              </Link>
+          {PLANS.map((plan) => (
+            <div key={plan.name} className={`relative px-4 py-5 text-center ${plan.popular ? "border-x border-[rgba(142,228,186,0.22)] bg-[var(--easel-accent-dim)]" : ""}`}>
+              {plan.popular && <span className="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-[var(--easel-accent)] px-2.5 py-1 font-inter text-[10px] font-semibold text-[var(--easel-accent-on)] whitespace-nowrap"><Star className="h-2.5 w-2.5" />Most popular</span>}
+              <p className={`mb-1 font-inter text-sm font-semibold ${plan.popular ? "text-[var(--easel-accent-label)]" : "text-[var(--easel-text-muted)]"}`}>{plan.name}</p>
+              <div className="mb-1 flex items-baseline justify-center gap-0.5"><span className="font-garamond text-2xl font-semibold text-[var(--easel-text)]">{plan.price}</span><span className="font-inter text-xs text-[var(--easel-text-muted)]">{plan.period}</span></div>
+              <p className="mb-3 px-1 font-inter text-[11px] leading-snug text-[var(--easel-text-muted)]">{plan.description}</p>
+              <Link to="/auth" className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-inter text-xs font-semibold transition-colors whitespace-nowrap ${planCtaClass(plan.popular)}`}>{plan.cta}</Link>
             </div>
           ))}
         </div>
 
-        {/* Feature groups */}
-        {FEATURE_GROUPS.map((group, gi) => (
+        {FEATURE_GROUPS.map((group) => (
           <div key={group.group}>
-            {/* Group header */}
-            <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-wk-line/50 dark:border-white/6 bg-wk-paper-warm/40 dark:bg-white/[0.02]">
-              <div className="px-6 py-2.5 col-span-1">
-                <span className="text-[10px] font-inter font-bold text-wk-meta-grey/50 dark:text-white/20 uppercase tracking-widest">
-                  {group.group}
-                </span>
-              </div>
-              <div className="bg-[#c45d3a]/[0.03] border-l border-r border-[#c45d3a]/10" />
+            <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-[var(--easel-border)] bg-[var(--easel-bg-raised)]/70">
+              <div className="col-span-1 px-6 py-2.5"><span className="font-inter text-[10px] font-bold uppercase tracking-widest text-[var(--easel-text-muted)]">{group.group}</span></div>
+              <div className="border-x border-[rgba(142,228,186,0.16)] bg-[var(--easel-accent-dim)]" />
               <div />
             </div>
-
-            {/* Rows */}
-            {group.rows.map((row, ri) => (
-              <div
-                key={row.label}
-                className={`grid grid-cols-[1.8fr_1fr_1fr_1fr] items-center border-t border-wk-line/30 dark:border-white/4 ${
-                  ri % 2 === 0 ? "" : "bg-wk-paper/40 dark:bg-white/[0.01]"
-                } hover:bg-wk-paper-warm/40 dark:hover:bg-white/[0.03] transition-colors`}
-              >
-                <div className="px-6 py-3.5">
-                  <span className={`text-sm font-inter ${row.emphasis ? "font-medium text-wk-ink/80 dark:text-white/70" : "text-wk-meta-grey/70 dark:text-white/40"}`}>
-                    {row.label}
-                  </span>
-                </div>
-                {[row.starter, row.creator, row.team].map((val, pi) => (
-                  <div
-                    key={pi}
-                    className={`px-4 py-3.5 flex items-center justify-center ${
-                      pi === 1 ? "bg-[#c45d3a]/[0.03] border-l border-r border-[#c45d3a]/10" : ""
-                    }`}
-                  >
-                    <CellValue val={val} planIdx={pi} />
+            {group.rows.map((row, rowIndex) => (
+              <div key={row.label} className={`grid grid-cols-[1.8fr_1fr_1fr_1fr] items-center border-t border-[var(--easel-border)] transition-colors hover:bg-[var(--easel-bg-raised)] ${rowIndex % 2 ? "bg-[var(--easel-bg)]/55" : ""}`}>
+                <div className="px-6 py-3.5"><span className={`font-inter text-sm ${row.emphasis ? "font-medium text-[var(--easel-text)]" : "text-[var(--easel-text-muted)]"}`}>{row.label}</span></div>
+                {[row.starter, row.creator, row.team].map((value, planIndex) => (
+                  <div key={planIndex} className={`flex items-center justify-center px-4 py-3.5 ${planIndex === 1 ? "border-x border-[rgba(142,228,186,0.16)] bg-[var(--easel-accent-dim)]" : ""}`}>
+                    <CellValueView value={value} featured={planIndex === 1} />
                   </div>
                 ))}
               </div>
@@ -293,20 +159,11 @@ function DesktopCompare() {
           </div>
         ))}
 
-        {/* Footer row */}
-        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-wk-line/60 dark:border-white/8 bg-wk-paper-warm/40 dark:bg-[#1D1D2C]">
+        <div className="grid grid-cols-[1.8fr_1fr_1fr_1fr] border-t border-[var(--easel-border)] bg-[var(--easel-bg-raised)]/70">
           <div className="px-6 py-5" />
-          {PLANS.map((p, i) => (
-            <div
-              key={p.name}
-              className={`px-4 py-5 flex items-center justify-center ${i === 1 ? "bg-[#c45d3a]/[0.04] border-l border-r border-[#c45d3a]/15" : ""}`}
-            >
-              <Link
-                to="/auth"
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-inter font-semibold transition-all whitespace-nowrap w-full ${p.ctaStyle}`}
-              >
-                {p.cta}
-              </Link>
+          {PLANS.map((plan) => (
+            <div key={plan.name} className={`flex items-center justify-center px-4 py-5 ${plan.popular ? "border-x border-[rgba(142,228,186,0.16)] bg-[var(--easel-accent-dim)]" : ""}`}>
+              <Link to="/auth" className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-inter text-xs font-semibold transition-colors whitespace-nowrap ${planCtaClass(plan.popular)}`}>{plan.cta}</Link>
             </div>
           ))}
         </div>
@@ -317,29 +174,17 @@ function DesktopCompare() {
 
 export default function PlanCompare() {
   return (
-    <section className="bg-wk-paper-warm dark:bg-[#1D1D2C] py-20 md:py-28 border-t border-wk-line/60 dark:border-white/5">
-      <div className="max-w-5xl mx-auto px-4 md:px-6">
-        {/* Section header */}
-        <div className="text-center max-w-2xl mx-auto mb-10 md:mb-14">
+    <section className="border-t border-[var(--easel-border)] bg-[var(--easel-bg-surface)] py-20 md:py-28">
+      <div className="mx-auto max-w-5xl px-4 md:px-6">
+        <div className="mx-auto mb-10 max-w-2xl text-center md:mb-14">
           <span className="wk-label mb-3 block">Compare plans</span>
-          <h2 className="font-garamond text-3xl md:text-4xl font-semibold text-wk-ink dark:text-white leading-tight mb-4">
-            Pick the right plan for your workflow
-          </h2>
-          <p className="text-base text-wk-meta-grey/70 dark:text-white/30 leading-relaxed font-inter">
-            Every feature, side by side. Upgrade or downgrade anytime — no long-term commitment.
-          </p>
+          <h2 className="mb-4 font-garamond text-3xl font-semibold leading-tight text-[var(--easel-text)] md:text-4xl">Pick the right plan for your workflow</h2>
+          <p className="font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">Every feature, side by side. Upgrade or downgrade anytime — no long-term commitment.</p>
         </div>
-
         <MobileCompare />
         <DesktopCompare />
-
         <div className="mt-8 text-center">
-          <p className="text-sm text-wk-meta-grey/50 dark:text-white/25 font-inter">
-            All paid plans include a 14-day free trial.{" "}
-            <Link to="/pricing" className="text-[#c45d3a] hover:opacity-80 transition-opacity font-medium">
-              View detailed pricing →
-            </Link>
-          </p>
+          <p className="font-inter text-sm text-[var(--easel-text-muted)]">All paid plans include a 14-day free trial. <Link to="/pricing" className="font-medium text-[var(--easel-accent-label)] transition-opacity hover:opacity-80">View detailed pricing →</Link></p>
         </div>
       </div>
     </section>
