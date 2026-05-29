@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Zap, RotateCcw, Share2, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, RotateCcw, Share2, Zap } from "lucide-react";
 import DemoEditor from "../home/components/DemoEditor";
 import DemoTour from "../home/components/DemoTour";
 import SiteLogo from "@/components/feature/SiteLogo";
@@ -29,10 +29,7 @@ export default function DemoPage() {
   useEffect(() => {
     document.title = "Try Easel Studio — Interactive Demo";
     const seen = localStorage.getItem(TOUR_SEEN_KEY);
-    // Entrance animation
-    requestAnimationFrame(() => {
-      setTimeout(() => setEntered(true), 60);
-    });
+    requestAnimationFrame(() => setTimeout(() => setEntered(true), 60));
     if (!seen) {
       const timer = setTimeout(() => setShowTour(true), 900);
       return () => clearTimeout(timer);
@@ -42,19 +39,15 @@ export default function DemoPage() {
     };
   }, []);
 
-  const handleStateChange = useCallback(
-    (state: { entityIdx: number; format: string; brandColor: string }) => {
-      currentStateRef.current = state;
-      const params = new URLSearchParams();
-      if (state.entityIdx !== 0) params.set("e", String(state.entityIdx));
-      if (state.format !== "feed") params.set("f", state.format);
-      if (state.brandColor !== "green") params.set("c", state.brandColor);
-      const qs = params.toString();
-      const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
-      window.history.replaceState({}, "", newUrl);
-    },
-    []
-  );
+  const handleStateChange = useCallback((state: { entityIdx: number; format: string; brandColor: string }) => {
+    currentStateRef.current = state;
+    const params = new URLSearchParams();
+    if (state.entityIdx !== 0) params.set("e", String(state.entityIdx));
+    if (state.format !== "feed") params.set("f", state.format);
+    if (state.brandColor !== "green") params.set("c", state.brandColor);
+    const qs = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, []);
 
   const handleShare = useCallback(() => {
     const state = currentStateRef.current;
@@ -62,8 +55,7 @@ export default function DemoPage() {
     params.set("e", String(state.entityIdx));
     params.set("f", state.format);
     params.set("c", state.brandColor);
-    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
-    navigator.clipboard.writeText(shareUrl).then(() => {
+    navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?${params.toString()}`).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     });
@@ -76,130 +68,20 @@ export default function DemoPage() {
     localStorage.setItem(TOUR_SEEN_KEY, "true");
   };
 
-  const handleTourSkip = () => {
-    setShowTour(false);
-    localStorage.setItem(TOUR_SEEN_KEY, "true");
-  };
-
   return (
-    <div
-      className="h-screen w-screen overflow-hidden bg-wk-paper flex flex-col"
-      style={{
-        opacity: entered ? 1 : 0,
-        transform: entered ? "translateY(0)" : "translateY(10px)",
-        transition: "opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
-      }}
-    >
-      {/* Minimal floating header */}
-      <div
-        className={`shrink-0 flex items-center justify-between px-4 md:px-6 py-2.5 border-b border-wk-soft-grey bg-white/95 backdrop-blur-md transition-all duration-300 ${
-          headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <SiteLogo to="/" size="sm" />
-          <span className="text-wk-soft-grey mx-1">|</span>
-          <span className="text-[10px] font-inter text-wk-meta-grey hidden sm:inline">
-            Interactive Studio Demo
-          </span>
-        </div>
-
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--easel-bg)] text-[var(--easel-text)]" style={{ opacity: entered ? 1 : 0, transform: entered ? "translateY(0)" : "translateY(10px)", transition: "opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)" }}>
+      <div className={`shrink-0 flex items-center justify-between border-b border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/95 px-4 py-2.5 backdrop-blur-md transition-all duration-300 md:px-6 ${headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"}`}>
+        <div className="flex items-center gap-2"><SiteLogo to="/" size="sm" /><span className="mx-1 text-[var(--easel-border-strong)]">|</span><span className="hidden font-inter text-[10px] text-[var(--easel-text-muted)] sm:inline">Interactive Studio Demo</span></div>
         <div className="flex items-center gap-2 md:gap-3">
-          <button
-            onClick={() => setShowTour(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-wkSm border border-wk-soft-grey text-[10px] font-inter text-wk-meta-grey hover:text-wk-ink hover:border-wk-meta-grey transition-all hover-scale cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Tour
-          </button>
-          <button
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-wkSm border border-wk-soft-grey text-[10px] font-inter text-wk-meta-grey hover:text-wk-ink hover:border-wk-meta-grey transition-all hover-scale cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <CheckCircle2 className="w-3 h-3 text-wk-green" />
-                Copied
-              </>
-            ) : (
-              <>
-                <Share2 className="w-3 h-3" />
-                Share
-              </>
-            )}
-          </button>
-          <Link
-            to="/auth"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-wk-ink text-white rounded-wkSm text-[11px] font-inter font-medium hover:bg-wk-soft-black transition-colors whitespace-nowrap hover-scale"
-          >
-            <Zap className="w-3 h-3" />
-            Start free trial
-            <ArrowRight className="w-3 h-3" />
-          </Link>
+          <button onClick={() => setShowTour(true)} className="hidden cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--easel-border)] px-2.5 py-1.5 font-inter text-[10px] text-[var(--easel-text-muted)] transition-all hover:border-[var(--easel-border-strong)] hover:text-[var(--easel-text)] sm:inline-flex"><RotateCcw className="h-3 w-3" />Tour</button>
+          <button onClick={handleShare} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--easel-border)] px-2.5 py-1.5 font-inter text-[10px] text-[var(--easel-text-muted)] transition-all hover:border-[var(--easel-border-strong)] hover:text-[var(--easel-text)]">{copied ? <><CheckCircle2 className="h-3 w-3 text-[var(--easel-accent-label)]" />Copied</> : <><Share2 className="h-3 w-3" />Share</>}</button>
+          <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--easel-accent)] px-3 py-1.5 font-inter text-[11px] font-semibold text-[var(--easel-accent-on)] transition-colors hover:bg-[var(--easel-accent-hover)] whitespace-nowrap"><Zap className="h-3 w-3" />Start free trial<ArrowRight className="h-3 w-3" /></Link>
         </div>
       </div>
-
-      {/* Collapse header toggle */}
-      <button
-        onClick={() => setHeaderVisible(!headerVisible)}
-        className={`fixed top-0 right-1/2 translate-x-1/2 z-40 px-3 py-1 rounded-b-wkMd bg-white/90 backdrop-blur border border-t-0 border-wk-soft-grey text-[9px] font-inter text-wk-meta-grey hover:text-wk-ink transition-all ${
-          headerVisible ? "opacity-0 pointer-events-none" : "opacity-100"
-        }`}
-      >
-        Show header
-      </button>
-
-      {/* Toast for copied link */}
-      <div
-        className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ${
-          copied ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-3 pointer-events-none"
-        }`}
-      >
-        <div className="flex items-center gap-2 px-4 py-2 rounded-wkLg bg-wk-ink text-white border border-white/10">
-          <CheckCircle2 className="w-3.5 h-3.5 text-wk-green" />
-          <span className="text-[11px] font-inter font-medium">
-            Link copied — share this exact setup
-          </span>
-        </div>
-      </div>
-
-      {/* Full-screen editor */}
-      <div className="flex-1 relative min-h-0">
-        <DemoEditor
-          initialEntityIdx={initial.entityIdx}
-          initialFormat={initial.format}
-          initialBrandColor={initial.brandColor}
-          onStateChange={handleStateChange}
-        />
-
-        {showTour && (
-          <DemoTour onComplete={handleTourComplete} onSkip={handleTourSkip} />
-        )}
-      </div>
-
-      {/* Floating bottom CTA */}
-      <div
-        className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 transition-all duration-500 ${
-          entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
-        }`}
-        style={{ transitionDelay: "400ms" }}
-      >
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-wk-ink/90 backdrop-blur border border-white/10">
-          <span className="text-[11px] font-inter text-white/80">
-            Like what you see?
-          </span>
-          <Link
-            to="/auth"
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-wk-green text-wk-ink rounded-full text-[11px] font-inter font-semibold hover:opacity-90 transition-opacity whitespace-nowrap hover-scale"
-          >
-            Start free trial
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-          <span className="hidden sm:inline text-[10px] font-inter text-white/40">
-            No card required
-          </span>
-        </div>
-      </div>
+      <button onClick={() => setHeaderVisible(!headerVisible)} className={`fixed right-1/2 top-0 z-40 translate-x-1/2 rounded-b-lg border border-t-0 border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/90 px-3 py-1 font-inter text-[9px] text-[var(--easel-text-muted)] backdrop-blur transition-all hover:text-[var(--easel-text)] ${headerVisible ? "pointer-events-none opacity-0" : "opacity-100"}`}>Show header</button>
+      <div className={`fixed left-1/2 top-14 z-50 -translate-x-1/2 transition-all duration-300 ${copied ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-3 opacity-0"}`}><div className="flex items-center gap-2 rounded-xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] px-4 py-2"><CheckCircle2 className="h-3.5 w-3.5 text-[var(--easel-accent-label)]" /><span className="font-inter text-[11px] font-medium">Link copied — share this exact setup</span></div></div>
+      <div className="relative min-h-0 flex-1"><DemoEditor initialEntityIdx={initial.entityIdx} initialFormat={initial.format} initialBrandColor={initial.brandColor} onStateChange={handleStateChange} />{showTour && <DemoTour onComplete={handleTourComplete} onSkip={handleTourComplete} />}</div>
+      <div className={`fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 transition-all duration-500 ${entered ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"}`} style={{ transitionDelay: "400ms" }}><div className="flex items-center gap-2 rounded-full border border-[var(--easel-border)] bg-[var(--easel-bg-surface)]/95 px-4 py-2.5 backdrop-blur"><span className="font-inter text-[11px] text-[var(--easel-text-muted)]">Like what you see?</span><Link to="/auth" className="inline-flex items-center gap-1 rounded-full bg-[var(--easel-accent)] px-3 py-1.5 font-inter text-[11px] font-semibold text-[var(--easel-accent-on)] hover:bg-[var(--easel-accent-hover)] whitespace-nowrap">Start free trial<ArrowRight className="h-3 w-3" /></Link><span className="hidden font-inter text-[10px] text-[var(--easel-text-faint)] sm:inline">No card required</span></div></div>
     </div>
   );
 }
