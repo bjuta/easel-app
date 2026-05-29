@@ -14,7 +14,6 @@ import {
 const FEATURES = [
   {
     icon: <PenTool className="h-5 w-5" />,
-    label: "01",
     title: "AI Copy Generation",
     description:
       "Generate headlines, sublines, CTAs, and body copy with a single click. The AI understands your entity type, brand voice, and composition format.",
@@ -23,7 +22,6 @@ const FEATURES = [
   },
   {
     icon: <Sparkles className="h-5 w-5" />,
-    label: "02",
     title: "AI Strategy Panel",
     description:
       "Your built-in creative director. The Strategy Panel scores tone, length, and engagement potential, then suggests concrete rewrites.",
@@ -32,7 +30,6 @@ const FEATURES = [
   },
   {
     icon: <Palette className="h-5 w-5" />,
-    label: "03",
     title: "Brand Configuration",
     description:
       "Lock your visual identity into the studio. Colors, typography, logos, and spacing rules persist across every asset.",
@@ -41,7 +38,6 @@ const FEATURES = [
   },
   {
     icon: <Layers className="h-5 w-5" />,
-    label: "04",
     title: "Composition System",
     description:
       "Design once, publish everywhere. Switch between feed posts, stories, portrait cards, and print layouts without losing intent.",
@@ -50,7 +46,6 @@ const FEATURES = [
   },
   {
     icon: <Image className="h-5 w-5" />,
-    label: "05",
     title: "Smart Image Studio",
     description:
       "Upload once, crop intelligently per composition. Safe-zone guides and export-ready crops help images hold up everywhere.",
@@ -59,7 +54,6 @@ const FEATURES = [
   },
   {
     icon: <BookOpen className="h-5 w-5" />,
-    label: "06",
     title: "Campaign Packs",
     description:
       "Organize assets into campaigns with default brand settings. Batch-edit, batch-export, and maintain coherence across launches.",
@@ -68,7 +62,6 @@ const FEATURES = [
   },
   {
     icon: <Users className="h-5 w-5" />,
-    label: "07",
     title: "Team & Approvals",
     description:
       "Built-in review workflows for teams that ship at scale. Send assets for approval, collect feedback, and lock versions.",
@@ -77,7 +70,6 @@ const FEATURES = [
   },
   {
     icon: <History className="h-5 w-5" />,
-    label: "08",
     title: "Version History & Compare",
     description:
       "Every save creates a version snapshot. Compare versions side-by-side and roll back when you need to pivot direction.",
@@ -120,7 +112,7 @@ function ScrollReveal({ children, delay = 0 }: { children: React.ReactNode; dela
 function MiniDemo({ title, seed }: { title: string; seed: number }) {
   const rows = ["Headline", "Subline", "CTA", "Export"];
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] shadow-[var(--easel-shadow-lg)]">
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
       <div className="flex items-center gap-1.5 border-b border-[var(--easel-border)] bg-[var(--easel-bg-raised)] px-3 py-2">
         <div className="h-2.5 w-2.5 rounded-full bg-[var(--easel-danger)]" />
         <div className="h-2.5 w-2.5 rounded-full bg-[var(--easel-warning)]" />
@@ -164,9 +156,10 @@ function MiniDemo({ title, seed }: { title: string; seed: number }) {
   );
 }
 
-function FeatureRow({ feature, reversed, index }: { feature: (typeof FEATURES)[0]; reversed: boolean; index: number }) {
+function FeatureRow({ feature, index }: { feature: (typeof FEATURES)[0]; index: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  const reversed = index % 2 === 1;
 
   useEffect(() => {
     const el = ref.current;
@@ -186,12 +179,12 @@ function FeatureRow({ feature, reversed, index }: { feature: (typeof FEATURES)[0
 
   const textSide = (
     <div className={`flex flex-col justify-center transition-all duration-700 ${inView ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"}`}>
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgba(142,228,186,0.22)] bg-[var(--easel-accent-dim)] text-[var(--easel-accent-label)]">
+      <div className="mb-5 flex items-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[rgba(142,228,186,0.22)] bg-[var(--easel-accent-dim)] text-[var(--easel-accent-label)]">
           {feature.icon}
         </div>
         <span className="font-inter text-[10px] font-semibold uppercase tracking-wider text-[var(--easel-text-muted)]">
-          {feature.label}
+          {String(index + 1).padStart(2, "0")}
         </span>
       </div>
       <h3 className="mb-4 font-garamond text-2xl font-semibold leading-tight text-[var(--easel-text)] md:text-3xl">
@@ -200,10 +193,12 @@ function FeatureRow({ feature, reversed, index }: { feature: (typeof FEATURES)[0
       <p className="mb-6 max-w-lg font-inter text-sm leading-relaxed text-[var(--easel-text-muted)] md:text-base">
         {feature.description}
       </p>
-      <ul className="space-y-2.5">
+      <ul className="space-y-3">
         {feature.bullets.map((bullet) => (
-          <li key={bullet} className="flex items-start gap-2.5 font-inter text-sm text-[var(--easel-text-muted)]">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--easel-accent-label)]" />
+          <li key={bullet} className="flex items-start gap-3 font-inter text-sm text-[var(--easel-text-muted)]">
+            <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--easel-accent-dim)]">
+              <CheckCircle2 className="h-3 w-3 text-[var(--easel-accent-label)]" />
+            </div>
             <span>{bullet}</span>
           </li>
         ))}
@@ -218,32 +213,48 @@ function FeatureRow({ feature, reversed, index }: { feature: (typeof FEATURES)[0
   );
 
   return (
-    <div ref={ref} className={`grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16 ${reversed ? "lg:grid-flow-dense" : ""}`}>
-      <div className={reversed ? "lg:col-start-2" : ""}>{textSide}</div>
-      <div className={reversed ? "lg:col-start-1" : ""}>{demoSide}</div>
+    <div ref={ref} className="relative">
+      <div className={`grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16 ${reversed ? "lg:grid-flow-dense" : ""}`}>
+        <div className={reversed ? "lg:col-start-2" : ""}>{textSide}</div>
+        <div className={reversed ? "lg:col-start-1" : ""}>{demoSide}</div>
+      </div>
     </div>
   );
 }
 
 export default function FeatureDeepDive() {
   return (
-    <section id="capabilities" className="bg-[var(--easel-bg)] py-24 md:py-32">
-      <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <ScrollReveal>
-          <div className="mx-auto mb-16 max-w-2xl text-center md:mb-20">
-            <span className="wk-label mb-3 block">Capabilities</span>
-            <h2 className="mb-4 font-garamond text-3xl font-semibold leading-tight text-[var(--easel-text)] md:text-4xl">
-              Explore every tool inside the studio
+    <section id="capabilities" className="relative bg-[var(--easel-bg)] py-24 md:py-32">
+      <div className="relative mx-auto max-w-7xl px-4 md:px-6">
+        {/* Section header */}
+        <div className="mx-auto mb-16 max-w-2xl text-center md:mb-24">
+          <ScrollReveal>
+            <div className="mb-6 inline-flex items-center gap-3 rounded-full border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] px-5 py-2.5">
+              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--easel-accent-dim)]">
+                <Sparkles className="h-3 w-3 text-[var(--easel-accent-label)]" />
+              </div>
+              <span className="font-inter text-sm font-medium text-[var(--easel-text-muted)]">Capabilities</span>
+              <div className="h-4 w-px bg-[var(--easel-border)]" />
+              <span className="font-inter text-sm font-medium text-[var(--easel-accent-label)]">8 tools</span>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal delay={100}>
+            <h2 className="mb-5 font-garamond text-4xl font-semibold leading-tight text-[var(--easel-text)] md:text-5xl">
+              Everything you need to ship faster
             </h2>
-            <p className="font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">
+          </ScrollReveal>
+
+          <ScrollReveal delay={200}>
+            <p className="mx-auto max-w-lg font-inter text-base leading-relaxed text-[var(--easel-text-muted)]">
               Eight core capabilities. Each one designed to remove the friction between having an idea and shipping it.
             </p>
-          </div>
-        </ScrollReveal>
+          </ScrollReveal>
+        </div>
 
         <div className="space-y-20 md:space-y-28">
           {FEATURES.map((feature, index) => (
-            <FeatureRow key={feature.title} feature={feature} reversed={index % 2 === 1} index={index} />
+            <FeatureRow key={feature.title} feature={feature} index={index} />
           ))}
         </div>
       </div>
