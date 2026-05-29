@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import './i18n'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/easel-brand.css'
 import App from './App.tsx'
 import { prefetchStudioChunks, markStudioVisited } from '@/lib/prefetch'
 
