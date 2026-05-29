@@ -1,55 +1,32 @@
 import { Link } from "react-router-dom";
-import { useState, useEffect } from "react";
-import {
-  ArrowRight,
-  Clock,
-  Tag,
-  ArrowUpRight,
-  Feather,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, ArrowUpRight, Clock, Feather, Tag } from "lucide-react";
 import BlogNav from "./components/BlogNav";
-import SiteMeta from "@/components/feature/SiteMeta";
 import BlogFooter from "./components/BlogFooter";
+import SiteMeta from "@/components/feature/SiteMeta";
 import ScrollReveal from "@/components/feature/ScrollReveal";
 import { ARTICLES, type Article } from "./data";
 import { usePublicArticles, usePublicCategories } from "@/hooks/useCMS";
 
-/* ------------------------------------------------------------------ */
-/*  HERO                                                              */
-/* ------------------------------------------------------------------ */
-
 function BlogHero() {
   return (
-    <section className="relative pt-32 pb-16 md:pt-40 md:pb-24 bg-wk-paper">
+    <section className="relative overflow-hidden bg-[var(--easel-bg)] pb-16 pt-32 md:pb-24 md:pt-40">
       <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-0 right-0 w-[50%] h-full opacity-20">
-          <div className="absolute top-[15%] right-[10%] w-80 h-80 rounded-full bg-gradient-to-br from-[#c65031]/8 to-transparent blur-3xl" />
-          <div className="absolute bottom-[25%] right-[5%] w-96 h-96 rounded-full bg-gradient-to-br from-[#c45d3a]/6 to-transparent blur-3xl" />
-        </div>
-        <div
-          className="absolute inset-0 opacity-[0.025]"
-          style={{
-            backgroundImage: "radial-gradient(circle, #2a1810 1px, transparent 1px)",
-            backgroundSize: "40px 40px",
-          }}
-        />
+        <div className="absolute right-[10%] top-[15%] h-80 w-80 rounded-full bg-[var(--easel-accent-glow)] blur-3xl" />
+        <div className="absolute inset-0 opacity-[0.025]" style={{ backgroundImage: "radial-gradient(circle, var(--easel-text) 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
       </div>
-
-      <div className="relative max-w-7xl mx-auto px-4 md:px-6">
+      <div className="relative mx-auto max-w-7xl px-4 md:px-6">
         <ScrollReveal>
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-wk-green/10 border border-wk-green/25 mb-6">
-              <Feather className="w-3.5 h-3.5 text-wk-green" />
-              <span className="text-xs font-inter font-medium text-wk-green tracking-wide">
-                The Easel Journal
-              </span>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[rgba(142,228,186,0.25)] bg-[var(--easel-accent-dim)] px-3 py-1.5">
+              <Feather className="h-3.5 w-3.5 text-[var(--easel-accent-label)]" />
+              <span className="font-inter text-xs font-medium tracking-wide text-[var(--easel-accent-label)]">The Easel Journal</span>
             </div>
-            <h1 className="font-garamond text-4xl md:text-5xl lg:text-6xl font-semibold text-wk-ink leading-[1.08] tracking-tight mb-6">
-              Notes on craft,
-              <br />
-              <span className="text-wk-green">tools, and taste.</span>
+            <h1 className="mb-6 font-garamond text-4xl font-semibold leading-[1.08] tracking-tight text-[var(--easel-text)] md:text-5xl lg:text-6xl">
+              Notes on craft,<br />
+              <span className="text-[var(--easel-accent-label)]">tools, and taste.</span>
             </h1>
-            <p className="text-base md:text-lg text-wk-meta-grey leading-relaxed max-w-xl font-inter">
+            <p className="max-w-xl font-inter text-base leading-relaxed text-[var(--easel-text-muted)] md:text-lg">
               Essays, tutorials, and field notes from the team building Easel — and the creative community we serve.
             </p>
           </div>
@@ -59,135 +36,61 @@ function BlogHero() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  FEATURED ARTICLE                                                   */
-/* ------------------------------------------------------------------ */
-
 function FeaturedArticle({ article }: { article: Article }) {
   return (
     <ScrollReveal delay={100}>
-      <Link
-        to={`/blog/${article.slug}`}
-        className="group block"
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-          <div className="relative aspect-[16/10] rounded-wkXl overflow-hidden border border-wk-soft-grey img-zoom-container">
-            <img
-              src={article.coverImage}
-              alt={article.title}
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
+      <Link to={`/blog/${article.slug}`} className="group block">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
+          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)]">
+            <img src={article.coverImage} alt={article.title} className="absolute inset-0 h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
           </div>
-
           <div className="py-2">
-            <div className="flex items-center gap-3 mb-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-wk-green/10 border border-wk-green/20 text-[11px] font-inter font-medium text-wk-green">
-                <Tag className="w-3 h-3" />
-                {article.category}
+            <div className="mb-4 flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(142,228,186,0.22)] bg-[var(--easel-accent-dim)] px-2.5 py-1 font-inter text-[11px] font-medium text-[var(--easel-accent-label)]">
+                <Tag className="h-3 w-3" /> {article.category}
               </span>
-              <span className="text-xs font-inter text-wk-meta-grey flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {article.readTime}
-              </span>
+              <span className="flex items-center gap-1 font-inter text-xs text-[var(--easel-text-muted)]"><Clock className="h-3 w-3" /> {article.readTime}</span>
             </div>
-
-            <h2 className="font-garamond text-2xl md:text-3xl font-semibold text-wk-ink leading-tight mb-4 group-hover:text-wk-green transition-colors duration-300">
-              {article.title}
-            </h2>
-
-            <p className="text-sm md:text-base text-wk-meta-grey leading-relaxed font-inter mb-6">
-              {article.excerpt}
-            </p>
-
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-wk-paper border border-wk-soft-grey flex items-center justify-center">
-                <span className="text-[10px] font-inter font-semibold text-wk-meta-grey">
-                  {article.author
-                    .split(" ")
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join("")}
-                </span>
+            <h2 className="mb-4 font-garamond text-2xl font-semibold leading-tight text-[var(--easel-text)] transition-colors group-hover:text-[var(--easel-accent-label)] md:text-3xl">{article.title}</h2>
+            <p className="mb-6 font-inter text-sm leading-relaxed text-[var(--easel-text-muted)] md:text-base">{article.excerpt}</p>
+            <div className="mb-6 flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--easel-border)] bg-[var(--easel-bg-raised)]">
+                <span className="font-inter text-[10px] font-semibold text-[var(--easel-text-muted)]">{article.author.split(" ").map((n) => n[0]).slice(0, 2).join("")}</span>
               </div>
               <div>
-                <p className="text-xs font-inter font-medium text-wk-ink">
-                  {article.author}
-                </p>
-                <p className="text-[11px] font-inter text-wk-meta-grey">
-                  {article.date}
-                </p>
+                <p className="font-inter text-xs font-medium text-[var(--easel-text)]">{article.author}</p>
+                <p className="font-inter text-[11px] text-[var(--easel-text-muted)]">{article.date}</p>
               </div>
             </div>
-
-            <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-inter font-medium text-wk-green group-hover:gap-2.5 transition-all duration-300">
-              Read article
-              <ArrowUpRight className="w-4 h-4" />
-            </div>
+            <div className="inline-flex items-center gap-1.5 font-inter text-sm font-medium text-[var(--easel-accent-label)] transition-all group-hover:gap-2.5">Read article <ArrowUpRight className="h-4 w-4" /></div>
           </div>
         </div>
       </Link>
     </ScrollReveal>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  ARTICLE GRID                                                       */
-/* ------------------------------------------------------------------ */
 
 function ArticleCard({ article }: { article: Article }) {
   return (
     <ScrollReveal>
-      <Link
-        to={`/blog/${article.slug}`}
-        className="group block"
-      >
-        <div className="bg-white rounded-wkXl border border-wk-soft-grey overflow-hidden hover-lift-glow transition-all duration-300">
-          <div className="relative aspect-[16/10] overflow-hidden bg-wk-paper img-zoom-container">
-            <img
-              src={article.coverImage}
-              alt={article.title}
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
+      <Link to={`/blog/${article.slug}`} className="group block">
+        <div className="overflow-hidden rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] transition-all duration-300 hover-lift-glow">
+          <div className="relative aspect-[16/10] overflow-hidden bg-[var(--easel-bg-raised)]">
+            <img src={article.coverImage} alt={article.title} className="absolute inset-0 h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent" />
           </div>
-
           <div className="p-5 md:p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-[11px] font-inter font-medium text-wk-green">
-                {article.category}
-              </span>
-              <span className="w-1 h-1 rounded-full bg-wk-soft-grey" />
-              <span className="text-[11px] font-inter text-wk-meta-grey flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {article.readTime}
-              </span>
+            <div className="mb-3 flex items-center gap-3">
+              <span className="font-inter text-[11px] font-medium text-[var(--easel-accent-label)]">{article.category}</span>
+              <span className="h-1 w-1 rounded-full bg-[var(--easel-border-strong)]" />
+              <span className="flex items-center gap-1 font-inter text-[11px] text-[var(--easel-text-muted)]"><Clock className="h-3 w-3" /> {article.readTime}</span>
             </div>
-
-            <h3 className="font-garamond text-lg md:text-xl font-semibold text-wk-ink leading-snug mb-3 group-hover:text-wk-green transition-colors duration-300">
-              {article.title}
-            </h3>
-
-            <p className="text-sm text-wk-meta-grey leading-relaxed font-inter line-clamp-3 mb-4">
-              {article.excerpt}
-            </p>
-
+            <h3 className="mb-3 font-garamond text-lg font-semibold leading-snug text-[var(--easel-text)] transition-colors group-hover:text-[var(--easel-accent-label)] md:text-xl">{article.title}</h3>
+            <p className="mb-4 line-clamp-3 font-inter text-sm leading-relaxed text-[var(--easel-text-muted)]">{article.excerpt}</p>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-wk-paper border border-wk-soft-grey flex items-center justify-center">
-                  <span className="text-[9px] font-inter font-semibold text-wk-meta-grey">
-                    {article.author
-                      .split(" ")
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join("")}
-                  </span>
-                </div>
-                <span className="text-xs font-inter text-wk-meta-grey">
-                  {article.date}
-                </span>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-wk-meta-grey group-hover:text-wk-green transition-colors" />
+              <span className="font-inter text-xs text-[var(--easel-text-muted)]">{article.date}</span>
+              <ArrowUpRight className="h-4 w-4 text-[var(--easel-text-muted)] transition-colors group-hover:text-[var(--easel-accent-label)]" />
             </div>
           </div>
         </div>
@@ -196,31 +99,11 @@ function ArticleCard({ article }: { article: Article }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  CATEGORY FILTER                                                    */
-/* ------------------------------------------------------------------ */
-
-function CategoryFilter({
-  active,
-  onChange,
-  categories,
-}: {
-  active: string;
-  onChange: (c: string) => void;
-  categories: string[];
-}) {
+function CategoryFilter({ active, onChange, categories }: { active: string; onChange: (c: string) => void; categories: string[] }) {
   return (
-    <div className="flex flex-wrap gap-2 mb-10 md:mb-14">
+    <div className="mb-10 flex flex-wrap gap-2 md:mb-14">
       {categories.map((cat) => (
-        <button
-          key={cat}
-          onClick={() => onChange(cat)}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-inter font-medium transition-all whitespace-nowrap cursor-pointer ${
-            active === cat
-              ? "bg-wk-ink text-white"
-              : "bg-white border border-wk-soft-grey text-wk-meta-grey hover:text-wk-ink hover:border-wk-meta-grey"
-          }`}
-        >
+        <button key={cat} onClick={() => onChange(cat)} className={`cursor-pointer rounded-full px-3.5 py-1.5 font-inter text-xs font-medium transition-all whitespace-nowrap ${active === cat ? "bg-[var(--easel-accent)] text-[var(--easel-accent-on)]" : "border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] text-[var(--easel-text-muted)] hover:border-[var(--easel-border-strong)] hover:text-[var(--easel-text)]"}`}>
           {cat}
         </button>
       ))}
@@ -228,141 +111,56 @@ function CategoryFilter({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  MAIN LISTING                                                       */
-/* ------------------------------------------------------------------ */
-
 function ArticleListing() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [usingCMS, setUsingCMS] = useState(false);
-
-  // Try CMS first
-  const { articles: cmsArticles, featured: cmsFeatured, loading } = usePublicArticles("blog");
+  const { articles: cmsArticles, loading } = usePublicArticles("blog");
   const cmsCategories = usePublicCategories("blog");
-
-  // Merge CMS data with fallback
   const [mergedArticles, setMergedArticles] = useState<Article[]>(ARTICLES);
   const [mergedFeatured, setMergedFeatured] = useState<Article | undefined>(ARTICLES.find((a) => a.featured));
-  const [mergedCategories, setMergedCategories] = useState<string[]>([
-    "All",
-    "AI & Creativity",
-    "Design Systems",
-    "Team Workflow",
-    "Copywriting",
-    "Case Study",
-    "Product Philosophy",
-  ]);
+  const [mergedCategories, setMergedCategories] = useState<string[]>(["All", "AI & Creativity", "Design Systems", "Team Workflow", "Copywriting", "Case Study", "Product Philosophy"]);
 
   useEffect(() => {
     if (!loading && cmsArticles.length > 0) {
-      // CMS has data — convert to Article format
       const converted = cmsArticles.map((a) => ({
         slug: a.slug,
         title: a.title,
         excerpt: a.excerpt || "",
         category: a.category?.name || "Uncategorized",
         readTime: a.read_time,
-        date: a.published_at
-          ? new Date(a.published_at).toLocaleDateString("en-US", {
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })
-          : "Draft",
+        date: a.published_at ? new Date(a.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "Draft",
         featured: a.is_featured,
         coverImage: a.cover_image_url || "https://readdy.ai/api/search-image?query=Minimal%20editorial%20blog%20cover%20placeholder%20abstract%20warm%20tones%20texture&width=800&height=450&seq=blog-placeholder&orientation=landscape",
         author: a.author_name,
         authorRole: "Easel",
         body: [],
       }));
-
       const featured = converted.find((a) => a.featured) || converted[0];
-      const rest = converted.filter((a) => !a.featured || a !== featured);
-
-      const cats = ["All", ...new Set(converted.map((a) => a.category))];
-
-      setMergedArticles(rest);
       setMergedFeatured(featured);
-      setMergedCategories(cats);
+      setMergedArticles(converted.filter((a) => a !== featured));
+      setMergedCategories(cmsCategories.length > 0 ? ["All", ...cmsCategories.map((c) => c.name)] : ["All", ...new Set(converted.map((a) => a.category))]);
       setUsingCMS(true);
     }
-  }, [cmsArticles, cmsFeatured, loading]);
+  }, [cmsArticles, cmsCategories, loading]);
 
-  const featured = mergedFeatured;
-  const rest = mergedArticles;
-
-  const filtered =
-    activeCategory === "All"
-      ? rest
-      : rest.filter((a) => a.category === activeCategory);
+  const filtered = activeCategory === "All" ? mergedArticles : mergedArticles.filter((a) => a.category === activeCategory);
 
   return (
-    <section className="bg-wk-paper py-8 md:py-12 pb-20 md:pb-32">
-      <div className="max-w-7xl mx-auto px-4 md:px-6">
-        {/* Featured */}
-        {featured && (
-          <div className="mb-16 md:mb-20">
-            <span className="wk-label mb-6 block">Featured</span>
-            <FeaturedArticle article={featured} />
-          </div>
-        )}
-
-        {/* Divider */}
-        <div className="h-px bg-wk-soft-grey mb-16 md:mb-20" />
-
-        {/* Filter + Grid */}
-        <div className="mb-4">
-          <ScrollReveal>
-            <h2 className="font-garamond text-2xl md:text-3xl font-semibold text-wk-ink mb-2">
-              Latest essays
-            </h2>
-            <p className="text-sm text-wk-meta-grey font-inter mb-6">
-              {filtered.length} article{filtered.length !== 1 ? "s" : ""} in{" "}
-              {activeCategory === "All" ? "all categories" : activeCategory}
-              {usingCMS && (
-                <span className="ml-2 text-wk-green text-[11px]">(CMS)</span>
-              )}
-            </p>
-          </ScrollReveal>
-        </div>
-
-        <ScrollReveal delay={80}>
-          <CategoryFilter active={activeCategory} onChange={setActiveCategory} categories={mergedCategories} />
+    <section className="bg-[var(--easel-bg)] py-8 pb-20 md:py-12 md:pb-32">
+      <div className="mx-auto max-w-7xl px-4 md:px-6">
+        {mergedFeatured && <div className="mb-16 md:mb-20"><span className="wk-label mb-6 block">Featured</span><FeaturedArticle article={mergedFeatured} /></div>}
+        <div className="mb-16 h-px bg-[var(--easel-border)] md:mb-20" />
+        <ScrollReveal>
+          <h2 className="mb-2 font-garamond text-2xl font-semibold text-[var(--easel-text)] md:text-3xl">Latest essays</h2>
+          <p className="mb-6 font-inter text-sm text-[var(--easel-text-muted)]">{filtered.length} article{filtered.length !== 1 ? "s" : ""} in {activeCategory === "All" ? "all categories" : activeCategory}{usingCMS && <span className="ml-2 text-[11px] text-[var(--easel-accent-label)]">(CMS)</span>}</p>
         </ScrollReveal>
-
-        {filtered.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
-            {filtered.map((article) => (
-              <ArticleCard key={article.slug} article={article} />
-            ))}
-          </div>
-        ) : (
-          <ScrollReveal>
-            <div className="text-center py-16">
-              <p className="text-sm text-wk-meta-grey font-inter">
-                No articles in this category yet.
-              </p>
-            </div>
-          </ScrollReveal>
-        )}
-
-        {/* Newsletter CTA */}
+        <CategoryFilter active={activeCategory} onChange={setActiveCategory} categories={mergedCategories} />
+        {filtered.length > 0 ? <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3">{filtered.map((article) => <ArticleCard key={article.slug} article={article} />)}</div> : <div className="py-16 text-center"><p className="font-inter text-sm text-[var(--easel-text-muted)]">No articles in this category yet.</p></div>}
         <ScrollReveal delay={150}>
-          <div className="mt-20 md:mt-24 bg-wk-paper-warm rounded-wkXl border border-wk-soft-grey p-8 md:p-12 text-center hover-lift transition-all duration-300">
-            <h3 className="font-garamond text-2xl md:text-3xl font-semibold text-wk-ink mb-3">
-              Get the journal in your inbox
-            </h3>
-            <p className="text-sm text-wk-meta-grey font-inter mb-6 max-w-md mx-auto">
-              New essays on craft, tools, and creative culture — delivered every
-              two weeks. No spam, no noise.
-            </p>
-            <Link
-              to="/auth"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-wk-ink text-white rounded-wkMd text-sm font-inter font-medium hover:bg-wk-soft-black transition-colors whitespace-nowrap hover-scale"
-            >
-              Subscribe
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+          <div className="mt-20 rounded-2xl border border-[var(--easel-border)] bg-[var(--easel-bg-surface)] p-8 text-center transition-all duration-300 hover-lift md:mt-24 md:p-12">
+            <h3 className="mb-3 font-garamond text-2xl font-semibold text-[var(--easel-text)] md:text-3xl">Get the journal in your inbox</h3>
+            <p className="mx-auto mb-6 max-w-md font-inter text-sm text-[var(--easel-text-muted)]">New essays on craft, tools, and creative culture — delivered every two weeks.</p>
+            <Link to="/auth" className="inline-flex items-center gap-2 rounded-lg bg-[var(--easel-accent)] px-6 py-3 font-inter text-sm font-semibold text-[var(--easel-accent-on)] transition-colors hover:bg-[var(--easel-accent-hover)] whitespace-nowrap">Subscribe <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </ScrollReveal>
       </div>
@@ -370,20 +168,16 @@ function ArticleListing() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  PAGE                                                               */
-/* ------------------------------------------------------------------ */
-
 export default function BlogPage() {
   return (
     <>
       <SiteMeta pageTitle="Blog" pageDescription="Notes on craft, tools, and taste. Essays, tutorials, and field notes from the Easel team and the creative community we serve." />
-      <div className="min-h-screen bg-wk-paper font-inter animate-page-enter">
-      <BlogNav />
-      <BlogHero />
-      <ArticleListing />
-      <BlogFooter />
-    </div>
+      <div className="min-h-screen bg-[var(--easel-bg)] font-inter text-[var(--easel-text)] animate-page-enter">
+        <BlogNav />
+        <BlogHero />
+        <ArticleListing />
+        <BlogFooter />
+      </div>
     </>
   );
 }
