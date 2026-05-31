@@ -3,7 +3,7 @@ import type { ApiResult, ApiListResult } from "./types";
 
 // ═══════════════════════════════════════════════════════════════
 //  Canvas Template Instances API Service
-//  v0.9 — Editable canvas instances from promoted template families
+//  v1.0 — Editable canvas instances with version history
 // ═══════════════════════════════════════════════════════════════
 
 const USE_MOCK =
@@ -33,6 +33,24 @@ export interface CanvasTemplateInstance {
   updatedAt: string;
 }
 
+export interface CanvasInstanceVersion {
+  id: string;
+  organizationId: string;
+  canvasInstanceId: string;
+  brandId: string;
+  brandDesignSystemId: string;
+  templateFamilyId: string;
+  versionNumber: number;
+  versionLabel?: string;
+  changeSummary?: string;
+  editableDocumentJson: Record<string, unknown>;
+  qaSnapshotJson: Record<string, unknown>;
+  modifiedLayersJson: string[];
+  provenanceJson: Record<string, unknown>;
+  createdByUserId?: string;
+  createdAt: string;
+}
+
 export interface CreateCanvasInstanceInput {
   organizationId: string;
   brandId: string;
@@ -58,6 +76,14 @@ export interface CanvasInstanceUpdateInput {
   canvasDocumentJson?: Record<string, unknown>;
   qaSnapshotJson?: Record<string, unknown>;
   provenanceJson?: Record<string, unknown>;
+  saveVersion?: boolean;
+  versionLabel?: string;
+  changeSummary?: string;
+}
+
+export interface CanvasInstanceUpdateResult {
+  instance: CanvasTemplateInstance;
+  versionId?: string;
 }
 
 export interface CanvasInstanceDuplicateResult {
@@ -84,6 +110,20 @@ export interface CanvasInstanceQaResult {
   provenance: Record<string, unknown>;
 }
 
+export interface VersionComparisonResult {
+  addedLayers: string[];
+  removedLayers: string[];
+  modifiedLayers: Array<{ layerId: string; changes: string[] }>;
+  textChanges: Array<{ layerId: string; before: string; after: string }>;
+  positionChanges: Array<{ layerId: string; before: Record<string, unknown>; after: Record<string, unknown> }>;
+  styleChanges: Array<{ layerId: string; property: string; before: string; after: string }>;
+  visibilityChanges: Array<{ layerId: string; before: boolean; after: boolean }>;
+  qaScoreDelta?: number;
+  qaScoreBefore?: number;
+  qaScoreAfter?: number;
+  summary: string;
+}
+
 export interface CanvasInstanceListFilters {
   status?: string;
   brandId?: string;
@@ -99,6 +139,7 @@ async function simulateNetworkDelay(ms = 400): Promise<void> {
 }
 
 let _mockInstances: CanvasTemplateInstance[] = [];
+let _mockVersions: Record<string, CanvasInstanceVersion[]> = {};
 
 async function initMockData() {
   if (_mockInstances.length) return;
@@ -134,7 +175,7 @@ async function initMockData() {
           { id: "image", type: "image", role: "hero", x: 40, y: 180, width: 1000, height: 500, zIndex: 5, visible: true, locked: false, userModified: false, sourceBlueprintLayerId: "image", userOverrides: {} },
           { id: "cta", type: "cta", role: "primary_cta", x: 40, y: 960, width: 180, height: 48, zIndex: 20, visible: true, locked: false, userModified: false, sourceBlueprintLayerId: "cta", userOverrides: {} },
         ],
-        editableMetadata: { version: "0.9.0", createdAt: new Date().toISOString(), modifiedLayers: [] },
+        editableMetadata: { version: "0.9.0", createdAt: new Date().toISOString(), modifiedLayers: [], lastSavedAt: new Date().toISOString() },
       },
       qaSnapshotJson: { originalScore: 82, originalStatus: "warning", originalViolations: [] },
       provenanceJson: {
@@ -145,6 +186,26 @@ async function initMockData() {
       },
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+    },
+  ];
+
+  // Seed version 1 for mock instance
+  _mockVersions["ci_1"] = [
+    {
+      id: "cv_1",
+      organizationId: "mock_org",
+      canvasInstanceId: "ci_1",
+      brandId: "mock_brand",
+      brandDesignSystemId: "bds_1",
+      templateFamilyId: "ptf_1",
+      versionNumber: 1,
+      versionLabel: "Generated baseline",
+      changeSummary: "Initial version from rendered template family",
+      editableDocumentJson: _mockInstances[0].editableDocumentJson,
+      qaSnapshotJson: _mockInstances[0].qaSnapshotJson,
+      modifiedLayersJson: [],
+      provenanceJson: _mockInstances[0].provenanceJson,
+      createdAt: new Date().toISOString(),
     },
   ];
 }
@@ -174,7 +235,9 @@ export const CanvasInstanceService = {
         formatTarget: input.formatTarget,
         status: "draft",
         canvasDocumentJson: {},
-        editableDocumentJson: { editableMetadata: { version: "0.9.0", createdAt: new Date().toISOString(), modifiedLayers: [] } },
+        editableDocumentJson: {
+          editableMetadata: { version: "0.9.0", createdAt: new Date().toISOString(), modifiedLayers: [], lastSavedAt: new Date().toISOString() },
+        },
         qaSnapshotJson: { originalScore: 82, originalStatus: "warning", originalViolations: [] },
         provenanceJson: {
           sourceTemplateFamilyId: templateFamilyId,
@@ -186,6 +249,26 @@ export const CanvasInstanceService = {
         updatedAt: new Date().toISOString(),
       };
       _mockInstances.push(newInstance);
+
+      // Create version 1 for mock
+      const v1: CanvasInstanceVersion = {
+        id: `cv_${Date.now()}`,
+        organizationId: input.organizationId,
+        canvasInstanceId: newInstance.id,
+        brandId: input.brandId,
+        brandDesignSystemId: input.brandDesignSystemId,
+        templateFamilyId,
+        versionNumber: 1,
+        versionLabel: "Generated baseline",
+        changeSummary: "Initial version from rendered template family",
+        editableDocumentJson: newInstance.editableDocumentJson,
+        qaSnapshotJson: newInstance.qaSnapshotJson,
+        modifiedLayersJson: [],
+        provenanceJson: newInstance.provenanceJson,
+        createdAt: new Date().toISOString(),
+      };
+      _mockVersions[newInstance.id] = [v1];
+
       return {
         data: {
           instanceId: newInstance.id,
@@ -262,7 +345,7 @@ export const CanvasInstanceService = {
   async updateCanvasInstance(
     id: string,
     input: CanvasInstanceUpdateInput
-  ): Promise<ApiResult<CanvasTemplateInstance>> {
+  ): Promise<ApiResult<CanvasInstanceUpdateResult>> {
     if (USE_MOCK) {
       await initMockData();
       await simulateNetworkDelay(400);
@@ -273,11 +356,37 @@ export const CanvasInstanceService = {
         ...input,
         updatedAt: new Date().toISOString(),
       };
-      return { data: _mockInstances[idx], error: null };
+      const instance = _mockInstances[idx];
+
+      let versionId: string | undefined;
+      if (input.saveVersion) {
+        const versions = _mockVersions[id] || [];
+        const nextVersion = versions.length > 0 ? Math.max(...versions.map((v) => v.versionNumber)) + 1 : 1;
+        const newVersion: CanvasInstanceVersion = {
+          id: `cv_${Date.now()}`,
+          organizationId: instance.organizationId,
+          canvasInstanceId: id,
+          brandId: instance.brandId,
+          brandDesignSystemId: instance.brandDesignSystemId,
+          templateFamilyId: instance.templateFamilyId,
+          versionNumber: nextVersion,
+          versionLabel: input.versionLabel,
+          changeSummary: input.changeSummary,
+          editableDocumentJson: instance.editableDocumentJson,
+          qaSnapshotJson: instance.qaSnapshotJson,
+          modifiedLayersJson: (instance.editableDocumentJson?.editableMetadata as Record<string, unknown>)?.modifiedLayers as string[] || [],
+          provenanceJson: instance.provenanceJson,
+          createdAt: new Date().toISOString(),
+        };
+        _mockVersions[id] = [...versions, newVersion];
+        versionId = newVersion.id;
+      }
+
+      return { data: { instance, versionId }, error: null };
     }
 
     try {
-      const result = await apiFetch<ApiResult<CanvasTemplateInstance>>(
+      const result = await apiFetch<ApiResult<CanvasInstanceUpdateResult>>(
         `/v1/art-direction/canvas-instances/${encodeURIComponent(id)}`,
         { method: "PATCH", body: input }
       );
@@ -412,15 +521,155 @@ export const CanvasInstanceService = {
       return { data: null, error: safeError(err) };
     }
   },
+
+  // ─── Version History ──────────────────────────────────────────
+
+  async listVersions(instanceId: string): Promise<ApiListResult<CanvasInstanceVersion>> {
+    if (USE_MOCK) {
+      await initMockData();
+      await simulateNetworkDelay(300);
+      const versions = _mockVersions[instanceId] || [];
+      return { data: versions, error: null };
+    }
+
+    try {
+      const result = await apiFetch<ApiListResult<CanvasInstanceVersion>>(
+        `/v1/art-direction/canvas-instances/${encodeURIComponent(instanceId)}/versions`
+      );
+      return result;
+    } catch (err) {
+      return { data: [], error: safeError(err) };
+    }
+  },
+
+  async getVersion(instanceId: string, versionId: string): Promise<ApiResult<CanvasInstanceVersion>> {
+    if (USE_MOCK) {
+      await initMockData();
+      await simulateNetworkDelay(200);
+      const versions = _mockVersions[instanceId] || [];
+      const version = versions.find((v) => v.id === versionId);
+      return { data: version || null, error: version ? null : "Version not found" };
+    }
+
+    try {
+      const result = await apiFetch<ApiResult<CanvasInstanceVersion>>(
+        `/v1/art-direction/canvas-instances/${encodeURIComponent(instanceId)}/versions/${encodeURIComponent(versionId)}`
+      );
+      return result;
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
+
+  async restoreVersion(instanceId: string, versionId: string): Promise<ApiResult<{ instance: CanvasTemplateInstance; versionId: string }>> {
+    if (USE_MOCK) {
+      await initMockData();
+      await simulateNetworkDelay(600);
+      const versions = _mockVersions[instanceId] || [];
+      const version = versions.find((v) => v.id === versionId);
+      if (!version) return { data: null, error: "Version not found" };
+
+      const idx = _mockInstances.findIndex((i) => i.id === instanceId);
+      if (idx === -1) return { data: null, error: "Instance not found" };
+
+      // Restore editable document
+      _mockInstances[idx] = {
+        ..._mockInstances[idx],
+        editableDocumentJson: version.editableDocumentJson,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Create restore version
+      const nextVersion = Math.max(...versions.map((v) => v.versionNumber)) + 1;
+      const restoredVersion: CanvasInstanceVersion = {
+        id: `cv_${Date.now()}`,
+        organizationId: version.organizationId,
+        canvasInstanceId: instanceId,
+        brandId: version.brandId,
+        brandDesignSystemId: version.brandDesignSystemId,
+        templateFamilyId: version.templateFamilyId,
+        versionNumber: nextVersion,
+        versionLabel: `Restored from v${version.versionNumber}`,
+        changeSummary: `Restored from version ${version.versionNumber} (id: ${versionId}). Later versions remain intact.`,
+        editableDocumentJson: version.editableDocumentJson,
+        qaSnapshotJson: version.qaSnapshotJson,
+        modifiedLayersJson: version.modifiedLayersJson,
+        provenanceJson: {
+          ...version.provenanceJson,
+          restoredFromVersionId: versionId,
+          restoredFromVersionNumber: version.versionNumber,
+          restoredAt: new Date().toISOString(),
+        },
+        createdAt: new Date().toISOString(),
+      };
+      _mockVersions[instanceId] = [...versions, restoredVersion];
+
+      return { data: { instance: _mockInstances[idx], versionId: restoredVersion.id }, error: null };
+    }
+
+    try {
+      const result = await apiFetch<ApiResult<{ instance: CanvasTemplateInstance; versionId: string }>>(
+        `/v1/art-direction/canvas-instances/${encodeURIComponent(instanceId)}/versions/${encodeURIComponent(versionId)}/restore`,
+        { method: "POST" }
+      );
+      return result;
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
+
+  async compareVersions(instanceId: string, fromVersionId: string, toVersionId: string): Promise<ApiResult<VersionComparisonResult>> {
+    if (USE_MOCK) {
+      await initMockData();
+      await simulateNetworkDelay(500);
+      const versions = _mockVersions[instanceId] || [];
+      const fromVersion = versions.find((v) => v.id === fromVersionId);
+      const toVersion = versions.find((v) => v.id === toVersionId);
+      if (!fromVersion || !toVersion) return { data: null, error: "One or both versions not found" };
+
+      return {
+        data: {
+          addedLayers: [],
+          removedLayers: [],
+          modifiedLayers: [],
+          textChanges: [],
+          positionChanges: [],
+          styleChanges: [],
+          visibilityChanges: [],
+          qaScoreDelta: 0,
+          qaScoreBefore: 82,
+          qaScoreAfter: 82,
+          summary: "No changes between these versions.",
+        },
+        error: null,
+      };
+    }
+
+    try {
+      const result = await apiFetch<ApiResult<VersionComparisonResult>>(
+        `/v1/art-direction/canvas-instances/${encodeURIComponent(instanceId)}/versions/compare`,
+        {
+          method: "POST",
+          body: { fromVersionId, toVersionId },
+        }
+      );
+      return result;
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
 };
 
 export type {
   CanvasTemplateInstance,
+  CanvasInstanceVersion,
   CreateCanvasInstanceInput,
   CreateCanvasInstanceResult,
   CanvasInstanceUpdateInput,
+  CanvasInstanceUpdateResult,
   CanvasInstanceDuplicateResult,
   CanvasInstanceArchiveResult,
   CanvasInstanceQaResult,
+  VersionComparisonResult,
   CanvasInstanceListFilters,
 };

@@ -218,8 +218,10 @@ export default function CanvasInstancesPage() {
               const editableDoc = instance.editableDocumentJson as Record<string, unknown>;
               const editableMeta = editableDoc?.editableMetadata as Record<string, unknown> | undefined;
               const modifiedLayers = (editableMeta?.modifiedLayers as string[]) || [];
+              const lastSavedAt = editableMeta?.lastSavedAt as string | undefined;
               const provenance = instance.provenanceJson as Record<string, unknown>;
               const qaSnapshot = instance.qaSnapshotJson as Record<string, unknown>;
+              const isUnsaved = modifiedLayers.length > 0 && !lastSavedAt;
 
               return (
                 <div key={instance.id} className="bg-white rounded-lg border border-[#eceae6] p-5 hover:border-[#c45d3a]/30 transition-all">
@@ -243,6 +245,12 @@ export default function CanvasInstancesPage() {
                             Unmodified
                           </span>
                         )}
+                        {isUnsaved && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-inter font-medium bg-red-50 text-red-700">
+                            <i className="ri-error-warning-line text-[9px]" />
+                            Unsaved
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-3 text-xs text-[#7a7068] font-inter mt-1.5">
                         <span className="inline-flex items-center gap-1"><i className="ri-layout-line text-[11px]" />{instance.surface}</span>
@@ -251,6 +259,12 @@ export default function CanvasInstancesPage() {
                           <span className={`inline-flex items-center gap-1 ${Number(qaSnapshot.originalScore) >= 80 ? "text-emerald-600" : Number(qaSnapshot.originalScore) >= 60 ? "text-amber-600" : "text-red-500"}`}>
                             <i className="ri-shield-check-line text-[11px]" />
                             QA {qaSnapshot.originalScore}/100
+                          </span>
+                        )}
+                        {lastSavedAt && (
+                          <span className="inline-flex items-center gap-1">
+                            <i className="ri-save-line text-[11px]" />
+                            Saved {new Date(lastSavedAt).toLocaleDateString()}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1"><i className="ri-calendar-line text-[11px]" />{new Date(instance.createdAt).toLocaleDateString()}</span>

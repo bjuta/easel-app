@@ -105,6 +105,8 @@ export type Wave1Repositories = {
   canvasQaRuns: Repo<BasicEntity>;
   // Canvas Template Instances
   canvasTemplateInstances: Repo<BasicEntity>;
+  // Canvas Instance Versions
+  canvasInstanceVersions: Repo<BasicEntity>;
 };
 
 let cached: Wave1Repositories | null = null;
@@ -216,6 +218,8 @@ export async function getWave1Repositories(): Promise<Wave1Repositories> {
     canvasQaRuns: await createRepository<BasicEntity>('studio_canvas_qa_runs', new Map()),
     // Canvas Template Instances
     canvasTemplateInstances: await createRepository<BasicEntity>('studio_canvas_template_instances', new Map()),
+    // Canvas Instance Versions
+    canvasInstanceVersions: await createRepository<BasicEntity>('studio_canvas_instance_versions', new Map()),
   };
 
   cached = repos;

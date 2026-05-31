@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { CanvasInstanceService } from "@/lib/easel-api";
-import type { CanvasTemplateInstance, CanvasInstanceQaResult } from "@/lib/easel-api/canvasInstances";
+import type { CanvasTemplateInstance, CanvasInstanceQaResult, CanvasInstanceVersion, VersionComparisonResult } from "@/lib/easel-api/canvasInstances";
 import CanvasBlueprintPreview from "@/components/feature/CanvasBlueprintPreview";
 import CanvasQAPanel from "@/components/feature/CanvasQAPanel";
 import type { CanvasDocument, CanvasDocumentLayer, QaViolation } from "@/lib/easel-api/artDirection";
@@ -9,17 +9,9 @@ import type { CanvasDocument, CanvasDocumentLayer, QaViolation } from "@/lib/eas
 // ═══════════════════════════════════════════════════════════════
 // Canvas Instance Editor — /studio/editor/instance/:id
 // Loads an existing canvas instance and provides editing.
+// v1.0 — Version history, save modal, unsaved guard, compare, restore.
 // Never mutates the source template family.
 // ═══════════════════════════════════════════════════════════════
-
-type LayerOverride = {
-  content?: Record<string, unknown>;
-  position?: { x?: number; y?: number };
-  dimensions?: { width?: number; height?: number };
-  styles?: Record<string, unknown>;
-  visible?: boolean;
-  locked?: boolean;
-};
 
 function InstanceEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +30,28 @@ function InstanceEditorPage() {
   const [qaError, setQaError] = useState<string | null>(null);
   const [showQaPanel, setShowQaPanel] = useState(false);
 
+  // Version history state
+  const [versions, setVersions] = useState<CanvasInstanceVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [selectedVersionIds, setSelectedVersionIds] = useState<[string, string] | null>(null);
+  const [compareResult, setCompareResult] = useState<VersionComparisonResult | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [restoreModalOpen, setRestoreModalOpen] = useState(false);
+  const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null);
+  const [restoreLoading, setRestoreLoading] = useState(false);
+
+  // Save modal state
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveVersionLabel, setSaveVersionLabel] = useState("");
+  const [saveChangeSummary, setSaveChangeSummary] = useState("");
+  const [saveVersionEnabled, setSaveVersionEnabled] = useState(true);
+  const [includeQaSnapshot, setIncludeQaSnapshot] = useState(true);
+
+  // Unsaved changes guard
+  const [unsavedChanges, setUnsavedChanges] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
+
   // Layer state
   const [editableLayers, setEditableLayers] = useState<Record<string, unknown>[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -45,7 +59,7 @@ function InstanceEditorPage() {
   const [renderMode, setRenderMode] = useState<"wireframe" | "styled_preview">("styled_preview");
 
   // Active panel
-  const [activePanel, setActivePanel] = useState<"layers" | "qa">("layers");
+  const [activePanel, setActivePanel] = useState<"layers" | "qa" | "versions" | "provenance">("layers");
 
   function showToast(type: "success" | "error", message: string) {
     setToast({ type, message });
@@ -60,6 +74,18 @@ function InstanceEditorPage() {
     }
     loadInstance(id);
   }, [id]);
+
+  // Unsaved changes browser guard
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (unsavedChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [unsavedChanges]);
 
   async function loadInstance(instanceId: string) {
     setLoading(true);
@@ -82,16 +108,33 @@ function InstanceEditorPage() {
     const layers = (editableDoc?.layers as Record<string, unknown>[]) || [];
     setEditableLayers(layers);
     setLoading(false);
+    loadVersions(instanceId);
+  }
+
+  async function loadVersions(instanceId: string) {
+    setVersionsLoading(true);
+    const { data, error } = await CanvasInstanceService.listVersions(instanceId);
+    if (!error && data) {
+      setVersions(data);
+    }
+    setVersionsLoading(false);
   }
 
   const modifiedLayerIds = editableLayers
     .filter((l) => l.userModified)
     .map((l) => String(l.id));
 
+  useEffect(() => {
+    setUnsavedChanges(modifiedLayerIds.length > 0);
+  }, [modifiedLayerIds.length]);
+
   const originalDoc = instance?.canvasDocumentJson as Record<string, unknown> | undefined;
   const editableDoc = instance?.editableDocumentJson as Record<string, unknown> | undefined;
   const provenance = instance?.provenanceJson as Record<string, unknown> | undefined;
   const qaSnapshot = instance?.qaSnapshotJson as Record<string, unknown> | undefined;
+  const editableMeta = editableDoc?.editableMetadata as Record<string, unknown> | undefined;
+  const lastSavedAt = editableMeta?.lastSavedAt as string | undefined;
+  const currentVersionNumber = versions.length > 0 ? versions[versions.length - 1].versionNumber : 0;
 
   const canvasForDisplay: CanvasDocument = {
     id: String(originalDoc?.id || ""),
@@ -172,10 +215,19 @@ function InstanceEditorPage() {
     showToast("success", "Instance reset to generated baseline.");
   }, [originalDoc]);
 
-  async function handleSave() {
+  function openSaveModal() {
+    setSaveVersionLabel("");
+    setSaveChangeSummary("");
+    setSaveVersionEnabled(true);
+    setIncludeQaSnapshot(true);
+    setSaveModalOpen(true);
+  }
+
+  async function handleSaveWithVersion() {
     if (!id || !instance) return;
     setSaving(true);
     setSaveError(null);
+    setSaveModalOpen(false);
 
     const updatedEditableDoc = {
       ...editableDoc,
@@ -188,16 +240,30 @@ function InstanceEditorPage() {
       },
     };
 
+    const qaSnap = includeQaSnapshot && qaResults
+      ? {
+          originalScore: qaResults.score,
+          originalStatus: qaResults.status,
+          originalViolations: qaResults.violations,
+          runAt: new Date().toISOString(),
+        }
+      : undefined;
+
     const result = await CanvasInstanceService.updateCanvasInstance(id, {
       editableDocumentJson: updatedEditableDoc,
+      ...(qaSnap ? { qaSnapshotJson: qaSnap } : {}),
+      saveVersion: saveVersionEnabled,
+      versionLabel: saveVersionLabel || undefined,
+      changeSummary: saveChangeSummary || undefined,
     });
 
     setSaving(false);
     if (result.error) {
       setSaveError(result.error);
     } else {
-      if (result.data) setInstance(result.data);
-      showToast("success", "Instance saved.");
+      if (result.data?.instance) setInstance(result.data.instance);
+      showToast("success", result.data?.versionId ? `Saved as version ${currentVersionNumber + 1}` : "Instance saved.");
+      loadVersions(id);
     }
   }
 
@@ -215,6 +281,61 @@ function InstanceEditorPage() {
       setShowQaPanel(true);
     }
   }
+
+  async function handleCompareVersions() {
+    if (!id || !selectedVersionIds) return;
+    setCompareLoading(true);
+    const result = await CanvasInstanceService.compareVersions(id, selectedVersionIds[0], selectedVersionIds[1]);
+    setCompareLoading(false);
+    if (result.error) {
+      showToast("error", result.error);
+    } else if (result.data) {
+      setCompareResult(result.data);
+    }
+  }
+
+  async function handleRestoreVersion() {
+    if (!id || !restoreVersionId) return;
+    setRestoreLoading(true);
+    const result = await CanvasInstanceService.restoreVersion(id, restoreVersionId);
+    setRestoreLoading(false);
+    setRestoreModalOpen(false);
+    setRestoreVersionId(null);
+    if (result.error) {
+      showToast("error", result.error);
+    } else if (result.data) {
+      showToast("success", `Restored from version. Reloading instance…`);
+      loadInstance(id);
+    }
+  }
+
+  // Navigation guard
+  const handleNavClick = useCallback((path: string) => {
+    if (unsavedChanges) {
+      setPendingNav(path);
+      setLeaveConfirmOpen(true);
+      return false;
+    }
+    navigate(path);
+    return true;
+  }, [unsavedChanges, navigate]);
+
+  const handleDiscardAndLeave = useCallback(() => {
+    setLeaveConfirmOpen(false);
+    if (pendingNav) {
+      navigate(pendingNav);
+      setPendingNav(null);
+    }
+  }, [pendingNav, navigate]);
+
+  const handleSaveAndLeave = useCallback(async () => {
+    setLeaveConfirmOpen(false);
+    await handleSaveWithVersion();
+    if (pendingNav) {
+      navigate(pendingNav);
+      setPendingNav(null);
+    }
+  }, [pendingNav, navigate, handleSaveWithVersion]);
 
   // Map QA results violations to the format expected by CanvasQAPanel
   const qaViolations = (qaResults?.violations || []) as unknown as QaViolation[];
@@ -265,13 +386,147 @@ function InstanceEditorPage() {
         </div>
       )}
 
+      {/* Save Modal */}
+      {saveModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setSaveModalOpen(false)} />
+          <div className="relative bg-white rounded-xl border border-[#eceae6] w-full max-w-md mx-4 overflow-hidden">
+            <div className="p-5 border-b border-[#eceae6]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#c45d3a] shrink-0">
+                  <i className="ri-save-line text-white text-base" />
+                </div>
+                <h2 className="font-garamond text-xl font-semibold text-[#2a1810]">Save Draft</h2>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-1.5 block">Change summary</label>
+                <textarea
+                  value={saveChangeSummary}
+                  onChange={(e) => setSaveChangeSummary(e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  className="w-full px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter text-[#2a1810] focus:outline-none focus:border-[#c45d3a] resize-none"
+                  placeholder="Briefly describe what changed (e.g., 'Moved CTA to bottom right')"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-1.5 block">Version label (optional)</label>
+                <input
+                  type="text"
+                  value={saveVersionLabel}
+                  onChange={(e) => setSaveVersionLabel(e.target.value)}
+                  maxLength={50}
+                  className="w-full px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter text-[#2a1810] focus:outline-none focus:border-[#c45d3a]"
+                  placeholder="e.g., 'Final headline draft'"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="saveVersion"
+                  type="checkbox"
+                  checked={saveVersionEnabled}
+                  onChange={(e) => setSaveVersionEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded border-[#eceae6] text-[#c45d3a] focus:ring-[#c45d3a]"
+                />
+                <label htmlFor="saveVersion" className="text-xs font-inter text-[#2a1810] cursor-pointer">Save as new version</label>
+              </div>
+              {qaResults && (
+                <div className="flex items-center gap-2">
+                  <input
+                    id="includeQa"
+                    type="checkbox"
+                    checked={includeQaSnapshot}
+                    onChange={(e) => setIncludeQaSnapshot(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#eceae6] text-[#c45d3a] focus:ring-[#c45d3a]"
+                  />
+                  <label htmlFor="includeQa" className="text-xs font-inter text-[#2a1810] cursor-pointer">Include latest QA snapshot</label>
+                </div>
+              )}
+              {modifiedLayerIds.length > 0 && (
+                <div className="p-2 rounded-lg bg-amber-50 border border-amber-200">
+                  <p className="text-[10px] text-amber-700 font-inter">{modifiedLayerIds.length} layer{modifiedLayerIds.length > 1 ? "s" : ""} modified: {modifiedLayerIds.join(", ")}</p>
+                </div>
+              )}
+            </div>
+            <div className="p-5 border-t border-[#eceae6] flex items-center justify-end gap-2">
+              <button onClick={() => setSaveModalOpen(false)} className="px-4 py-2 rounded-lg border border-[#eceae6] text-sm font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap cursor-pointer">Cancel</button>
+              <button
+                onClick={handleSaveWithVersion}
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2 text-white bg-[#2a1810] hover:bg-[#1e1814] rounded-lg text-sm font-inter font-medium transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                {saving ? <i className="ri-loader-4-line animate-spin text-sm" /> : <i className="ri-save-line text-sm" />}
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Confirmation Modal */}
+      {leaveConfirmOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" />
+          <div className="relative bg-white rounded-xl border border-[#eceae6] w-full max-w-sm mx-4 overflow-hidden">
+            <div className="p-5 border-b border-[#eceae6]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 flex items-center justify-center rounded-lg bg-amber-50 border border-amber-200 shrink-0">
+                  <i className="ri-alert-line text-amber-600 text-base" />
+                </div>
+                <h2 className="font-garamond text-xl font-semibold text-[#2a1810]">Unsaved Changes</h2>
+              </div>
+            </div>
+            <div className="p-5">
+              <p className="text-sm font-inter text-[#7a7068]">You have unsaved changes. Save before leaving, or discard them.</p>
+            </div>
+            <div className="p-5 border-t border-[#eceae6] flex items-center justify-end gap-2">
+              <button onClick={() => setLeaveConfirmOpen(false)} className="px-4 py-2 rounded-lg border border-[#eceae6] text-sm font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap cursor-pointer">Stay</button>
+              <button onClick={handleDiscardAndLeave} className="px-4 py-2 rounded-lg border border-[#eceae6] text-sm font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap cursor-pointer">Discard</button>
+              <button onClick={handleSaveAndLeave} className="inline-flex items-center gap-2 px-5 py-2 text-white bg-[#2a1810] hover:bg-[#1e1814] rounded-lg text-sm font-inter font-medium transition-colors whitespace-nowrap cursor-pointer">
+                <i className="ri-save-line text-sm" />
+                Save & Leave
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Restore Confirm Modal */}
+      {restoreModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setRestoreModalOpen(false)} />
+          <div className="relative bg-white rounded-xl border border-[#eceae6] w-full max-w-sm mx-4 overflow-hidden">
+            <div className="p-5 border-b border-[#eceae6]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#c45d3a]/10 border border-[#c45d3a]/20 shrink-0">
+                  <i className="ri-time-line text-[#c45d3a] text-base" />
+                </div>
+                <h2 className="font-garamond text-xl font-semibold text-[#2a1810]">Restore Version</h2>
+              </div>
+            </div>
+            <div className="p-5">
+              <p className="text-sm font-inter text-[#7a7068]">Restoring this version will create a new current version. It will not delete later versions.</p>
+            </div>
+            <div className="p-5 border-t border-[#eceae6] flex items-center justify-end gap-2">
+              <button onClick={() => setRestoreModalOpen(false)} className="px-4 py-2 rounded-lg border border-[#eceae6] text-sm font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap cursor-pointer">Cancel</button>
+              <button onClick={handleRestoreVersion} disabled={restoreLoading} className="inline-flex items-center gap-2 px-5 py-2 text-white bg-[#c45d3a] hover:bg-[#b0512f] rounded-lg text-sm font-inter font-medium transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer">
+                {restoreLoading ? <i className="ri-loader-4-line animate-spin text-sm" /> : <i className="ri-restart-line text-sm" />}
+                Restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Bar */}
       <header className="h-12 shrink-0 flex items-center gap-3 px-4 border-b border-[#eceae6] bg-white">
         {/* Breadcrumbs */}
         <div className="flex items-center gap-1.5 text-xs text-[#7a7068] font-inter min-w-0">
-          <Link to="/studio/art-direction" className="hover:text-[#2a1810] transition-colors whitespace-nowrap">Art Direction</Link>
+          <button onClick={() => handleNavClick("/studio/art-direction")} className="hover:text-[#2a1810] transition-colors whitespace-nowrap cursor-pointer text-left">Art Direction</button>
           <i className="ri-arrow-right-s-line text-[11px] shrink-0" />
-          <Link to="/studio/art-direction/canvas-instances" className="hover:text-[#2a1810] transition-colors whitespace-nowrap">Canvas Instances</Link>
+          <button onClick={() => handleNavClick("/studio/art-direction/canvas-instances")} className="hover:text-[#2a1810] transition-colors whitespace-nowrap cursor-pointer text-left">Canvas Instances</button>
           <i className="ri-arrow-right-s-line text-[11px] shrink-0" />
           <span className="text-[#2a1810] font-semibold truncate max-w-[200px]">{instance.name}</span>
           <i className="ri-arrow-right-s-line text-[11px] shrink-0" />
@@ -282,6 +537,13 @@ function InstanceEditorPage() {
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#c45d3a]/10 border border-[#c45d3a]/20 shrink-0">
           <i className="ri-compass-3-line text-[#c45d3a] text-xs" />
           <span className="text-[10px] font-inter font-semibold text-[#c45d3a]">Art Direction</span>
+        </div>
+
+        {/* Version badge */}
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#faf9f7] border border-[#eceae6] shrink-0">
+          <i className="ri-stack-line text-[#7a7068] text-xs" />
+          <span className="text-[10px] font-inter text-[#7a7068]">v{currentVersionNumber}</span>
+          {lastSavedAt && <span className="text-[10px] text-[#7a7068] font-inter">· {new Date(lastSavedAt).toLocaleTimeString()}</span>}
         </div>
 
         {/* QA score */}
@@ -303,6 +565,7 @@ function InstanceEditorPage() {
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-inter font-semibold shrink-0">
             <i className="ri-edit-line text-xs" />
             {modifiedLayerIds.length} modified
+            {unsavedChanges && <span className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />}
           </div>
         )}
 
@@ -335,7 +598,7 @@ function InstanceEditorPage() {
           </button>
 
           <button
-            onClick={handleSave}
+            onClick={openSaveModal}
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#2a1810] text-white rounded-lg text-xs font-inter font-semibold hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
@@ -347,7 +610,7 @@ function InstanceEditorPage() {
 
       {/* Main */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Panel: Layer inspector */}
+        {/* Left Panel */}
         <aside className="w-64 shrink-0 bg-white border-r border-[#eceae6] overflow-y-auto flex flex-col">
           {/* Instance info */}
           <div className="p-3 border-b border-[#eceae6]">
@@ -360,18 +623,15 @@ function InstanceEditorPage() {
 
           {/* Tabs */}
           <div className="flex gap-1 p-2 border-b border-[#eceae6]">
-            <button
-              onClick={() => setActivePanel("layers")}
-              className={`flex-1 py-1.5 rounded text-[10px] font-inter font-medium transition-colors cursor-pointer ${activePanel === "layers" ? "bg-[#2a1810] text-white" : "text-[#7a7068] hover:text-[#2a1810]"}`}
-            >
-              Layers
-            </button>
-            <button
-              onClick={() => setActivePanel("qa")}
-              className={`flex-1 py-1.5 rounded text-[10px] font-inter font-medium transition-colors cursor-pointer ${activePanel === "qa" ? "bg-[#2a1810] text-white" : "text-[#7a7068] hover:text-[#2a1810]"}`}
-            >
-              QA {qaResults ? `(${qaResults.score})` : ""}
-            </button>
+            {(["layers", "qa", "versions", "provenance"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActivePanel(tab)}
+                className={`flex-1 py-1.5 rounded text-[10px] font-inter font-medium transition-colors cursor-pointer whitespace-nowrap ${activePanel === tab ? "bg-[#2a1810] text-white" : "text-[#7a7068] hover:text-[#2a1810]"}`}
+              >
+                {tab === "layers" ? "Layers" : tab === "qa" ? "QA" : tab === "versions" ? "Versions" : "Provenance"}
+              </button>
+            ))}
           </div>
 
           <div className="flex-1 overflow-y-auto p-2">
@@ -395,6 +655,39 @@ function InstanceEditorPage() {
                 originalScore={Number(qaSnapshot?.originalScore ?? 0)}
                 onRunQa={handleRunQa}
                 onLayerHighlight={setHighlightedLayerId}
+              />
+            )}
+            {activePanel === "versions" && (
+              <VersionHistoryPanel
+                versions={versions}
+                loading={versionsLoading}
+                currentVersionNumber={currentVersionNumber}
+                instanceId={instance.id}
+                onCompare={(v1, v2) => {
+                  setSelectedVersionIds([v1, v2]);
+                  setCompareResult(null);
+                }}
+                onRestore={(vid) => {
+                  setRestoreVersionId(vid);
+                  setRestoreModalOpen(true);
+                }}
+                compareResult={compareResult}
+                compareLoading={compareLoading}
+                onRunCompare={handleCompareVersions}
+                selectedVersionIds={selectedVersionIds}
+                onClearCompare={() => {
+                  setSelectedVersionIds(null);
+                  setCompareResult(null);
+                }}
+              />
+            )}
+            {activePanel === "provenance" && (
+              <ProvenancePanel
+                instance={instance}
+                provenance={provenance}
+                qaSnapshot={qaSnapshot}
+                currentVersionNumber={currentVersionNumber}
+                versions={versions}
               />
             )}
           </div>
@@ -535,7 +828,6 @@ function LayerPanel({
               {layer.required && (
                 <span className="text-[8px] text-red-500 font-inter shrink-0">req</span>
               )}
-              {/* Visibility toggle */}
               <button
                 onClick={(e) => { e.stopPropagation(); onToggleVisibility(layerId); }}
                 className="w-4 h-4 flex items-center justify-center text-[#7a7068] hover:text-[#2a1810] transition-colors cursor-pointer"
@@ -543,7 +835,6 @@ function LayerPanel({
               >
                 <i className={`${isHidden ? "ri-eye-off-line" : "ri-eye-line"} text-[10px]`} />
               </button>
-              {/* Lock toggle */}
               <button
                 onClick={(e) => { e.stopPropagation(); onToggleLock(layerId); }}
                 className="w-4 h-4 flex items-center justify-center text-[#7a7068] hover:text-[#2a1810] transition-colors cursor-pointer"
@@ -552,8 +843,6 @@ function LayerPanel({
                 <i className={`${isLocked ? "ri-lock-line" : "ri-lock-unlock-line"} text-[10px]`} />
               </button>
             </div>
-
-            {/* Modified from system indicator */}
             {isModified && isSelected && (
               <div className="px-2 pb-1.5 flex items-center justify-between gap-1">
                 <span className="text-[9px] text-amber-600 font-inter">Modified from system</span>
@@ -619,7 +908,6 @@ function LayerEditDetail({
         </div>
       )}
 
-      {/* Position and dimensions */}
       <div>
         <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Position</h4>
         <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-[#7a7068]">
@@ -648,7 +936,6 @@ function LayerEditDetail({
         </div>
       </div>
 
-      {/* Token bindings */}
       {layer.tokenBindings && Object.keys(layer.tokenBindings as Record<string, unknown>).length > 0 && (
         <div>
           <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Token Bindings</h4>
@@ -660,7 +947,6 @@ function LayerEditDetail({
         </div>
       )}
 
-      {/* Compare with original */}
       {isModified && originalLayer && (
         <div>
           <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">vs. Generated Baseline</h4>
@@ -738,7 +1024,6 @@ function QaPanelSidebar({
 
       {qaResults && !qaRunning && (
         <div className="space-y-3">
-          {/* Score */}
           <div className={`p-3 rounded-lg border ${qaResults.score >= 80 ? "bg-emerald-50 border-emerald-200" : qaResults.score >= 60 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
             <div className="flex items-center justify-between mb-1">
               <span className="text-[10px] font-inter font-semibold text-[#2a1810]">QA Score</span>
@@ -760,7 +1045,6 @@ function QaPanelSidebar({
             )}
           </div>
 
-          {/* Violations */}
           {qaResults.violations.length > 0 && (
             <div>
               <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-1.5">Violations ({qaResults.violations.length})</h4>
@@ -793,6 +1077,229 @@ function QaPanelSidebar({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── Version History Panel ─────────────────────────────────────
+
+function VersionHistoryPanel({
+  versions,
+  loading,
+  currentVersionNumber,
+  instanceId,
+  onCompare,
+  onRestore,
+  compareResult,
+  compareLoading,
+  onRunCompare,
+  selectedVersionIds,
+  onClearCompare,
+}: {
+  versions: CanvasInstanceVersion[];
+  loading: boolean;
+  currentVersionNumber: number;
+  instanceId: string;
+  onCompare: (v1: string, v2: string) => void;
+  onRestore: (versionId: string) => void;
+  compareResult: VersionComparisonResult | null;
+  compareLoading: boolean;
+  onRunCompare: () => void;
+  selectedVersionIds: [string, string] | null;
+  onClearCompare: () => void;
+}) {
+  if (loading) {
+    return (
+      <div className="text-center py-6">
+        <i className="ri-loader-4-line text-[#c45d3a] text-xl animate-spin block mx-auto mb-2" />
+        <p className="text-xs text-[#7a7068] font-inter">Loading versions…</p>
+      </div>
+    );
+  }
+
+  if (versions.length === 0) {
+    return (
+      <div className="text-center py-6">
+        <div className="w-10 h-10 flex items-center justify-center rounded-full bg-[#faf9f7] border border-[#eceae6] mx-auto mb-2">
+          <i className="ri-stack-line text-[#7a7068] text-lg" />
+        </div>
+        <p className="text-xs text-[#7a7068] font-inter">No versions yet. Save the instance to create the first version.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Compare controls */}
+      <div className="p-2 rounded-lg border border-[#eceae6] bg-[#faf9f7]">
+        <p className="text-[10px] font-inter font-semibold text-[#2a1810] mb-2">Compare versions</p>
+        {selectedVersionIds ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-[10px] font-inter text-[#7a7068]">
+              <span className="px-1.5 py-0.5 rounded bg-[#c45d3a]/10 text-[#c45d3a] font-mono">v{versions.find((v) => v.id === selectedVersionIds[0])?.versionNumber}</span>
+              <i className="ri-arrow-right-line text-xs" />
+              <span className="px-1.5 py-0.5 rounded bg-[#c45d3a]/10 text-[#c45d3a] font-mono">v{versions.find((v) => v.id === selectedVersionIds[1])?.versionNumber}</span>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={onRunCompare} disabled={compareLoading} className="flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 bg-[#2a1810] text-white rounded text-[10px] font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50">
+                {compareLoading ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-git-pull-request-line text-xs" />}
+                Compare
+              </button>
+              <button onClick={onClearCompare} className="px-2 py-1.5 rounded border border-[#eceae6] text-[10px] font-inter text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors cursor-pointer">
+                <i className="ri-close-line text-xs" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[10px] text-[#7a7068] font-inter">Select two versions below to compare.</p>
+        )}
+      </div>
+
+      {/* Compare result */}
+      {compareResult && (
+        <div className="p-2 rounded-lg border border-[#eceae6] bg-white space-y-2">
+          <p className="text-[10px] font-inter font-semibold text-[#2a1810]">Comparison</p>
+          <p className="text-[10px] text-[#7a7068] font-inter">{compareResult.summary}</p>
+          <div className="grid grid-cols-2 gap-1 text-[9px] font-inter">
+            {compareResult.addedLayers.length > 0 && <div className="text-emerald-600">+{compareResult.addedLayers.length} added</div>}
+            {compareResult.removedLayers.length > 0 && <div className="text-red-600">-{compareResult.removedLayers.length} removed</div>}
+            {compareResult.modifiedLayers.length > 0 && <div className="text-amber-600">~{compareResult.modifiedLayers.length} modified</div>}
+            {compareResult.textChanges.length > 0 && <div className="text-blue-600">{compareResult.textChanges.length} text</div>}
+            {compareResult.positionChanges.length > 0 && <div className="text-purple-600">{compareResult.positionChanges.length} position</div>}
+            {compareResult.visibilityChanges.length > 0 && <div className="text-gray-600">{compareResult.visibilityChanges.length} visibility</div>}
+          </div>
+          {compareResult.qaScoreDelta !== undefined && (
+            <div className={`text-[10px] font-inter font-semibold ${compareResult.qaScoreDelta >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+              QA score delta: {compareResult.qaScoreDelta >= 0 ? "+" : ""}{compareResult.qaScoreDelta}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Version list */}
+      <div className="space-y-1.5">
+        {versions.map((version) => {
+          const isCurrent = version.versionNumber === currentVersionNumber;
+          const qaScore = (version.qaSnapshotJson as Record<string, unknown>)?.originalScore as number | undefined;
+          const modifiedCount = (version.modifiedLayersJson || []).length;
+          const isSelected = selectedVersionIds && (selectedVersionIds[0] === version.id || selectedVersionIds[1] === version.id);
+
+          return (
+            <div
+              key={version.id}
+              className={`rounded-lg border p-2 transition-all ${isSelected ? "border-[#c45d3a]/30 bg-[#c45d3a]/5" : "border-[#eceae6] bg-white hover:border-[#c45d3a]/20"}`}
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-6 h-6 flex items-center justify-center rounded-full bg-[#faf9f7] text-[#2a1810] text-[10px] font-garamond font-semibold">{version.versionNumber}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] font-inter font-semibold text-[#2a1810] truncate">{version.versionLabel || `Version ${version.versionNumber}`}</p>
+                  <p className="text-[9px] text-[#7a7068] font-inter truncate">{version.changeSummary || "No description"}</p>
+                </div>
+                {isCurrent && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#c45d3a]/10 text-[#c45d3a] text-[9px] font-inter font-semibold shrink-0">Current</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-[9px] text-[#7a7068] font-inter mb-1.5">
+                {qaScore !== undefined && (
+                  <span className={`inline-flex items-center gap-1 ${qaScore >= 80 ? "text-emerald-600" : qaScore >= 60 ? "text-amber-600" : "text-red-500"}`}>
+                    <i className="ri-shield-check-line" /> QA {qaScore}
+                  </span>
+                )}
+                {modifiedCount > 0 && (
+                  <span className="inline-flex items-center gap-1 text-amber-600">
+                    <i className="ri-edit-line" /> {modifiedCount} modified
+                  </span>
+                )}
+                <span>{new Date(version.createdAt).toLocaleDateString()}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                {/* Compare selection */}
+                <button
+                  onClick={() => {
+                    if (!selectedVersionIds) {
+                      onCompare(version.id, version.id);
+                    } else if (selectedVersionIds[0] === version.id) {
+                      onClearCompare();
+                    } else if (selectedVersionIds[1] === version.id) {
+                      onCompare(selectedVersionIds[0], selectedVersionIds[0]);
+                    } else {
+                      onCompare(selectedVersionIds[0], version.id);
+                    }
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded border border-[#eceae6] text-[9px] font-inter text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors cursor-pointer"
+                >
+                  <i className="ri-git-pull-request-line text-[10px]" />
+                  {selectedVersionIds?.includes(version.id) ? "Selected" : "Compare"}
+                </button>
+                {!isCurrent && (
+                  <button
+                    onClick={() => onRestore(version.id)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#eceae6] text-[9px] font-inter text-[#7a7068] hover:text-[#c45d3a] hover:bg-[#c45d3a]/5 transition-colors cursor-pointer"
+                  >
+                    <i className="ri-restart-line text-[10px]" />
+                    Restore
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Provenance Panel ────────────────────────────────────────
+
+function ProvenancePanel({
+  instance,
+  provenance,
+  qaSnapshot,
+  currentVersionNumber,
+  versions,
+}: {
+  instance: CanvasTemplateInstance;
+  provenance: Record<string, unknown> | undefined;
+  qaSnapshot: Record<string, unknown> | undefined;
+  currentVersionNumber: number;
+  versions: CanvasInstanceVersion[];
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="p-3 rounded-lg border border-[#eceae6] bg-white">
+        <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Source</h4>
+        <div className="space-y-1.5 text-[10px] font-inter">
+          <div className="flex justify-between"><span className="text-[#7a7068]">Template Family</span><span className="font-mono text-[#c45d3a]">{String(provenance?.sourceTemplateFamilyKey || "—")}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">BDS</span><span className="font-mono text-[#c45d3a]">{String(provenance?.sourceBrandDesignSystemId || "—")}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Render Engine</span><span className="font-mono text-[#2a1810]">{String(provenance?.renderEngineVersion || "—")}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">QA Engine</span><span className="font-mono text-[#2a1810]">{String(provenance?.qaEngineVersion || "—")}</span></div>
+        </div>
+      </div>
+
+      <div className="p-3 rounded-lg border border-[#eceae6] bg-white">
+        <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Instance Identity</h4>
+        <div className="space-y-1.5 text-[10px] font-inter">
+          <div className="flex justify-between"><span className="text-[#7a7068]">Instance ID</span><span className="font-mono text-[#2a1810]">{instance.id}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Current Version</span><span className="font-mono text-[#2a1810]">v{currentVersionNumber}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Total Versions</span><span className="font-mono text-[#2a1810]">{versions.length}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Created</span><span className="text-[#2a1810]">{new Date(instance.createdAt).toLocaleString()}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Updated</span><span className="text-[#2a1810]">{new Date(instance.updatedAt).toLocaleString()}</span></div>
+        </div>
+      </div>
+
+      <div className="p-3 rounded-lg border border-[#eceae6] bg-white">
+        <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Latest QA</h4>
+        <div className="space-y-1.5 text-[10px] font-inter">
+          <div className="flex justify-between"><span className="text-[#7a7068]">Baseline Score</span><span className={`font-mono ${(qaSnapshot?.originalScore as number) >= 80 ? "text-emerald-600" : (qaSnapshot?.originalScore as number) >= 60 ? "text-amber-600" : "text-red-500"}`}>{String(qaSnapshot?.originalScore || "—")}/100</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Baseline Status</span><span className="font-mono text-[#2a1810]">{String(qaSnapshot?.originalStatus || "—")}</span></div>
+          <div className="flex justify-between"><span className="text-[#7a7068]">Last QA Run</span><span className="text-[#2a1810]">{String(qaSnapshot?.runAt ? new Date(String(qaSnapshot.runAt)).toLocaleString() : "—")}</span></div>
+        </div>
+      </div>
+
+      <div className="p-3 rounded-lg border border-[#eceae6] bg-white">
+        <h4 className="text-[10px] font-inter font-semibold text-[#2a1810] uppercase tracking-wide mb-2">Generated Baseline Version</h4>
+        <p className="text-[10px] text-[#7a7068] font-inter">Version 1 was created automatically when this instance was generated from the template family.</p>
+      </div>
     </div>
   );
 }

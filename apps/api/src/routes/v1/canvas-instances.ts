@@ -19,6 +19,10 @@ import {
   runCanvasInstanceQa,
   duplicateCanvasInstance,
   archiveCanvasInstance,
+  listCanvasInstanceVersions,
+  getCanvasInstanceVersion,
+  restoreCanvasInstanceVersion,
+  compareCanvasInstanceVersions,
 } from "../../services/ai/canvasInstanceService.js";
 
 // ─── Schemas ───────────────────────────────────────────────────
@@ -52,6 +56,9 @@ const updateInstanceSchema = z.object({
   canvasDocumentJson: z.record(z.unknown()).optional(),
   qaSnapshotJson: z.record(z.unknown()).optional(),
   provenanceJson: z.record(z.unknown()).optional(),
+  saveVersion: z.boolean().optional(),
+  versionLabel: z.string().optional(),
+  changeSummary: z.string().optional(),
 }).catchall(z.unknown());
 
 // ─── Helpers ───────────────────────────────────────────────────
@@ -383,6 +390,27 @@ export async function registerCanvasInstanceRoutes(
           };
         },
       },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
       promotedTemplateFamilies: { get: async (id) => {
         const record = await repos.promotedTemplateFamilies.get(id);
         return record ? (record as Record<string, unknown>) : null;
@@ -399,13 +427,18 @@ export async function registerCanvasInstanceRoutes(
         const record = await repos.canvasQaRuns.create(data);
         return record as Record<string, unknown>;
       }},
+    }, {
+      saveVersion: b.data.saveVersion,
+      versionLabel: b.data.versionLabel,
+      changeSummary: b.data.changeSummary,
+      createdByUserId: auth.userId,
     });
 
     if (!result.success) {
       return singleFailure(reply, result.error || "Update failed.", 400);
     }
 
-    return singleSuccess(reply, result.instance);
+    return singleSuccess(reply, { instance: result.instance, versionId: result.versionId });
   });
 
   // ── Run QA on Canvas Instance ──
@@ -718,5 +751,595 @@ export async function registerCanvasInstanceRoutes(
     }
 
     return mutationSuccess(reply, "Instance archived successfully.");
+  });
+
+  // ── List Versions ──
+  app.get("/v1/art-direction/canvas-instances/:id/versions", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return listFailure(reply, p.error.message);
+
+    const getResult = await getCanvasInstance(p.data.id, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!getResult.success || !getResult.instance) {
+      return listFailure(reply, getResult.error || "Instance not found.", 404);
+    }
+
+    if (getResult.instance.organization_id) {
+      const access = await requireOrgAccess(auth.user!, String(getResult.instance.organization_id), reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const result = await listCanvasInstanceVersions(p.data.id, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!result.success) {
+      return listFailure(reply, result.error || "Failed to list versions.");
+    }
+
+    return listSuccess(reply, result.versions || [], result.versions?.length || 0);
+  });
+
+  // ── Get Version ──
+  app.get("/v1/art-direction/canvas-instances/:id/versions/:versionId", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const params = z.object({ id: z.string().min(1), versionId: z.string().min(1) }).safeParse(req.params);
+    if (!params.success) return singleFailure(reply, params.error.message, 400);
+
+    const getResult = await getCanvasInstance(params.data.id, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!getResult.success || !getResult.instance) {
+      return singleFailure(reply, getResult.error || "Instance not found.", 404);
+    }
+
+    if (getResult.instance.organization_id) {
+      const access = await requireOrgAccess(auth.user!, String(getResult.instance.organization_id), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await getCanvasInstanceVersion(params.data.id, params.data.versionId, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Version not found.", 404);
+    }
+
+    return singleSuccess(reply, result.version);
+  });
+
+  // ── Restore Version ──
+  const restoreSchema = z.object({}).catchall(z.unknown());
+  app.post("/v1/art-direction/canvas-instances/:id/versions/:versionId/restore", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const params = z.object({ id: z.string().min(1), versionId: z.string().min(1) }).safeParse(req.params);
+    if (!params.success) return singleFailure(reply, params.error.message, 400);
+
+    const getResult = await getCanvasInstance(params.data.id, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!getResult.success || !getResult.instance) {
+      return singleFailure(reply, getResult.error || "Instance not found.", 404);
+    }
+
+    if (getResult.instance.organization_id) {
+      const access = await requireOrgAccess(auth.user!, String(getResult.instance.organization_id), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await restoreCanvasInstanceVersion(params.data.id, params.data.versionId, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    }, auth.userId);
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Restore failed.", 400);
+    }
+
+    return singleSuccess(reply, { instance: result.instance, versionId: result.versionId });
+  });
+
+  // ── Compare Versions ──
+  const compareSchema = z.object({
+    fromVersionId: z.string().min(1),
+    toVersionId: z.string().min(1),
+  });
+  app.post("/v1/art-direction/canvas-instances/:id/versions/compare", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    const b = compareSchema.safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, "Invalid request.", 400);
+
+    const getResult = await getCanvasInstance(p.data.id, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!getResult.success || !getResult.instance) {
+      return singleFailure(reply, getResult.error || "Instance not found.", 404);
+    }
+
+    if (getResult.instance.organization_id) {
+      const access = await requireOrgAccess(auth.user!, String(getResult.instance.organization_id), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await compareCanvasInstanceVersions(p.data.id, b.data.fromVersionId, b.data.toVersionId, {
+      canvasTemplateInstances: {
+        create: async (data) => {
+          const record = await repos.canvasTemplateInstances.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasTemplateInstances.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasTemplateInstances.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasTemplateInstances.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      canvasInstanceVersions: {
+        create: async (data) => {
+          const record = await repos.canvasInstanceVersions.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id) => {
+          const record = await repos.canvasInstanceVersions.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id, patch) => {
+          const record = await repos.canvasInstanceVersions.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters) => {
+          const result = await repos.canvasInstanceVersions.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      promotedTemplateFamilies: { get: async (id) => {
+        const record = await repos.promotedTemplateFamilies.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      brandDesignSystems: { get: async (id) => {
+        const record = await repos.brandDesignSystems.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      templateFamilyDrafts: { get: async (id) => {
+        const record = await repos.templateFamilyDrafts.get(id);
+        return record ? (record as Record<string, unknown>) : null;
+      }},
+      canvasQaRuns: { create: async (data) => {
+        const record = await repos.canvasQaRuns.create(data);
+        return record as Record<string, unknown>;
+      }},
+    });
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Compare failed.", 400);
+    }
+
+    return singleSuccess(reply, result.comparison);
   });
 }
