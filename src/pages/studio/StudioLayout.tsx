@@ -57,7 +57,7 @@ function useSidebarWidth(): string {
 }
 
 function StudioLayoutShell() {
-  const authReady = useAuthGuard();
+  const { authenticated: authReady } = useAuthGuard();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/studio/admin");

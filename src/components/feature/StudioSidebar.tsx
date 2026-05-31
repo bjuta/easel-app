@@ -21,6 +21,7 @@ import {
   FileText,
   CalendarDays,
   X,
+  Compass,
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { DEFAULT_LOGO_DARK } from "@/contexts/BrandConfigContext";
@@ -38,6 +39,7 @@ const navLinks: NavLink[] = [
   { path: "/studio/assets", label: "Assets", icon: Image },
   { path: "/studio/campaigns", label: "Campaigns", icon: FolderOpen },
   { path: "/studio/brand-config", label: "Brand", icon: Palette },
+  { path: "/studio/art-direction", label: "Art Direction", icon: Compass },
   { path: "/studio/brand-sources", label: "Sources", icon: Radio },
   { path: "/studio/templates", label: "Templates", icon: LayoutTemplate },
   { path: "/studio/marketplace", label: "Marketplace", icon: ShoppingBag },

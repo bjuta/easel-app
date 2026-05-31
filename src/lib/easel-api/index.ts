@@ -25,6 +25,7 @@ export { PerformanceService } from "./performance";
 export { TeamCapacityService } from "./team-capacity";
 export { ScheduledJobsService } from "./scheduled-jobs";
 export { WorkflowService } from "./workflow";
+export { ArtDirectionService } from "./artDirection";
 
 export type {
   EaselOrganization,

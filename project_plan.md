@@ -381,3 +381,40 @@ Components → easel-api → data layer. Individual hooks can be migrated to use
 1. Wire marketplace purchase button to Stripe checkout for real transactions
 2. Add "Purchased Templates" section to Template Directory for buyers
 3. Build image-native composition types (Floating Product, Lookbook Spread, Campaign Hero, etc.)
+
+## Phase 25 — Art Direction System
+
+**Status:** COMPLETE
+
+### Overview
+Build the first UI/UX layer for Easel's Art Direction Engine before the research data arrives.
+The goal is to make Easel brand-system-first, not template-first.
+
+### Routes
+- `/studio/art-direction` — Overview page showing all brand design systems
+- `/studio/art-direction/new` — 6-step Create Brand Design System wizard
+- `/studio/art-direction/:id` — Detail page with 13 tabs
+- `/studio/art-direction/research-packs` — Upload, validate, manage research packs
+- `/studio/art-direction/review` — Review queue for imported research and generated systems
+
+### Key Features
+- **Brand Design System overview** with status badges, surface counts, confidence scores
+- **Create wizard** (6 steps): brand, business context, audience & trust, brand perception, surfaces, preview
+- **Detail page tabs**: Overview, DNA, Tokens, Typography, Color, Layout, Imagery, Motion, CTA, Surfaces, Templates, Quality Gates, Review
+- **Research Pack** upload & validation UI
+- **Review Queue** with approve/reject/request-changes per item type
+- **Canvas Art Direction Panel** — read-only panel in editor/AI Strategy tab
+- **Sidebar navigation** — Art Direction item between Brand and Sources
+
+### Data Architecture
+- `studio_brand_design_systems` — Supabase table for persisting design systems
+- `studio_research_packs` — Supabase table for research pack metadata
+- `studio_art_direction_reviews` — Supabase table for review queue
+- `src/mocks/artDirection/index.ts` — Mock data shaped like future API contracts
+- `src/lib/easel-api/artDirection.ts` — API service layer (currently returns mock data)
+
+### UX Principles Applied
+1. System comes before template (Brand → Design System → Surface Rules → Template Briefs → Assets)
+2. Industry is context, not style
+3. Every recommendation explains why (direction, rationale, risk, surface impact)
+4. No dead buttons — disabled with clear reason

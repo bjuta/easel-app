@@ -57,6 +57,11 @@ const WorkflowsPage = lazy(() => import("../pages/studio/workflows/page"));
 const BriefsPage = lazy(() => import("../pages/studio/briefs/page"));
 const CalendarPage = lazy(() => import("../pages/studio/calendar/page"));
 const PublishConnectorsPage = lazy(() => import("../pages/studio/publish-connectors/page"));
+const ArtDirectionOverviewPage = lazy(() => import("../pages/studio/art-direction/page"));
+const ArtDirectionWizardPage = lazy(() => import("../pages/studio/art-direction/new/page"));
+const ArtDirectionDetailPage = lazy(() => import("../pages/studio/art-direction/detail/page"));
+const ArtDirectionResearchPacksPage = lazy(() => import("../pages/studio/art-direction/research-packs/page"));
+const ArtDirectionReviewPage = lazy(() => import("../pages/studio/art-direction/review/page"));
 
 /* ─── ADMIN CONSOLE (code-split) ─── */
 const AdminOverviewPage = lazy(() => import("../pages/studio/admin/page"));
@@ -129,6 +134,11 @@ const routes: RouteObject[] = [
       { path: "briefs/:id", element: <BriefsPage /> },
       { path: "calendar", element: <CalendarPage /> },
       { path: "publish-connectors", element: <PublishConnectorsPage /> },
+      { path: "art-direction", element: <ArtDirectionOverviewPage /> },
+      { path: "art-direction/new", element: <ArtDirectionWizardPage /> },
+      { path: "art-direction/:id", element: <ArtDirectionDetailPage /> },
+      { path: "art-direction/research-packs", element: <ArtDirectionResearchPacksPage /> },
+      { path: "art-direction/review", element: <ArtDirectionReviewPage /> },
       { path: "approvals", element: <StudioApprovals /> },
       { path: "approvals/:id", element: <ApprovalDetail /> },
       // Admin Console

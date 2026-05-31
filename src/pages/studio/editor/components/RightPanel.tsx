@@ -27,6 +27,7 @@ import AssetPickerModal from "./AssetPickerModal";
 import FormatVariantsPanel from "./FormatVariantsPanel";
 import MotionPanel from "./MotionPanel";
 import PluginManagerPanel from "./PluginManagerPanel";
+import CanvasArtDirectionPanel from "./CanvasArtDirectionPanel";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
 import type { DNASuggestion } from "@/types/dna";
@@ -662,6 +663,10 @@ export default function RightPanel({ state, presenceUsers, assetId, animControls
         {/* AI Strategy Tab */}
         {activeTab === "strategy" && (
           <div className="space-y-5">
+            <CanvasArtDirectionPanel
+              currentSurface={state.outputFormat || "social"}
+              templateFamily={state.templateFamily}
+            />
             <div>
               <h3 className="text-xs font-inter font-semibold text-wk-metaGrey uppercase tracking-wider mb-3">
                 Auto Layout
