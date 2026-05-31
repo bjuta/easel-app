@@ -44,6 +44,10 @@ import {
   renderTemplateFamilyPreview,
   validateRenderPreviewInput,
 } from "../../services/ai/canvasBlueprintRenderer.js";
+import {
+  checkCanvasDocument,
+  validateCanvasQaInput,
+} from "../../services/ai/canvasRuleChecker.js";
 
 // ─── Schemas ───────────────────────────────────────────────────
 
@@ -1106,8 +1110,19 @@ export async function registerArtDirectionRoutes(
     if (!auth.ok) return singleFailure(reply, auth.error, 401);
 
     const p = idParamSchema.safeParse(req.params);
-    const input = validateRenderPreviewInput(req.body);
-    if (!p.success || !input.valid) return singleFailure(reply, p.success ? input.error : p.error.message, 400);
+    const bodySchema = z.object({
+      formatTarget: z.string().min(1),
+      sampleContent: z.record(z.unknown()).optional(),
+      renderMode: z.enum(['wireframe', 'styled_preview']).default('styled_preview'),
+      includeQa: z.boolean().optional(),
+      checkMode: z.enum(['advisory', 'strict']).optional(),
+    });
+    const bodyParsed = bodySchema.safeParse(req.body);
+    if (!p.success || !bodyParsed.success) return singleFailure(reply, p.success ? bodyParsed.error.message : p.error.message, 400);
+
+    const input = { formatTarget: bodyParsed.data.formatTarget, sampleContent: bodyParsed.data.sampleContent, renderMode: bodyParsed.data.renderMode };
+    const includeQa = bodyParsed.data.includeQa ?? false;
+    const checkMode = bodyParsed.data.checkMode || 'advisory';
 
     const item = await repos.promotedTemplateFamilies.get(p.data.id);
     if (!item) return singleFailure(reply, "Promoted template family not found.");
@@ -1119,7 +1134,7 @@ export async function registerArtDirectionRoutes(
 
     const result = await renderTemplateFamilyPreview(
       p.data.id,
-      input.data,
+      input,
       {
         promotedTemplateFamilies: {
           get: async (id: string) => {
@@ -1138,6 +1153,88 @@ export async function registerArtDirectionRoutes(
 
     if (!result.success) {
       return singleFailure(reply, result.error || "Render failed.", 400);
+    }
+
+    // Optionally include QA results
+    let qaOutput: Record<string, unknown> | null = null;
+    if (includeQa && result.output?.canvasDocument && item.brandDesignSystemId) {
+      const qaResult = await checkCanvasDocument(
+        {
+          organizationId: String(item.organizationId || ''),
+          brandId: String(item.brandId || ''),
+          brandDesignSystemId: String(item.brandDesignSystemId),
+          templateFamilyId: p.data.id,
+          surface: String(item.surface || ''),
+          formatTarget: input.formatTarget,
+          canvasDocument: result.output.canvasDocument as Record<string, unknown>,
+          checkMode,
+        },
+        {
+          brandDesignSystems: {
+            get: async (id: string) => {
+              const record = await repos.brandDesignSystems.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          promotedTemplateFamilies: {
+            get: async (id: string) => {
+              const record = await repos.promotedTemplateFamilies.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          canvasQaRuns: {
+            create: async (data: Record<string, unknown>) => {
+              const record = await repos.canvasQaRuns.create(data);
+              return record as Record<string, unknown>;
+            },
+          },
+        },
+        auth.userId!
+      );
+      if (qaResult.success) qaOutput = qaResult.output as unknown as Record<string, unknown>;
+    }
+
+    return singleSuccess(reply, { ...result.output, qaResults: qaOutput });
+  });
+
+  // ── Canvas Document QA Check ──
+  app.post("/v1/art-direction/canvas-documents/check", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const input = validateCanvasQaInput(req.body);
+    if (!input.valid) return singleFailure(reply, input.error, 400);
+
+    const access = await requireOrgAccess(auth.user!, input.data.organizationId, reply);
+    if (!access.ok) return singleFailure(reply, access.error, 403);
+
+    const result = await checkCanvasDocument(
+      input.data,
+      {
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        promotedTemplateFamilies: {
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        canvasQaRuns: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.canvasQaRuns.create(data);
+            return record as Record<string, unknown>;
+          },
+        },
+      },
+      auth.userId!
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "QA check failed.", 400);
     }
 
     return singleSuccess(reply, result.output);

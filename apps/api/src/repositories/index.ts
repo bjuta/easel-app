@@ -101,6 +101,10 @@ export type Wave1Repositories = {
   // Invites / Onboarding
   orgInvites: Repo<BasicEntity>;
   onboardingChecklists: Repo<BasicEntity>;
+  // QA
+  canvasQaRuns: Repo<BasicEntity>;
+  // Canvas Template Instances
+  canvasTemplateInstances: Repo<BasicEntity>;
 };
 
 let cached: Wave1Repositories | null = null;
@@ -208,6 +212,10 @@ export async function getWave1Repositories(): Promise<Wave1Repositories> {
     // Invites / Onboarding
     orgInvites: await createRepository<BasicEntity>('studio_organization_invites', new Map()),
     onboardingChecklists: await createRepository<BasicEntity>('studio_onboarding_checklists', new Map()),
+    // QA
+    canvasQaRuns: await createRepository<BasicEntity>('studio_canvas_qa_runs', new Map()),
+    // Canvas Template Instances
+    canvasTemplateInstances: await createRepository<BasicEntity>('studio_canvas_template_instances', new Map()),
   };
 
   cached = repos;

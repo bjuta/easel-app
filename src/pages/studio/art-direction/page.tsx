@@ -101,6 +101,13 @@ export default function ArtDirectionOverviewPage() {
                 Promoted Families
               </Link>
               <Link
+                to="/studio/art-direction/canvas-instances"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#c45d3a] bg-[#c45d3a]/5 hover:bg-[#c45d3a]/10 transition-colors whitespace-nowrap"
+              >
+                <i className="ri-edit-box-line text-sm" />
+                Canvas Instances
+              </Link>
+              <Link
                 to="/studio/art-direction/knowledge"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap"
               >

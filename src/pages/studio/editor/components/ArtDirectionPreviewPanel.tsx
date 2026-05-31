@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { ArtDirectionService } from "@/lib/easel-api";
+import { Link, useNavigate } from "react-router-dom";
+import { ArtDirectionService, CanvasInstanceService } from "@/lib/easel-api";
 import type { PromotedTemplateFamily, RenderPreviewOutput } from "@/lib/easel-api/artDirection";
 import CanvasBlueprintPreview from "@/components/feature/CanvasBlueprintPreview";
 
 // ═══════════════════════════════════════════════════════════════
-// Art Direction Templates Preview Panel v0.7
+// Art Direction Templates Preview Panel v0.9
 // Shows active promoted template families as previewable.
-// Read-only only. Does NOT insert into the editable canvas.
+// Allows creating canvas instances via "Use in Editor".
 // ═══════════════════════════════════════════════════════════════
 
 interface ArtDirectionPreviewPanelProps {
@@ -21,6 +21,7 @@ export default function ArtDirectionPreviewPanel({
   isOpen,
   onClose,
 }: ArtDirectionPreviewPanelProps) {
+  const navigate = useNavigate();
   const [families, setFamilies] = useState<PromotedTemplateFamily[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedFamily, setSelectedFamily] = useState<PromotedTemplateFamily | null>(null);
@@ -30,6 +31,8 @@ export default function ArtDirectionPreviewPanel({
   const [renderMode, setRenderMode] = useState<"wireframe" | "styled_preview">("styled_preview");
   const [formatTarget, setFormatTarget] = useState("instagram_square");
   const [highlightedLayerId, setHighlightedLayerId] = useState<string | null>(null);
+  const [creatingInstance, setCreatingInstance] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !organizationId) return;
@@ -45,6 +48,31 @@ export default function ArtDirectionPreviewPanel({
     loadPreview(selectedFamily, formatTarget, renderMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFamily, formatTarget, renderMode]);
+
+  async function handleUseInEditor(family: PromotedTemplateFamily) {
+    if (!organizationId) return;
+    setCreatingInstance(true);
+    setCreateError(null);
+    const result = await CanvasInstanceService.createCanvasInstance(family.id, {
+      organizationId: String(organizationId),
+      brandId: family.brandId,
+      brandDesignSystemId: family.brandDesignSystemId,
+      formatTarget,
+      instanceName: `${family.displayName} — ${formatTarget}`,
+      sampleContent: {
+        headline: "The Future of Creative Work",
+        subline: "How art direction systems transform visual consistency at scale.",
+        cta: "Explore Now",
+      },
+    });
+    setCreatingInstance(false);
+    if (result.error) {
+      setCreateError(result.error);
+    } else if (result.data?.instanceId) {
+      onClose();
+      navigate(`/studio/editor/instance/${result.data.instanceId}`);
+    }
+  }
 
   async function loadPreview(family: PromotedTemplateFamily, fmt: string, mode: "wireframe" | "styled_preview") {
     setPreviewLoading(true);
@@ -255,15 +283,34 @@ export default function ArtDirectionPreviewPanel({
                 </>
               )}
 
+              {createError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2">
+                  <i className="ri-error-warning-line text-red-500 text-xs shrink-0 mt-0.5" />
+                  <p className="text-[10px] text-red-700 font-inter">{createError}</p>
+                </div>
+              )}
+
               <div className="mt-auto pt-4 border-t border-soft-grey">
-                <Link
-                  to="/studio/art-direction/promoted-template-families"
-                  onClick={onClose}
-                  className="inline-flex items-center gap-1.5 text-xs text-metadata-grey font-inter hover:text-ink-black transition-colors"
-                >
-                  <i className="ri-external-link-line text-xs" />
-                  Manage promoted families
-                </Link>
+                <div className="flex items-center gap-2">
+                  {selectedFamily && (
+                    <button
+                      onClick={() => handleUseInEditor(selectedFamily)}
+                      disabled={creatingInstance}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2a1810] text-white rounded-lg text-xs font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      {creatingInstance ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-edit-box-line text-xs" />}
+                      {creatingInstance ? "Creating…" : "Use in Editor"}
+                    </button>
+                  )}
+                  <Link
+                    to="/studio/art-direction/promoted-template-families"
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1.5 text-xs text-metadata-grey font-inter hover:text-ink-black transition-colors"
+                  >
+                    <i className="ri-external-link-line text-xs" />
+                    Manage families
+                  </Link>
+                </div>
               </div>
             </div>
           )}

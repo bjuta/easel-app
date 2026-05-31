@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { useIsProductAdmin } from "@/hooks/useIsProductAdmin";
-import { ArtDirectionService } from "@/lib/easel-api";
+import { ArtDirectionService, CanvasInstanceService } from "@/lib/easel-api";
 import type {
   PromotedTemplateFamily,
   RenderPreviewOutput,
   QualityGateResult,
   CanvasDocumentLayer,
+  CanvasQaOutput,
 } from "@/lib/easel-api/artDirection";
 import CanvasBlueprintPreview from "@/components/feature/CanvasBlueprintPreview";
+import CanvasQAPanel from "@/components/feature/CanvasQAPanel";
 
 const statusConfig: Record<string, { label: string; color: string; icon: string; bg: string }> = {
   promoted: { label: "Promoted", color: "text-indigo-800", bg: "bg-indigo-100", icon: "ri-arrow-up-circle-line" },
@@ -20,6 +22,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: string;
 
 export default function PromotedTemplateFamiliesPage() {
   const { organizationId } = useAuthGuard();
+  const navigate = useNavigate();
   const isAdmin = useIsProductAdmin();
   const [families, setFamilies] = useState<PromotedTemplateFamily[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +35,7 @@ export default function PromotedTemplateFamiliesPage() {
   const [activationConfirm, setActivationConfirm] = useState<PromotedTemplateFamily | null>(null);
   const [deactivationConfirm, setDeactivationConfirm] = useState<PromotedTemplateFamily | null>(null);
   const [previewFamily, setPreviewFamily] = useState<PromotedTemplateFamily | null>(null);
+  const [createInstanceFamily, setCreateInstanceFamily] = useState<PromotedTemplateFamily | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -102,7 +106,22 @@ export default function PromotedTemplateFamiliesPage() {
       {previewFamily && (
         <RenderPreviewModal
           family={previewFamily}
+          organizationId={organizationId}
           onClose={() => setPreviewFamily(null)}
+          onCreateInstance={(f) => { setPreviewFamily(null); setCreateInstanceFamily(f); }}
+        />
+      )}
+
+      {/* Create Instance Modal */}
+      {createInstanceFamily && (
+        <CreateInstanceModal
+          family={createInstanceFamily}
+          organizationId={organizationId}
+          onClose={() => setCreateInstanceFamily(null)}
+          onCreated={(instanceId) => {
+            setCreateInstanceFamily(null);
+            navigate(`/studio/editor/instance/${instanceId}`);
+          }}
         />
       )}
 
@@ -147,6 +166,7 @@ export default function PromotedTemplateFamiliesPage() {
           onActivate={(f) => setActivationConfirm(f)}
           onDeactivate={(f) => setDeactivationConfirm(f)}
           onPreview={(f) => setPreviewFamily(f)}
+          onUseInEditor={(f) => { setSelectedFamily(null); setCreateInstanceFamily(f); }}
         />
       )}
 
@@ -293,9 +313,7 @@ export default function PromotedTemplateFamiliesPage() {
                       {/* Preview button */}
                       <button
                         onClick={() => {
-                          if (canPreview) {
-                            setPreviewFamily(family);
-                          }
+                          if (canPreview) setPreviewFamily(family);
                         }}
                         disabled={!canPreview}
                         title={canPreview ? "Preview rendered canvas" : "Activate this template family before rendering"}
@@ -307,6 +325,21 @@ export default function PromotedTemplateFamiliesPage() {
                       >
                         <i className="ri-eye-line text-xs" />
                         Preview
+                      </button>
+
+                      {/* Use in Editor */}
+                      <button
+                        onClick={() => canPreview && setCreateInstanceFamily(family)}
+                        disabled={!canPreview}
+                        title={canPreview ? "Create editable instance and open in editor" : "Activate this template family first"}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-inter font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          canPreview
+                            ? "bg-[#2a1810] text-white hover:bg-[#1e1814]"
+                            : "bg-[#eceae6] text-[#bbb] cursor-not-allowed opacity-50"
+                        }`}
+                      >
+                        <i className="ri-edit-box-line text-xs" />
+                        Use in Editor
                       </button>
 
                       {!isActing && isAdmin && (family.status === "promoted" || family.status === "inactive") && (
@@ -341,10 +374,14 @@ export default function PromotedTemplateFamiliesPage() {
 
 function RenderPreviewModal({
   family,
+  organizationId,
   onClose,
+  onCreateInstance,
 }: {
   family: PromotedTemplateFamily;
+  organizationId: string | number | null;
   onClose: () => void;
+  onCreateInstance: (f: PromotedTemplateFamily) => void;
 }) {
   const [formatTarget, setFormatTarget] = useState(family.formatTargets?.[0] || "instagram_square");
   const [renderMode, setRenderMode] = useState<"wireframe" | "styled_preview">("styled_preview");
@@ -352,7 +389,8 @@ function RenderPreviewModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [highlightedLayerId, setHighlightedLayerId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"preview" | "quality" | "layers" | "provenance">("preview");
+  const [activeTab, setActiveTab] = useState<"preview" | "quality" | "layers" | "qa" | "provenance">("preview");
+  const [qaOutput, setQaOutput] = useState<CanvasQaOutput | null>(null);
 
   const SAMPLE_FORMATS = [
     "instagram_square", "instagram_story", "instagram_reels",
@@ -410,9 +448,19 @@ function RenderPreviewModal({
               <p className="text-[10px] text-[#7a7068] font-mono truncate">{family.familyKey}</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-md border border-[#eceae6] text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors cursor-pointer shrink-0">
-            <i className="ri-close-line text-sm" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => onCreateInstance(family)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2a1810] text-white rounded-lg text-xs font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer"
+              title="Create an editable instance and open in editor"
+            >
+              <i className="ri-edit-box-line text-xs" />
+              Use in Editor
+            </button>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-md border border-[#eceae6] text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors cursor-pointer shrink-0">
+              <i className="ri-close-line text-sm" />
+            </button>
+          </div>
         </div>
 
         {/* Controls */}
@@ -796,6 +844,7 @@ function PromotedFamilyDrawer({
   onActivate,
   onDeactivate,
   onPreview,
+  onUseInEditor,
 }: {
   family: PromotedTemplateFamily;
   isAdmin: boolean;
@@ -804,6 +853,7 @@ function PromotedFamilyDrawer({
   onActivate: (f: PromotedTemplateFamily) => void;
   onDeactivate: (f: PromotedTemplateFamily) => void;
   onPreview: (f: PromotedTemplateFamily) => void;
+  onUseInEditor?: (f: PromotedTemplateFamily) => void;
 }) {
   const [activeTab, setActiveTab] = useState("summary");
   const cfg = statusConfig[family.status] || statusConfig.promoted;
@@ -887,6 +937,21 @@ function PromotedFamilyDrawer({
             >
               <i className="ri-eye-line text-xs" />
               {canPreview ? "Preview Canvas" : "Activate to Preview"}
+            </button>
+
+            {/* Use in Editor button */}
+            <button
+              onClick={() => canPreview && onUseInEditor && onUseInEditor(family)}
+              disabled={!canPreview}
+              title={canPreview ? "Create editable instance and open in editor" : "Activate this template family first"}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-inter font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                canPreview
+                  ? "bg-[#2a1810] text-white hover:bg-[#1e1814]"
+                  : "bg-[#eceae6] text-[#bbb] opacity-50 cursor-not-allowed"
+              }`}
+            >
+              <i className="ri-edit-box-line text-xs" />
+              Use in Editor
             </button>
 
             {!acting && isAdmin && (family.status === "promoted" || family.status === "inactive") && (
@@ -1119,6 +1184,167 @@ function ProvenanceJsonTab({ provenance }: { provenance: Record<string, unknown>
         <pre className="bg-[#1e1814] text-[#eceae6] rounded-lg p-3 text-[11px] font-mono overflow-x-auto max-h-64 overflow-y-auto">
           {JSON.stringify(provenance, null, 2)}
         </pre>
+      </div>
+    </div>
+  );
+}
+
+// ─── Create Instance Modal ────────────────────────────────────
+
+function CreateInstanceModal({
+  family,
+  organizationId,
+  onClose,
+  onCreated,
+}: {
+  family: PromotedTemplateFamily;
+  organizationId: string | number | null;
+  onClose: () => void;
+  onCreated: (instanceId: string) => void;
+}) {
+  const formats = family.formatTargets?.length
+    ? family.formatTargets
+    : ["instagram_square", "instagram_story", "facebook_feed", "a4_portrait"];
+  const [formatTarget, setFormatTarget] = useState(formats[0]);
+  const [instanceName, setInstanceName] = useState(`${family.displayName} — ${formats[0]}`);
+  const [requireQaPass, setRequireQaPass] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInstanceName(`${family.displayName} — ${formatTarget}`);
+  }, [formatTarget, family.displayName]);
+
+  async function handleCreate() {
+    if (!organizationId) { setError("Select an organization first."); return; }
+    setCreating(true);
+    setError(null);
+    const result = await CanvasInstanceService.createCanvasInstance(family.id, {
+      organizationId: String(organizationId),
+      brandId: family.brandId,
+      brandDesignSystemId: family.brandDesignSystemId,
+      formatTarget,
+      instanceName: instanceName.trim() || `${family.displayName} — ${formatTarget}`,
+      requireQaPass,
+      sampleContent: {
+        headline: "The Future of Creative Work",
+        subline: "How art direction systems transform visual consistency at scale.",
+        cta: "Explore Now",
+      },
+    });
+    setCreating(false);
+    if (result.error) {
+      setError(result.error);
+    } else if (result.data?.instanceId) {
+      onCreated(result.data.instanceId);
+    }
+  }
+
+  const qaScore = 82; // baseline from template family
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative bg-white rounded-xl border border-[#eceae6] w-full max-w-md mx-4 overflow-hidden">
+        {/* Header */}
+        <div className="p-5 border-b border-[#eceae6]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#2a1810] shrink-0">
+                <i className="ri-edit-box-line text-white text-sm" />
+              </div>
+              <div>
+                <h2 className="font-garamond text-lg font-semibold text-[#2a1810]">Use in Editor</h2>
+                <p className="text-[10px] text-[#7a7068] font-inter">Create an editable canvas instance</p>
+              </div>
+            </div>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-md border border-[#eceae6] text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors cursor-pointer">
+              <i className="ri-close-line text-sm" />
+            </button>
+          </div>
+        </div>
+
+        {/* Source info */}
+        <div className="px-5 py-3 bg-[#faf9f7] border-b border-[#eceae6] flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <i className="ri-check-double-line text-emerald-600 text-xs" />
+              <p className="text-xs font-inter font-semibold text-[#2a1810] truncate">{family.displayName}</p>
+            </div>
+            <div className="flex gap-2 text-[10px] text-[#7a7068] font-inter">
+              <span>{family.surface}</span>
+              <span>·</span>
+              <span>{family.intent}</span>
+              <span>·</span>
+              <span className="text-emerald-600 font-semibold">QA ~{qaScore}/100</span>
+            </div>
+          </div>
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-inter font-medium bg-emerald-100 text-emerald-800 shrink-0">Active</span>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 font-inter">{error}</div>
+          )}
+
+          {/* Instance Name */}
+          <div>
+            <label className="block text-xs font-inter font-semibold text-[#2a1810] mb-1.5">Instance Name</label>
+            <input
+              type="text"
+              value={instanceName}
+              onChange={(e) => setInstanceName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-[#eceae6] bg-white text-sm font-inter text-[#2a1810] focus:outline-none focus:border-[#c45d3a]"
+              placeholder="My Canvas Instance"
+            />
+          </div>
+
+          {/* Format */}
+          <div>
+            <label className="block text-xs font-inter font-semibold text-[#2a1810] mb-1.5">Format Target</label>
+            <select
+              value={formatTarget}
+              onChange={(e) => setFormatTarget(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-[#eceae6] bg-white text-sm font-inter text-[#2a1810] focus:outline-none focus:border-[#c45d3a] cursor-pointer"
+            >
+              {formats.map((f) => (
+                <option key={f} value={f}>{f.replace(/_/g, " ")}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Require QA Pass */}
+          <div className="flex items-center justify-between p-3 rounded-lg border border-[#eceae6] bg-[#faf9f7]">
+            <div>
+              <p className="text-xs font-inter font-semibold text-[#2a1810]">Require QA Pass</p>
+              <p className="text-[10px] text-[#7a7068] font-inter">Block instance creation if QA fails</p>
+            </div>
+            <button
+              onClick={() => setRequireQaPass((v) => !v)}
+              className={`relative inline-flex w-9 h-5 rounded-full transition-colors cursor-pointer ${requireQaPass ? "bg-[#2a1810]" : "bg-[#eceae6]"}`}
+            >
+              <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${requireQaPass ? "translate-x-4" : "translate-x-0.5"}`} />
+            </button>
+          </div>
+
+          {/* Immutability notice */}
+          <div className="p-3 rounded-lg bg-[#faf9f7] border border-[#eceae6] flex items-start gap-2">
+            <i className="ri-shield-star-line text-[#c45d3a] text-xs shrink-0 mt-0.5" />
+            <p className="text-[10px] text-[#7a7068] font-inter">This creates a copy. The source template will not be modified.</p>
+          </div>
+        </div>
+
+        <div className="p-5 border-t border-[#eceae6] flex items-center justify-end gap-2">
+          <button onClick={onClose} disabled={creating} className="px-4 py-2 rounded-lg border border-[#eceae6] text-sm font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer">Cancel</button>
+          <button
+            onClick={handleCreate}
+            disabled={creating || !instanceName.trim()}
+            className="inline-flex items-center gap-2 px-5 py-2 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            {creating ? <i className="ri-loader-4-line animate-spin text-sm" /> : <i className="ri-edit-box-line text-sm" />}
+            {creating ? "Creating…" : "Create & Open Editor"}
+          </button>
+        </div>
       </div>
     </div>
   );

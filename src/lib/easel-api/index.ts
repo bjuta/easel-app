@@ -26,6 +26,15 @@ export { TeamCapacityService } from "./team-capacity";
 export { ScheduledJobsService } from "./scheduled-jobs";
 export { WorkflowService } from "./workflow";
 export { ArtDirectionService } from "./artDirection";
+export { CanvasInstanceService } from "./canvasInstances";
+export type {
+  CanvasTemplateInstance,
+  CreateCanvasInstanceInput,
+  CreateCanvasInstanceResult,
+  CanvasInstanceUpdateInput,
+  CanvasInstanceQaResult,
+  CanvasInstanceListFilters,
+} from "./canvasInstances";
 
 export type {
   EaselOrganization,

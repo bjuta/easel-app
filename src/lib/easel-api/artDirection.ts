@@ -548,6 +548,79 @@ export interface QualityGateResult {
   layerId?: string;
 }
 
+// ─── Canvas QA Types ─────────────────────────────────────────
+
+export type QaSeverity = 'info' | 'warning' | 'error' | 'critical';
+export type QaCategory = 'brand' | 'surface' | 'layout' | 'accessibility' | 'content' | 'cta' | 'logo' | 'typography' | 'color';
+export type QaRuleSource = 'brand_design_system' | 'template_family' | 'surface_rule' | 'accessibility' | 'content';
+
+export interface QaViolation {
+  id: string;
+  severity: QaSeverity;
+  category: QaCategory;
+  layerId?: string;
+  ruleSource: QaRuleSource;
+  message: string;
+  whyItMatters: string;
+  suggestedFix: string;
+  autoFixable: boolean;
+}
+
+export interface QaCheckResult {
+  category: string;
+  passed: boolean;
+  score?: number;
+  violations?: QaViolation[];
+}
+
+export interface QaRecommendation {
+  id: string;
+  category: string;
+  priority: 'high' | 'medium' | 'low';
+  message: string;
+  action: string;
+  estimatedEffort?: 'quick' | 'medium' | 'substantial';
+}
+
+export interface QaAutoFixSuggestion {
+  id: string;
+  targetLayerId?: string;
+  description: string;
+  category: string;
+  appliesTo: string;
+  reason: string;
+}
+
+export interface CanvasQaInput {
+  organizationId: string;
+  brandId: string;
+  brandDesignSystemId: string;
+  templateFamilyId?: string;
+  surface: string;
+  formatTarget: string;
+  canvasDocument: Record<string, unknown>;
+  checkMode?: 'advisory' | 'strict';
+}
+
+export interface CanvasQaOutput {
+  score: number;
+  status: 'pass' | 'warning' | 'fail';
+  summary: string;
+  checks: QaCheckResult[];
+  violations: QaViolation[];
+  recommendations: QaRecommendation[];
+  autoFixSuggestions: QaAutoFixSuggestion[];
+  provenance: {
+    checkerVersion: string;
+    checkedAt: string;
+    brandDesignSystemId: string;
+    templateFamilyId?: string;
+    surface: string;
+    formatTarget: string;
+    checkMode: string;
+  };
+}
+
 export interface RenderPreviewOutput {
   templateFamilyId: string;
   formatTarget: string;
@@ -555,6 +628,7 @@ export interface RenderPreviewOutput {
   canvasDocument: CanvasDocument;
   warnings: string[];
   qualityGateResults: QualityGateResult[];
+  qaResults?: CanvasQaOutput | null;
   provenance: {
     rendererVersion: string;
     renderedAt: string;
@@ -1885,6 +1959,89 @@ export const ArtDirectionService = {
     }
   },
 
+  // ── Canvas QA ─────────────────────────────────────────────
+
+  async runCanvasQaCheck(
+    input: CanvasQaInput
+  ): Promise<ApiResult<CanvasQaOutput>> {
+    if (USE_MOCK) {
+      await simulateNetworkDelay(800);
+      const mock: CanvasQaOutput = {
+        score: 82,
+        status: 'warning',
+        summary: '0 errors, 2 warnings, 1 info. Score: 82/100.',
+        checks: [
+          { category: 'Brand', passed: true, score: 0.95 },
+          { category: 'Surface', passed: true, score: 0.9 },
+          { category: 'Layout', passed: true, score: 0.85 },
+          { category: 'Accessibility', passed: false, score: 0.7 },
+          { category: 'Content', passed: true, score: 0.9 },
+        ],
+        violations: [
+          {
+            id: 'v1', severity: 'warning', category: 'accessibility',
+            layerId: 'headline', ruleSource: 'accessibility',
+            message: 'Text layer "headline" contrast ratio 3.8:1 fails WCAG AA.',
+            whyItMatters: 'Low contrast text is unreadable for users with visual impairments.',
+            suggestedFix: 'Increase text color contrast against background.',
+            autoFixable: true,
+          },
+          {
+            id: 'v2', severity: 'warning', category: 'layout',
+            ruleSource: 'template_family',
+            message: 'Multiple layers share the same z-index value.',
+            whyItMatters: 'Duplicate z-index may cause unpredictable rendering order.',
+            suggestedFix: 'Assign unique z-index values to each layer.',
+            autoFixable: true,
+          },
+          {
+            id: 'v3', severity: 'info', category: 'layout',
+            ruleSource: 'template_family',
+            message: 'Layer extends into safe zone.',
+            whyItMatters: 'Safe zones protect content from platform overlays.',
+            suggestedFix: 'Reposition layer to respect safe zone margins.',
+            autoFixable: true,
+          },
+        ],
+        recommendations: [
+          {
+            id: 'r1', category: 'accessibility', priority: 'high',
+            message: 'Contrast ratio below WCAG AA threshold.',
+            action: 'Increase text color contrast to achieve 4.5:1 ratio.',
+            estimatedEffort: 'quick',
+          },
+        ],
+        autoFixSuggestions: [
+          {
+            id: 'af1', targetLayerId: 'headline',
+            description: 'Increase contrast ratio to 4.5:1',
+            category: 'accessibility', appliesTo: 'headline',
+            reason: 'WCAG AA contrast failure',
+          },
+        ],
+        provenance: {
+          checkerVersion: '0.8.0',
+          checkedAt: new Date().toISOString(),
+          brandDesignSystemId: input.brandDesignSystemId,
+          templateFamilyId: input.templateFamilyId,
+          surface: input.surface,
+          formatTarget: input.formatTarget,
+          checkMode: input.checkMode || 'advisory',
+        },
+      };
+      return { data: mock, error: null };
+    }
+    try {
+      const result = await apiFetch<ApiResult<CanvasQaOutput>>(
+        '/v1/art-direction/canvas-documents/check',
+        { method: 'POST', body: input, timeoutMs: 30_000 }
+      );
+      return result;
+    } catch (err) {
+      return { data: null, error: safeError(err) };
+    }
+  },
+
   // ── Surface Constraints ─────────────────────────────────────
 
   async getSurfaceConstraints(
@@ -1948,4 +2105,10 @@ export type {
   RenderPreviewInput,
   RenderPreviewOutput,
   QualityGateResult,
+  CanvasQaInput,
+  CanvasQaOutput,
+  QaViolation,
+  QaCheckResult,
+  QaRecommendation,
+  QaAutoFixSuggestion,
 };

@@ -65,6 +65,8 @@ const ArtDirectionReviewPage = lazy(() => import("../pages/studio/art-direction/
 const ArtDirectionKnowledgePage = lazy(() => import("../pages/studio/art-direction/knowledge/page"));
 const TemplateFamilyDraftsPage = lazy(() => import("../pages/studio/art-direction/template-family-drafts/page"));
 const PromotedTemplateFamiliesPage = lazy(() => import("../pages/studio/art-direction/promoted-template-families/page"));
+const CanvasInstancesPage = lazy(() => import("../pages/studio/art-direction/canvas-instances/page"));
+const InstanceEditorPage = lazy(() => import("../pages/studio/editor/instance/page"));
 
 /* ─── ADMIN CONSOLE (code-split) ─── */
 const AdminOverviewPage = lazy(() => import("../pages/studio/admin/page"));
@@ -145,6 +147,8 @@ const routes: RouteObject[] = [
       { path: "art-direction/knowledge", element: <ArtDirectionKnowledgePage /> },
       { path: "art-direction/template-family-drafts", element: <TemplateFamilyDraftsPage /> },
       { path: "art-direction/promoted-template-families", element: <PromotedTemplateFamiliesPage /> },
+      { path: "art-direction/canvas-instances", element: <CanvasInstancesPage /> },
+      { path: "editor/instance/:id", element: <InstanceEditorPage /> },
       { path: "approvals", element: <StudioApprovals /> },
       { path: "approvals/:id", element: <ApprovalDetail /> },
       // Admin Console
