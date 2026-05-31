@@ -7,10 +7,15 @@ import type {
   ResearchPack,
   ArtDirectionValidationReport,
   MappingResult,
+  ActivationResult,
+  ActivationReport,
 } from "@/lib/easel-api/artDirection";
 import ResearchPackUploadModal from "./components/ResearchPackUploadModal";
 import ValidationReportModal from "./components/ValidationReportModal";
 import MappingReportModal from "./components/MappingReportModal";
+import ActivationReportModal from "./components/ActivationReportModal";
+import ActivationConfirmModal from "./components/ActivationConfirmModal";
+import DeactivationConfirmModal from "./components/DeactivationConfirmModal";
 import ResearchPackCard from "./components/ResearchPackCard";
 
 // ─── Page ─────────────────────────────────────────────────────
@@ -36,6 +41,18 @@ export default function ArtDirectionResearchPacksPage() {
   const [mappingInProgress, setMappingInProgress] = useState<string | null>(null);
   const [mappingReport, setMappingReport] = useState<MappingResult["mappingReport"] | null>(null);
   const [mappingPhase, setMappingPhase] = useState<string>("");
+
+  // Activation
+  const [activationConfirmId, setActivationConfirmId] = useState<string | null>(null);
+  const [activationInProgress, setActivationInProgress] = useState<string | null>(null);
+  const [activationResult, setActivationResult] = useState<ActivationResult | null>(null);
+  const [activationReportId, setActivationReportId] = useState<string | null>(null);
+  const [activationReport, setActivationReport] = useState<ActivationReport | null>(null);
+  const [activationReportLoading, setActivationReportLoading] = useState(false);
+
+  // Deactivation
+  const [deactivationConfirmId, setDeactivationConfirmId] = useState<string | null>(null);
+  const [deactivationInProgress, setDeactivationInProgress] = useState<string | null>(null);
 
   const loadPacks = useCallback(async () => {
     if (!organizationId) return;
@@ -123,6 +140,47 @@ export default function ArtDirectionResearchPacksPage() {
     else setMappingReport(data);
   };
 
+  const handleActivate = async (packId: string) => {
+    setActivationInProgress(packId);
+    setActivationConfirmId(null);
+    setError(null);
+    const { data, error: err } = await ArtDirectionService.activateResearchPack(packId);
+    setActivationInProgress(null);
+    if (err) {
+      setError(err);
+    } else if (data) {
+      setActivationResult(data);
+      await loadPacks();
+    }
+  };
+
+  const handleDeactivate = async (packId: string) => {
+    setDeactivationInProgress(packId);
+    setDeactivationConfirmId(null);
+    setError(null);
+    const { data, error: err } = await ArtDirectionService.deactivateResearchPack(packId);
+    setDeactivationInProgress(null);
+    if (err) {
+      setError(err);
+    } else if (data) {
+      await loadPacks();
+    }
+  };
+
+  const handleViewActivationReport = async (packId: string) => {
+    setActivationReportId(packId);
+    setActivationReportLoading(true);
+    setError(null);
+    const { data, error: err } = await ArtDirectionService.getResearchPackActivationReport(packId);
+    if (err) {
+      setError(err);
+      setActivationReport(null);
+    } else {
+      setActivationReport(data);
+    }
+    setActivationReportLoading(false);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-paper font-inter flex items-center justify-center">
@@ -157,6 +215,13 @@ export default function ArtDirectionResearchPacksPage() {
               <p className="text-sm text-[#7a7068]">Upload, validate, map, and manage research packs for art direction generation.</p>
             </div>
             <div className="flex items-center gap-3">
+              <Link
+                to="/studio/art-direction/knowledge"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#eceae6] rounded-lg text-sm font-inter font-medium text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap"
+              >
+                <i className="ri-book-open-line text-sm" />
+                Active Knowledge
+              </Link>
               {isAdmin && !adminLoading && (
                 <button
                   onClick={() => setShowUpload(true)}
@@ -190,6 +255,28 @@ export default function ArtDirectionResearchPacksPage() {
             <div>
               <p className="text-sm font-inter font-medium text-[#2a1810]">Mapping pack contents…</p>
               <p className="text-xs text-[#7a7068] font-inter capitalize">{mappingPhase}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Activation progress banner */}
+        {activationInProgress && (
+          <div className="mb-4 p-4 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-3">
+            <i className="ri-loader-4-line text-emerald-600 animate-spin text-lg" />
+            <div>
+              <p className="text-sm font-inter font-medium text-[#2a1810]">Activating research pack…</p>
+              <p className="text-xs text-[#7a7068] font-inter">Promoting approved records into canonical engine knowledge.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Deactivation progress banner */}
+        {deactivationInProgress && (
+          <div className="mb-4 p-4 rounded-lg bg-red-50 border border-red-200 flex items-center gap-3">
+            <i className="ri-loader-4-line text-red-500 animate-spin text-lg" />
+            <div>
+              <p className="text-sm font-inter font-medium text-[#2a1810]">Deactivating research pack…</p>
+              <p className="text-xs text-[#7a7068] font-inter">Archiving active records. No data is being deleted.</p>
             </div>
           </div>
         )}
@@ -230,6 +317,91 @@ export default function ArtDirectionResearchPacksPage() {
           />
         )}
 
+        {/* Activation Report Modal */}
+        {activationReportId && (
+          <ActivationReportModal
+            pack={packs.find((p) => p.id === activationReportId) || null}
+            report={activationReport}
+            loading={activationReportLoading}
+            onClose={() => {
+              setActivationReportId(null);
+              setActivationReport(null);
+            }}
+          />
+        )}
+
+        {/* Activation Confirm Modal */}
+        {activationConfirmId && (
+          <ActivationConfirmModal
+            pack={packs.find((p) => p.id === activationConfirmId) || null}
+            onClose={() => setActivationConfirmId(null)}
+            onConfirm={() => handleActivate(activationConfirmId)}
+          />
+        )}
+
+        {/* Deactivation Confirm Modal */}
+        {deactivationConfirmId && (
+          <DeactivationConfirmModal
+            pack={packs.find((p) => p.id === deactivationConfirmId) || null}
+            onClose={() => setDeactivationConfirmId(null)}
+            onConfirm={() => handleDeactivate(deactivationConfirmId)}
+          />
+        )}
+
+        {/* Activation success modal */}
+        {activationResult && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+            <div className="bg-white rounded-xl border border-[#eceae6] shadow-xl max-w-lg w-full p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 flex items-center justify-center rounded-full bg-emerald-100">
+                  <i className="ri-shield-check-line text-emerald-600 text-lg" />
+                </div>
+                <div>
+                  <h3 className="font-garamond text-xl font-semibold text-[#2a1810]">Activation Complete</h3>
+                  <p className="text-xs text-[#7a7068] font-inter">Batch {activationResult.activationBatchId.slice(0, 8)}</p>
+                </div>
+              </div>
+              <div className="space-y-3 mb-6">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="bg-emerald-50 rounded-lg p-3 text-center border border-emerald-100">
+                    <p className="text-lg font-semibold text-emerald-700 font-inter">{activationResult.totalActivated}</p>
+                    <p className="text-[10px] text-emerald-600 font-inter">Activated</p>
+                  </div>
+                  <div className="bg-amber-50 rounded-lg p-3 text-center border border-amber-100">
+                    <p className="text-lg font-semibold text-amber-700 font-inter">{activationResult.totalSkipped}</p>
+                    <p className="text-[10px] text-amber-600 font-inter">Skipped</p>
+                  </div>
+                  <div className="bg-red-50 rounded-lg p-3 text-center border border-red-100">
+                    <p className="text-lg font-semibold text-red-700 font-inter">{activationResult.totalConflicts}</p>
+                    <p className="text-[10px] text-red-600 font-inter">Conflicts</p>
+                  </div>
+                </div>
+                {activationResult.conflicts.length > 0 && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-100">
+                    <p className="text-xs font-medium text-red-700 font-inter mb-1">Conflicts detected</p>
+                    <ul className="space-y-1">
+                      {activationResult.conflicts.slice(0, 5).map((c, i) => (
+                        <li key={i} className="text-xs text-red-600 font-inter">
+                          {c.type} — {c.key} v{c.version}: {c.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setActivationResult(null)}
+                  className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <i className="ri-check-line text-sm" />
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Empty state */}
         {packs.length === 0 && (
           <div className="text-center py-16">
@@ -261,9 +433,14 @@ export default function ArtDirectionResearchPacksPage() {
                 pack={pack}
                 isAdmin={isAdmin}
                 isMappingInProgress={mappingInProgress === pack.id}
+                isActivating={activationInProgress === pack.id}
+                isDeactivating={deactivationInProgress === pack.id}
                 onViewReport={() => handleViewValidationReport(pack.id)}
                 onMapPack={() => handleMapPack(pack.id)}
                 onViewMappingReport={() => handleViewMappingReport(pack.id)}
+                onActivate={() => setActivationConfirmId(pack.id)}
+                onDeactivate={() => setDeactivationConfirmId(pack.id)}
+                onViewActivationReport={() => handleViewActivationReport(pack.id)}
               />
             ))}
           </div>

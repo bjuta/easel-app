@@ -32,6 +32,7 @@ import { WifiOff, Cloud, Loader2 as SyncIcon } from "lucide-react";
 import AssetActivityLog from "./components/AssetActivityLog";
 import { Mail } from "lucide-react";
 import SpecimenGalleryModal from "./components/SpecimenGalleryModal";
+import ArtDirectionPreviewPanel from "./components/ArtDirectionPreviewPanel";
 import { AssetService } from "@/lib/easel-api";
 
 export interface EditorState {
@@ -248,6 +249,7 @@ function EditorPage() {
   // Collaboration panel states
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [activityLogOpen, setActivityLogOpen] = useState(false);
+  const [artDirectionPreviewOpen, setArtDirectionPreviewOpen] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
 
@@ -785,6 +787,7 @@ function EditorPage() {
           {specimenGalleryOpen && <SpecimenGalleryModal isOpen={specimenGalleryOpen} onClose={() => setSpecimenGalleryOpen(false)} state={state} />}
           {versionHistoryOpen && <VersionHistory isOpen={versionHistoryOpen} onClose={() => setVersionHistoryOpen(false)} assetId={assetId} onRestore={handleRestoreVersion} onCompare={handleCompareVersion} />}
           {compareModeOpen && <CompareMode isOpen={compareModeOpen} onClose={() => { setCompareModeOpen(false); setCompareVersion(null); }} currentState={state} compareVersion={compareVersion} />}
+          {artDirectionPreviewOpen && <ArtDirectionPreviewPanel organizationId={organizationId} isOpen={artDirectionPreviewOpen} onClose={() => setArtDirectionPreviewOpen(false)} />}
           {requestApprovalOpen && (
             <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/30 p-4">
               <div className="bg-white rounded-xl w-full max-w-md shadow-lg mx-4">
@@ -882,6 +885,10 @@ function EditorPage() {
               <button onClick={() => setActivityLogOpen(!activityLogOpen)} className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-inter font-semibold transition-colors whitespace-nowrap border ${activityLogOpen ? "bg-ink-black text-white border-ink-black" : "bg-white text-metadata-grey border-wk-softGrey hover:text-ink-black"}`} title="Activity log">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
                 Activity
+              </button>
+              <button onClick={() => setArtDirectionPreviewOpen(true)} className="flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-inter font-semibold transition-colors whitespace-nowrap border bg-white text-[#c45d3a] border-[#c45d3a]/30 hover:bg-[#c45d3a]/5" title="Art Direction Templates Preview">
+                <i className="ri-compass-3-line" style={{ fontSize: 12 }} />
+                Art Direction
               </button>
             </div>
 

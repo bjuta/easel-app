@@ -3,7 +3,7 @@ import { getDbClient } from '../../db/client.js';
 import { appEnv } from '../../config/env.js';
 
 export type AiJobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
-export type AiJobType = 'campaign_plan' | 'source_pack_enrichment' | 'specimen_extraction' | 'brand_dna_suggestion' | 'image_generation';
+export type AiJobType = 'campaign_plan' | 'source_pack_enrichment' | 'specimen_extraction' | 'brand_dna_suggestion' | 'image_generation' | 'brand_design_system_generation' | 'template_family_generation';
 export type AiArtifactType = 'suggestion' | 'extraction' | 'critique' | 'image' | 'plan';
 export type AiReviewStatus = 'needs_review' | 'approved' | 'rejected';
 

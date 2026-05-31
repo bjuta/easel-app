@@ -8,7 +8,9 @@ export type AiJobType =
   | "source_pack_enrichment"
   | "specimen_extraction"
   | "brand_dna_suggestion"
-  | "image_generation";
+  | "image_generation"
+  | "brand_design_system_generation"
+  | "template_family_generation";
 
 export interface AiJob {
   id: string;

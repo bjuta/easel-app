@@ -58,7 +58,20 @@ export type Wave1Repositories = {
   brandDesignSystems: Repo<BasicEntity>;
   researchPacks: Repo<BasicEntity>;
   artDirectionReviews: Repo<BasicEntity>;
-  // Admin entities
+  // Activation Knowledge
+  activationLogs: Repo<BasicEntity>;
+  artDirectionRefSchools: Repo<BasicEntity>;
+  artDirectionSurfaceSystems: Repo<BasicEntity>;
+  artDirectionTaxonomies: Repo<BasicEntity>;
+  artDirectionSpecimens: Repo<BasicEntity>;
+  artDirectionConstitutions: Repo<BasicEntity>;
+  artDirectionSchemas: Repo<BasicEntity>;
+  artDirectionExamples: Repo<BasicEntity>;
+  // Template Family Drafts
+  templateFamilyDrafts: Repo<BasicEntity>;
+  // Promoted Template Families
+  promotedTemplateFamilies: Repo<BasicEntity>;
+  // Admin Console
   adminSettings: Repo<BasicEntity>;
   adminSettingsAudit: Repo<BasicEntity>;
   adminNotifications: Repo<BasicEntity>;
@@ -152,6 +165,19 @@ export async function getWave1Repositories(): Promise<Wave1Repositories> {
     brandDesignSystems: await createRepository<BasicEntity>('studio_brand_design_systems', new Map()),
     researchPacks: await createRepository<BasicEntity>('studio_research_packs', new Map()),
     artDirectionReviews: await createRepository<BasicEntity>('studio_art_direction_reviews', new Map()),
+    // Activation Knowledge
+    activationLogs: await createRepository<BasicEntity>('art_direction_activation_logs', new Map()),
+    artDirectionRefSchools: await createRepository<BasicEntity>('art_direction_reference_schools', new Map()),
+    artDirectionSurfaceSystems: await createRepository<BasicEntity>('art_direction_surface_systems', new Map()),
+    artDirectionTaxonomies: await createRepository<BasicEntity>('art_direction_taxonomies', new Map()),
+    artDirectionSpecimens: await createRepository<BasicEntity>('art_direction_specimens', new Map()),
+    artDirectionConstitutions: await createRepository<BasicEntity>('art_direction_constitutions', new Map()),
+    artDirectionSchemas: await createRepository<BasicEntity>('art_direction_schemas', new Map()),
+    artDirectionExamples: await createRepository<BasicEntity>('art_direction_examples', new Map()),
+    // Template Family Drafts
+    templateFamilyDrafts: await createRepository<BasicEntity>('studio_template_family_drafts', new Map()),
+    // Promoted Template Families
+    promotedTemplateFamilies: await createRepository<BasicEntity>('studio_promoted_template_families', new Map()),
     // Admin
     adminSettings: await createRepository<BasicEntity>('admin_settings', new Map()),
     adminSettingsAudit: await createRepository<BasicEntity>('admin_settings_audit', new Map()),

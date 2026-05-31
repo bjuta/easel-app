@@ -62,6 +62,9 @@ const ArtDirectionWizardPage = lazy(() => import("../pages/studio/art-direction/
 const ArtDirectionDetailPage = lazy(() => import("../pages/studio/art-direction/detail/page"));
 const ArtDirectionResearchPacksPage = lazy(() => import("../pages/studio/art-direction/research-packs/page"));
 const ArtDirectionReviewPage = lazy(() => import("../pages/studio/art-direction/review/page"));
+const ArtDirectionKnowledgePage = lazy(() => import("../pages/studio/art-direction/knowledge/page"));
+const TemplateFamilyDraftsPage = lazy(() => import("../pages/studio/art-direction/template-family-drafts/page"));
+const PromotedTemplateFamiliesPage = lazy(() => import("../pages/studio/art-direction/promoted-template-families/page"));
 
 /* ─── ADMIN CONSOLE (code-split) ─── */
 const AdminOverviewPage = lazy(() => import("../pages/studio/admin/page"));
@@ -139,6 +142,9 @@ const routes: RouteObject[] = [
       { path: "art-direction/:id", element: <ArtDirectionDetailPage /> },
       { path: "art-direction/research-packs", element: <ArtDirectionResearchPacksPage /> },
       { path: "art-direction/review", element: <ArtDirectionReviewPage /> },
+      { path: "art-direction/knowledge", element: <ArtDirectionKnowledgePage /> },
+      { path: "art-direction/template-family-drafts", element: <TemplateFamilyDraftsPage /> },
+      { path: "art-direction/promoted-template-families", element: <PromotedTemplateFamiliesPage /> },
       { path: "approvals", element: <StudioApprovals /> },
       { path: "approvals/:id", element: <ApprovalDetail /> },
       // Admin Console

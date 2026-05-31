@@ -24,6 +24,11 @@ interface Props {
   onViewReport: () => void;
   onMapPack: () => void;
   onViewMappingReport: () => void;
+  onActivate?: () => void;
+  onDeactivate?: () => void;
+  onViewActivationReport?: () => void;
+  isActivating?: boolean;
+  isDeactivating?: boolean;
 }
 
 export default function ResearchPackCard({
@@ -33,6 +38,11 @@ export default function ResearchPackCard({
   onViewReport,
   onMapPack,
   onViewMappingReport,
+  onActivate,
+  onDeactivate,
+  onViewActivationReport,
+  isActivating,
+  isDeactivating,
 }: Props) {
   const status = statusConfig[pack.status] || statusConfig.uploaded;
   const reviewStatus = reviewStatusConfig[pack.reviewStatus] || reviewStatusConfig.pending;
@@ -43,6 +53,16 @@ export default function ResearchPackCard({
     pack.status !== "validation_failed";
 
   const hasMappingReport = pack.status === "mapped" || pack.status === "reviewed" || pack.status === "approved" || pack.status === "activated";
+  const hasActivationReport = pack.status === "activated";
+
+  const canActivate =
+    isAdmin &&
+    (pack.status === "mapped" || pack.status === "reviewed" || pack.status === "approved") &&
+    pack.reviewStatus === "approved";
+
+  const canDeactivate =
+    isAdmin &&
+    pack.status === "activated";
 
   return (
     <div className="bg-white rounded-lg border border-[#eceae6] p-5">
@@ -77,6 +97,16 @@ export default function ResearchPackCard({
         </div>
       )}
 
+      {/* Helper text for activated status */}
+      {pack.status === "activated" && (
+        <div className="mb-3 p-3 rounded-md bg-emerald-50 border border-emerald-200">
+          <p className="text-xs text-emerald-700 font-inter">
+            <i className="ri-shield-check-line mr-1" />
+            This pack is active. Its canonical knowledge records are now available in the engine.
+          </p>
+        </div>
+      )}
+
       {/* Stats grid */}
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-4">
         <StatCell label="Schools" value={pack.numReferenceSchools} />
@@ -106,6 +136,16 @@ export default function ResearchPackCard({
           </button>
         )}
 
+        {hasActivationReport && onViewActivationReport && (
+          <button
+            onClick={onViewActivationReport}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 text-xs font-inter font-medium text-emerald-700 hover:bg-emerald-50 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <i className="ri-shield-check-line text-xs" />
+            Activation Report
+          </button>
+        )}
+
         {canMap && !isMappingInProgress && (
           <button
             onClick={onMapPack}
@@ -123,18 +163,27 @@ export default function ResearchPackCard({
           </span>
         )}
 
-        <div className="ml-auto">
-          {isAdmin && pack.status === "approved" && (
-            <button
-              disabled
-              title="Activation will be available after import mapping is implemented."
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#7a7068] cursor-not-allowed opacity-50 whitespace-nowrap"
-            >
-              <i className="ri-lock-2-line text-xs" />
-              Activate
-            </button>
-          )}
-        </div>
+        {canActivate && (
+          <button
+            onClick={onActivate}
+            disabled={isActivating}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-inter font-medium text-emerald-700 hover:bg-emerald-600 hover:text-white transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            {isActivating ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-shield-check-line text-xs" />}
+            {isActivating ? "Activating…" : "Activate Pack"}
+          </button>
+        )}
+
+        {canDeactivate && (
+          <button
+            onClick={onDeactivate}
+            disabled={isDeactivating}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-inter font-medium text-red-700 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            {isDeactivating ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-shield-flash-line text-xs" />}
+            {isDeactivating ? "Deactivating…" : "Deactivate"}
+          </button>
+        )}
       </div>
     </div>
   );

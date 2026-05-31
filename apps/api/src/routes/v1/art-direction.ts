@@ -15,6 +15,35 @@ import {
 import { randomUUID } from "node:crypto";
 import { uploadResearchPack } from "../../services/artDirection/researchPackUploader.js";
 import { mapResearchPack } from "../../services/artDirection/researchPackMapper.js";
+import { activateResearchPack, deactivateResearchPack } from "../../services/artDirection/activationService.js";
+import {
+  generateBrandDesignSystem,
+  getSourceKnowledgeUsed,
+  type GeneratorRepos,
+} from "../../services/ai/brandDesignSystemGenerator.js";
+import {
+  brandDesignSystemGenerationInputSchema,
+} from "../../services/ai/brandDesignSystemSchemas.js";
+import {
+  promoteTemplateFamilyDraft,
+  activatePromotedTemplateFamily,
+  deactivatePromotedTemplateFamily,
+  listPromotedTemplateFamilies,
+  getPromotedTemplateFamily,
+} from "../../services/artDirection/promotionService.js";
+import {
+  templateFamilyGenerationInputSchema,
+} from "../../services/ai/templateFamilySchemas.js";
+import {
+  generateTemplateFamilies,
+  getTemplateFamilyDrafts,
+  getTemplateFamilyDraft,
+  updateDraftStatus,
+} from "../../services/ai/templateFamilyGenerator.js";
+import {
+  renderTemplateFamilyPreview,
+  validateRenderPreviewInput,
+} from "../../services/ai/canvasBlueprintRenderer.js";
 
 // ─── Schemas ───────────────────────────────────────────────────
 
@@ -25,6 +54,13 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).optional(),
   status: z.string().optional(),
   reviewStatus: z.string().optional(),
+});
+
+const promotedFamilyListQuerySchema = z.object({
+  organizationId: z.string().min(1).optional(),
+  limit: z.coerce.number().int().positive().optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  status: z.string().optional(),
 });
 
 const createBrandDesignSystemSchema = z.object({
@@ -88,6 +124,36 @@ const updateReviewSchema = z.object({
 const mapPackSchema = z.object({
   dryRun: z.boolean().optional(),
   skipExistingKeys: z.boolean().optional(),
+});
+
+const activatePackSchema = z.object({
+  replaceExisting: z.boolean().optional(),
+});
+
+const knowledgeQuerySchema = z.object({
+  organizationId: z.string().min(1).optional(),
+  type: z.string().optional(),
+  status: z.string().optional(),
+  limit: z.coerce.number().int().positive().optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+
+const templateFamilyGenerateSchema = z.object({
+  organizationId: z.string().min(1),
+  brandId: z.string().min(1),
+  brandDesignSystemId: z.string().min(1),
+  selectedTemplateBriefIds: z.array(z.string()).optional(),
+  selectedSurfaces: z.array(z.string()).optional(),
+  selectedIntents: z.array(z.string()).optional(),
+  formatTargets: z.array(z.string()).optional(),
+  preferredProvider: z.string().optional(),
+  preferredModel: z.string().optional(),
+});
+
+const templateFamilyDraftUpdateSchema = z.object({
+  status: z.enum(["draft", "needs_review", "approved", "rejected", "archived"]).optional(),
+  reviewStatus: z.enum(["draft", "needs_review", "approved", "rejected", "archived"]).optional(),
+  reviewNotes: z.string().optional(),
 });
 
 // ─── Helpers ───────────────────────────────────────────────────
@@ -202,6 +268,99 @@ export async function registerArtDirectionRoutes(
     return singleSuccess(reply, created);
   });
 
+  // ── Generate Brand Design System ──
+  app.post("/v1/art-direction/brand-design-systems/generate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const b = brandDesignSystemGenerationInputSchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+
+    const access = await requireOrgAccess(auth.user!, b.data.organizationId, reply);
+    if (!access.ok) return singleFailure(reply, access.error, 403);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const result = await generateBrandDesignSystem(
+      {
+        organizationId: b.data.organizationId,
+        brandId: b.data.brandId,
+        name: b.data.name,
+        onboardingInput: b.data.onboardingInput,
+        sourcePackIds: b.data.sourcePackIds,
+        requiredSurfaces: b.data.requiredSurfaces,
+        preferredReferenceSchools: b.data.preferredReferenceSchools,
+        excludedReferenceSchools: b.data.excludedReferenceSchools,
+        preferredProvider: b.data.preferredProvider,
+        preferredModel: b.data.preferredModel,
+      },
+      {
+        knowledgeRepos: {
+          art_direction_constitutions: repos.artDirectionConstitutions,
+          art_direction_taxonomies: repos.artDirectionTaxonomies,
+          art_direction_reference_schools: repos.artDirectionRefSchools,
+          art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+          art_direction_specimens: repos.artDirectionSpecimens,
+          art_direction_schemas: repos.artDirectionSchemas,
+          art_direction_examples: repos.artDirectionExamples,
+        },
+        brands: {
+          get: async (id: string) => {
+            const record = await repos.brands.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        sourcePacks: {
+          get: async (id: string) => {
+            const record = await repos.sourcePacks.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.sourcePacks.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
+        },
+        brandDesignSystems: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.brandDesignSystems.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.brandDesignSystems.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        artDirectionReviews: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.artDirectionReviews.create(data);
+            return record as Record<string, unknown>;
+          },
+        },
+      },
+      auth.userId!
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Generation failed.", 400);
+    }
+
+    return singleSuccess(reply, {
+      brandDesignSystemId: result.brandDesignSystemId,
+      jobId: result.jobId,
+      confidence: result.output?.confidence,
+      requiresHumanApproval: true,
+      missingSurfaces: result.output?.sourceKnowledgeUsed?.length ?? 0,
+    });
+  });
+
   app.get(
     "/v1/art-direction/brand-design-systems/:id",
     async (req, reply) => {
@@ -225,6 +384,52 @@ export async function registerArtDirectionRoutes(
       }
 
       return singleSuccess(reply, item);
+    }
+  );
+
+  // ── Source Knowledge Used ──
+  app.get(
+    "/v1/art-direction/brand-design-systems/:id/source-knowledge",
+    async (req, reply) => {
+      const auth = requireAuth(req, reply);
+      if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+      const p = idParamSchema.safeParse(req.params);
+      if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+      const item = await repos.brandDesignSystems.get(p.data.id);
+      if (!item)
+        return singleFailure(reply, "Brand design system not found.");
+
+      if (item.organizationId) {
+        const access = await requireOrgAccess(
+          auth.user!,
+          item.organizationId,
+          reply
+        );
+        if (!access.ok) return singleFailure(reply, access.error, 403);
+      }
+
+      const result = await getSourceKnowledgeUsed(p.data.id, {
+        get: async (id: string) => {
+          const record = await repos.brandDesignSystems.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        create: async (data: Record<string, unknown>) => {
+          const record = await repos.brandDesignSystems.create(data);
+          return record as Record<string, unknown>;
+        },
+        update: async (id: string, patch: Record<string, unknown>) => {
+          const record = await repos.brandDesignSystems.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+      });
+
+      if (!result.success) {
+        return singleFailure(reply, result.error || "Failed to load source knowledge.", 400);
+      }
+
+      return singleSuccess(reply, result.sourceKnowledge);
     }
   );
 
@@ -375,6 +580,631 @@ export async function registerArtDirectionRoutes(
         : singleFailure(reply, "Brand design system not found.");
     }
   );
+
+  // ── Request Changes ──
+  app.post(
+    "/v1/art-direction/brand-design-systems/:id/request-changes",
+    async (req, reply) => {
+      const auth = requireAuth(req, reply);
+      if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+      const p = idParamSchema.safeParse(req.params);
+      const b = z.object({ notes: z.string().optional() }).safeParse(req.body || {});
+      if (!p.success || !b.success)
+        return singleFailure(reply, "Invalid request.", 400);
+
+      const item = await repos.brandDesignSystems.get(p.data.id);
+      if (!item)
+        return singleFailure(reply, "Brand design system not found.");
+
+      if (item.organizationId) {
+        const access = await requireOrgAccess(
+          auth.user!,
+          item.organizationId,
+          reply
+        );
+        if (!access.ok) return singleFailure(reply, access.error, 403);
+      }
+
+      if (item.status !== "needs_review") {
+        return singleFailure(
+          reply,
+          "Only systems in review can have changes requested.",
+          400
+        );
+      }
+
+      const updated = await repos.brandDesignSystems.update(p.data.id, {
+        status: "draft",
+        reviewNotes: b.data.notes || item.reviewNotes,
+      });
+      return updated
+        ? singleSuccess(reply, updated)
+        : singleFailure(reply, "Brand design system not found.");
+    }
+  );
+
+  // ── Template Family Generation ──
+  app.post("/v1/art-direction/template-families/generate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const b = templateFamilyGenerateSchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+
+    const access = await requireOrgAccess(auth.user!, b.data.organizationId, reply);
+    if (!access.ok) return singleFailure(reply, access.error, 403);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const result = await generateTemplateFamilies(
+      {
+        organizationId: b.data.organizationId,
+        brandId: b.data.brandId,
+        brandDesignSystemId: b.data.brandDesignSystemId,
+        selectedTemplateBriefIds: b.data.selectedTemplateBriefIds,
+        selectedSurfaces: b.data.selectedSurfaces,
+        selectedIntents: b.data.selectedIntents,
+        formatTargets: b.data.formatTargets,
+        preferredProvider: b.data.preferredProvider,
+        preferredModel: b.data.preferredModel,
+      },
+      {
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        templateFamilyDrafts: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.templateFamilyDrafts.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.templateFamilyDrafts.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.templateFamilyDrafts.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.templateFamilyDrafts.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
+        },
+      },
+      auth.userId!
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Generation failed.", 400);
+    }
+
+    return singleSuccess(reply, {
+      templateFamilyDraftIds: result.templateFamilyDraftIds,
+      jobId: result.jobId,
+      draftCount: result.templateFamilyDraftIds?.length ?? 0,
+      confidence: result.output?.confidence,
+      requiresHumanApproval: true,
+    });
+  });
+
+  // ── Template Family Drafts List ──
+  app.get("/v1/art-direction/template-family-drafts", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = listQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await getTemplateFamilyDrafts(
+      orgId || '',
+      undefined,
+      {
+        create: async (data: Record<string, unknown>) => {
+          const record = await repos.templateFamilyDrafts.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id: string) => {
+          const record = await repos.templateFamilyDrafts.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id: string, patch: Record<string, unknown>) => {
+          const record = await repos.templateFamilyDrafts.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters?: Record<string, unknown>) => {
+          const result = await repos.templateFamilyDrafts.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      q.data.limit,
+      q.data.offset
+    );
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Template Family Draft Detail ──
+  app.get("/v1/art-direction/template-family-drafts/:id", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    return singleSuccess(reply, item);
+  });
+
+  // ── Template Family Draft Submit Review ──
+  app.post("/v1/art-direction/template-family-drafts/:id/submit-review", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    if (item.status !== "draft") {
+      return singleFailure(reply, "Only draft drafts can be submitted for review.", 400);
+    }
+
+    const updated = await repos.templateFamilyDrafts.update(p.data.id, { status: "needs_review", reviewStatus: "needs_review" });
+    return updated ? singleSuccess(reply, updated) : singleFailure(reply, "Draft not found.");
+  });
+
+  // ── Template Family Draft Approve ──
+  app.post("/v1/art-direction/template-family-drafts/:id/approve", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    if (item.status !== "needs_review") {
+      return singleFailure(reply, "Only drafts in review can be approved.", 400);
+    }
+
+    const updated = await repos.templateFamilyDrafts.update(p.data.id, { status: "approved", reviewStatus: "approved" });
+    return updated ? singleSuccess(reply, updated) : singleFailure(reply, "Draft not found.");
+  });
+
+  // ── Template Family Draft Reject ──
+  app.post("/v1/art-direction/template-family-drafts/:id/reject", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    if (item.status !== "needs_review") {
+      return singleFailure(reply, "Only drafts in review can be rejected.", 400);
+    }
+
+    const updated = await repos.templateFamilyDrafts.update(p.data.id, { status: "rejected", reviewStatus: "rejected" });
+    return updated ? singleSuccess(reply, updated) : singleFailure(reply, "Draft not found.");
+  });
+
+  // ── Template Family Draft Request Changes ──
+  app.post("/v1/art-direction/template-family-drafts/:id/request-changes", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    const b = z.object({ notes: z.string().optional() }).safeParse(req.body || {});
+    if (!p.success || !b.success) return singleFailure(reply, "Invalid request.", 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    if (item.status !== "needs_review") {
+      return singleFailure(reply, "Only drafts in review can have changes requested.", 400);
+    }
+
+    const updated = await repos.templateFamilyDrafts.update(p.data.id, {
+      status: "draft",
+      reviewStatus: "draft",
+      reviewNotes: b.data.notes || item.reviewNotes,
+    });
+    return updated ? singleSuccess(reply, updated) : singleFailure(reply, "Draft not found.");
+  });
+
+  // ── Template Family Draft Update ──
+  app.patch("/v1/art-direction/template-family-drafts/:id", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    const b = templateFamilyDraftUpdateSchema.safeParse(req.body);
+    if (!p.success || !b.success) return singleFailure(reply, "Invalid request.", 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, item.organizationId, reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const updated = await repos.templateFamilyDrafts.update(p.data.id, b.data);
+    return updated ? singleSuccess(reply, updated) : singleFailure(reply, "Draft not found.");
+  });
+
+  // ── Promote Template Family Draft ──
+  app.post("/v1/art-direction/template-family-drafts/:id/promote", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const p = idParamSchema.safeParse(req.params);
+    const b = z.object({ replaceExisting: z.boolean().optional() }).safeParse(req.body || {});
+    if (!p.success || !b.success) return singleFailure(reply, "Invalid request.", 400);
+
+    const item = await repos.templateFamilyDrafts.get(p.data.id);
+    if (!item) return singleFailure(reply, "Template family draft not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, String(item.organizationId), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await promoteTemplateFamilyDraft(
+      {
+        draftId: p.data.id,
+        userId: auth.userId!,
+        replaceExisting: b.data.replaceExisting,
+      },
+      {
+        promotedTemplateFamilies: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.promotedTemplateFamilies.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
+        },
+        templateFamilyDrafts: {
+          get: async (id: string) => {
+            const record = await repos.templateFamilyDrafts.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.templateFamilyDrafts.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Promotion failed.", 400);
+    }
+
+    return singleSuccess(reply, {
+      promotedTemplateFamilyId: result.promotedTemplateFamilyId,
+      skipped: result.skipped,
+      conflict: result.conflict,
+      conflictReport: result.conflictReport,
+      activationLog: result.activationLog,
+    });
+  });
+
+  // ── Activate Promoted Template Family ──
+  app.post("/v1/art-direction/template-families/:id/activate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.promotedTemplateFamilies.get(p.data.id);
+    if (!item) return singleFailure(reply, "Promoted template family not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, String(item.organizationId), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await activatePromotedTemplateFamily(
+      p.data.id,
+      auth.userId!,
+      {
+        promotedTemplateFamilies: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.promotedTemplateFamilies.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
+        },
+        templateFamilyDrafts: {
+          get: async (id: string) => {
+            const record = await repos.templateFamilyDrafts.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.templateFamilyDrafts.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Activation failed.", 400);
+    }
+
+    return singleSuccess(reply, result);
+  });
+
+  // ── Deactivate Promoted Template Family ──
+  app.post("/v1/art-direction/template-families/:id/deactivate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.promotedTemplateFamilies.get(p.data.id);
+    if (!item) return singleFailure(reply, "Promoted template family not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, String(item.organizationId), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await deactivatePromotedTemplateFamily(
+      p.data.id,
+      auth.userId!,
+      {
+        promotedTemplateFamilies: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.promotedTemplateFamilies.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
+        },
+        templateFamilyDrafts: {
+          get: async (id: string) => {
+            const record = await repos.templateFamilyDrafts.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.templateFamilyDrafts.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Deactivation failed.", 400);
+    }
+
+    return singleSuccess(reply, result);
+  });
+
+  // ── Render Preview ──
+  app.post("/v1/art-direction/template-families/:id/render-preview", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    const input = validateRenderPreviewInput(req.body);
+    if (!p.success || !input.valid) return singleFailure(reply, p.success ? input.error : p.error.message, 400);
+
+    const item = await repos.promotedTemplateFamilies.get(p.data.id);
+    if (!item) return singleFailure(reply, "Promoted template family not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, String(item.organizationId), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    const result = await renderTemplateFamilyPreview(
+      p.data.id,
+      input.data,
+      {
+        promotedTemplateFamilies: {
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        brandDesignSystems: {
+          get: async (id: string) => {
+            const record = await repos.brandDesignSystems.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Render failed.", 400);
+    }
+
+    return singleSuccess(reply, result.output);
+  });
+
+  // ── Promoted Template Families List ──
+  app.get("/v1/art-direction/promoted-template-families", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = promotedFamilyListQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await listPromotedTemplateFamilies(
+      orgId || '',
+      {
+        create: async (data: Record<string, unknown>) => {
+          const record = await repos.promotedTemplateFamilies.create(data);
+          return record as Record<string, unknown>;
+        },
+        get: async (id: string) => {
+          const record = await repos.promotedTemplateFamilies.get(id);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        update: async (id: string, patch: Record<string, unknown>) => {
+          const record = await repos.promotedTemplateFamilies.update(id, patch);
+          return record ? (record as Record<string, unknown>) : null;
+        },
+        list: async (filters?: Record<string, unknown>) => {
+          const result = await repos.promotedTemplateFamilies.list(filters);
+          return {
+            data: result.data as Record<string, unknown>[],
+            count: result.count,
+          };
+        },
+      },
+      q.data.limit,
+      q.data.offset,
+      q.data.status
+    );
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Promoted Template Family Detail ──
+  app.get("/v1/art-direction/promoted-template-families/:id", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const item = await repos.promotedTemplateFamilies.get(p.data.id);
+    if (!item) return singleFailure(reply, "Promoted template family not found.");
+
+    if (item.organizationId) {
+      const access = await requireOrgAccess(auth.user!, String(item.organizationId), reply);
+      if (!access.ok) return singleFailure(reply, access.error, 403);
+    }
+
+    return singleSuccess(reply, item);
+  });
 
   // ── Research Packs ──
 
@@ -695,6 +1525,355 @@ export async function registerArtDirectionRoutes(
         : singleFailure(reply, "Research pack not found.");
     }
   );
+
+  // ── Activate Research Pack ──
+  app.post(
+    "/v1/art-direction/research-packs/:id/activate",
+    async (req, reply) => {
+      const auth = requireAuth(req, reply);
+      if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+      const admin = await requireProductAdmin(auth.user!, reply);
+      if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+      const p = idParamSchema.safeParse(req.params);
+      const b = activatePackSchema.safeParse(req.body || {});
+      if (!p.success || !b.success)
+        return singleFailure(reply, "Invalid request.", 400);
+
+      const item = await repos.researchPacks.get(p.data.id);
+      if (!item) return singleFailure(reply, "Research pack not found.");
+
+      if (item.organizationId) {
+        const access = await requireOrgAccess(
+          auth.user!,
+          String(item.organizationId),
+          reply
+        );
+        if (!access.ok) return singleFailure(reply, access.error, 403);
+      }
+
+      const result = await activateResearchPack(
+        p.data.id,
+        auth.userId!,
+        {
+          researchPacks: {
+            get: async (id: string) => {
+              const record = await repos.researchPacks.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+            update: async (id: string, patch: Record<string, unknown>) => {
+              const record = await repos.researchPacks.update(id, patch);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          artDirectionReviews: {
+            list: async (filters?: Record<string, unknown>) => {
+              const result = await repos.artDirectionReviews.list(filters);
+              return {
+                data: result.data as Record<string, unknown>[],
+                count: result.count,
+              };
+            },
+            get: async (id: string) => {
+              const record = await repos.artDirectionReviews.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          activationLogs: {
+            create: async (data: Record<string, unknown>) => {
+              const record = await repos.activationLogs.create(data);
+              return record as Record<string, unknown>;
+            },
+          },
+          knowledgeRepos: {
+            art_direction_constitutions: repos.artDirectionConstitutions,
+            art_direction_taxonomies: repos.artDirectionTaxonomies,
+            art_direction_reference_schools: repos.artDirectionRefSchools,
+            art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+            art_direction_specimens: repos.artDirectionSpecimens,
+            art_direction_schemas: repos.artDirectionSchemas,
+            art_direction_examples: repos.artDirectionExamples,
+          },
+        },
+        {
+          replaceExisting: b.data.replaceExisting,
+        }
+      );
+
+      if (!result.success) {
+        return singleFailure(reply, result.error || "Activation failed.", 400);
+      }
+
+      return singleSuccess(reply, result);
+    }
+  );
+
+  // ── Deactivate Research Pack ──
+  app.post(
+    "/v1/art-direction/research-packs/:id/deactivate",
+    async (req, reply) => {
+      const auth = requireAuth(req, reply);
+      if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+      const admin = await requireProductAdmin(auth.user!, reply);
+      if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+      const p = idParamSchema.safeParse(req.params);
+      if (!p.success) return singleFailure(reply, "Invalid request.", 400);
+
+      const item = await repos.researchPacks.get(p.data.id);
+      if (!item) return singleFailure(reply, "Research pack not found.");
+
+      if (item.organizationId) {
+        const access = await requireOrgAccess(
+          auth.user!,
+          String(item.organizationId),
+          reply
+        );
+        if (!access.ok) return singleFailure(reply, access.error, 403);
+      }
+
+      const result = await deactivateResearchPack(
+        p.data.id,
+        auth.userId!,
+        {
+          researchPacks: {
+            get: async (id: string) => {
+              const record = await repos.researchPacks.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+            update: async (id: string, patch: Record<string, unknown>) => {
+              const record = await repos.researchPacks.update(id, patch);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          artDirectionReviews: {
+            list: async (filters?: Record<string, unknown>) => {
+              const result = await repos.artDirectionReviews.list(filters);
+              return {
+                data: result.data as Record<string, unknown>[],
+                count: result.count,
+              };
+            },
+            get: async (id: string) => {
+              const record = await repos.artDirectionReviews.get(id);
+              return record ? (record as Record<string, unknown>) : null;
+            },
+          },
+          activationLogs: {
+            create: async (data: Record<string, unknown>) => {
+              const record = await repos.activationLogs.create(data);
+              return record as Record<string, unknown>;
+            },
+          },
+          knowledgeRepos: {
+            art_direction_constitutions: repos.artDirectionConstitutions,
+            art_direction_taxonomies: repos.artDirectionTaxonomies,
+            art_direction_reference_schools: repos.artDirectionRefSchools,
+            art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+            art_direction_specimens: repos.artDirectionSpecimens,
+            art_direction_schemas: repos.artDirectionSchemas,
+            art_direction_examples: repos.artDirectionExamples,
+          },
+        }
+      );
+
+      if (!result.success) {
+        return singleFailure(reply, result.error || "Deactivation failed.", 400);
+      }
+
+      return singleSuccess(reply, result);
+    }
+  );
+
+  // ── Activation Report ──
+  app.get(
+    "/v1/art-direction/research-packs/:id/activation-report",
+    async (req, reply) => {
+      const auth = requireAuth(req, reply);
+      if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+      const p = idParamSchema.safeParse(req.params);
+      if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+      const item = await repos.researchPacks.get(p.data.id);
+      if (!item) return singleFailure(reply, "Research pack not found.");
+
+      if (item.organizationId) {
+        const access = await requireOrgAccess(
+          auth.user!,
+          item.organizationId,
+          reply
+        );
+        if (!access.ok) return singleFailure(reply, access.error, 403);
+      }
+
+      const report = (item.activationReport as Record<string, unknown>) || {};
+      return singleSuccess(reply, report);
+    }
+  );
+
+  // ── Active Knowledge: Reference Schools ──
+  app.get("/v1/art-direction/reference-schools", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionRefSchools.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Surface Systems ──
+  app.get("/v1/art-direction/surface-systems", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionSurfaceSystems.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Taxonomies ──
+  app.get("/v1/art-direction/taxonomies", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionTaxonomies.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Specimens ──
+  app.get("/v1/art-direction/specimens", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionSpecimens.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Constitutions ──
+  app.get("/v1/art-direction/constitutions", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionConstitutions.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Schemas ──
+  app.get("/v1/art-direction/schemas", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionSchemas.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
+
+  // ── Active Knowledge: Examples ──
+  app.get("/v1/art-direction/examples", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message);
+
+    const orgId = q.data.organizationId;
+    if (orgId) {
+      const access = await requireOrgAccess(auth.user!, orgId, reply);
+      if (!access.ok) return listFailure(reply, access.error);
+    }
+
+    const { data, count } = await repos.artDirectionExamples.list({
+      organizationId: orgId,
+      status: q.data.status,
+      limit: q.data.limit,
+      offset: q.data.offset,
+    });
+    return listSuccess(reply, data, count);
+  });
 
   // ── Art Direction Reviews ──
 

@@ -87,6 +87,27 @@ export default function ArtDirectionOverviewPage() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link
+                to="/studio/art-direction/template-family-drafts"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Template Drafts
+              </Link>
+              <Link
+                to="/studio/art-direction/promoted-template-families"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+              >
+                <i className="ri-check-double-line text-sm" />
+                Promoted Families
+              </Link>
+              <Link
+                to="/studio/art-direction/knowledge"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap"
+              >
+                <i className="ri-book-open-line text-sm" />
+                Active Knowledge
+              </Link>
+              <Link
                 to="/studio/art-direction/research-packs"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#eceae6] text-xs font-inter font-medium text-[#7a7068] hover:text-[#2a1810] hover:bg-[#faf9f7] transition-colors whitespace-nowrap"
               >
