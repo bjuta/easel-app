@@ -41,4 +41,6 @@ export const easelApiConfig = {
   isCampaignGenerationJobsHttp: true,
   artworkGenerationJobsTransport: "http",
   isArtworkGenerationJobsHttp: true,
+  artDirectionTransport: "http",
+  isArtDirectionHttp: true,
 };

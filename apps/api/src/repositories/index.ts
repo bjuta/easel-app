@@ -54,6 +54,10 @@ export type Wave1Repositories = {
   publishConnectors: Repo<BasicEntity>;
   publishLogs: Repo<BasicEntity>;
   analyticsEvents: Repo<BasicEntity>;
+  // Art Direction
+  brandDesignSystems: Repo<BasicEntity>;
+  researchPacks: Repo<BasicEntity>;
+  artDirectionReviews: Repo<BasicEntity>;
   // Admin entities
   adminSettings: Repo<BasicEntity>;
   adminSettingsAudit: Repo<BasicEntity>;
@@ -144,6 +148,10 @@ export async function getWave1Repositories(): Promise<Wave1Repositories> {
     publishConnectors: await createRepository<BasicEntity>('studio_publish_connectors', new Map()),
     publishLogs: await createRepository<BasicEntity>('studio_publish_logs', new Map()),
     analyticsEvents: await createRepository<BasicEntity>('studio_analytics_events', new Map()),
+    // Art Direction
+    brandDesignSystems: await createRepository<BasicEntity>('studio_brand_design_systems', new Map()),
+    researchPacks: await createRepository<BasicEntity>('studio_research_packs', new Map()),
+    artDirectionReviews: await createRepository<BasicEntity>('studio_art_direction_reviews', new Map()),
     // Admin
     adminSettings: await createRepository<BasicEntity>('admin_settings', new Map()),
     adminSettingsAudit: await createRepository<BasicEntity>('admin_settings_audit', new Map()),

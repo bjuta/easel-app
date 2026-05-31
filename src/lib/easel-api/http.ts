@@ -52,16 +52,18 @@ export async function apiFetch<T>(
       throw new Error('Authentication required. Please log in to continue.');
     }
 
+    const isFormData = options.body instanceof FormData;
+
     const response = await fetch(`${easelApiConfig.apiBaseUrl}${path}`, {
       method: options.method || "GET",
       credentials: "include",
       headers: {
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         "X-Request-ID": requestId,
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(options.headers || {}),
       },
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: isFormData ? (options.body as FormData) : (options.body ? JSON.stringify(options.body) : undefined),
       signal: controller.signal,
     });
 

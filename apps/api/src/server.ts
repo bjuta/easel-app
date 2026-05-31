@@ -31,6 +31,14 @@ export async function createServer() {
   app.log.info('registering_cors');
   await registerCors(app);
 
+  app.log.info('registering_multipart');
+  await app.register(import('@fastify/multipart'), {
+    limits: {
+      fileSize: 50 * 1024 * 1024, // 50MB
+      files: 1,
+    }
+  });
+
   app.log.info('registering_health_routes');
   await registerHealthRoutes(app);
 

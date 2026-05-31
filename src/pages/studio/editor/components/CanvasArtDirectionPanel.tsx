@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { ArtDirectionService } from "@/lib/easel-api";
-import type { BrandDesignSystem } from "@/mocks/artDirection";
+import type { BrandDesignSystem } from "@/lib/easel-api/artDirection";
 
 interface CanvasArtDirectionPanelProps {
   currentSurface?: string;

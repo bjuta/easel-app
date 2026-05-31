@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { ArtDirectionService } from "@/lib/easel-api";
-import type { BrandDesignSystem } from "@/mocks/artDirection";
+import type { BrandDesignSystem } from "@/lib/easel-api/artDirection";
 
 const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType }> = {
   draft: { label: "Draft", color: "bg-amber-100 text-amber-800", icon: Clock },

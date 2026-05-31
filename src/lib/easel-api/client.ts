@@ -6,6 +6,9 @@ import type { ApiResult, ApiListResult } from "./types";
 //  No direct Supabase product-table access from the frontend.
 // ═══════════════════════════════════════════════════════════════
 const FRONTEND_SUPABASE_PRODUCT_TABLES = new Set([
+  "studio_brand_design_systems",
+  "studio_research_packs",
+  "studio_art_direction_reviews",
   "profiles",
   "studio_connectors",
   "studio_asset_packs",

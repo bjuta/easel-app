@@ -16,6 +16,8 @@ export type PresignedUploadResult = {
 
 export interface StorageService {
   createPresignedUploadUrl(input: PresignedUploadInput): Promise<PresignedUploadResult>;
+  putBuffer(key: string, buffer: Buffer, contentType: string): Promise<{ url: string }>;
+  getBuffer(key: string): Promise<Buffer | null>;
   deleteObject(storageKey: string): Promise<void>;
   getStorageStatus(): Promise<StorageStatus>;
 }

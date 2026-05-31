@@ -112,27 +112,48 @@ export interface BrandDesignSystem {
 
 export interface ResearchPack {
   id: string;
+  organizationId: string;
   name: string;
   version: string;
-  status: string;
-  importedBy: string;
-  importedAt: string;
-  reviewStatus: string;
+  status: "uploaded" | "imported" | "mapped" | "reviewed" | "approved" | "activated" | "validation_failed";
+  importedBy?: string;
+  importedAt?: string;
+  reviewStatus: "pending" | "in_review" | "approved" | "rejected";
   numReferenceSchools: number;
   numSpecimens: number;
   numSurfaces: number;
-  activationStatus: string;
+  validationReport?: Record<string, unknown>;
+  mappingReport?: Record<string, unknown>;
+  filePath?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  // Provenance
+  uploadedBy?: string;
+  uploadedAt?: string;
+  originalFilename?: string;
+  fileChecksum?: string;
+  fileSizeBytes?: number;
+  validationEngineVersion?: string;
 }
 
 export interface ReviewQueueItem {
   id: string;
-  type: "reference_school" | "specimen" | "surface_system" | "brand_design_system" | "template_brief" | "dna_suggestion";
-  name: string;
-  source: string;
-  confidence: number;
-  riskLevel: "low" | "medium" | "high" | "critical";
-  status: "pending" | "approved" | "rejected" | "needs_changes" | "reference_only" | "active";
-  createdBy: string;
+  organizationId: string;
+  itemType: "token_change" | "composition_rule" | "surface_rule" | "cta_intent" | "quality_gate" | "template_brief" | "research_pack" | "constitution" | "taxonomy" | "reference_school" | "surface_system" | "specimen" | "schema" | "example";
+  itemId: string;
+  itemName: string;
+  source?: string;
+  sourcePath?: string;
+  confidence?: number;
+  riskLevel?: "low" | "medium" | "high";
+  status: "pending" | "approved" | "rejected" | "needs_changes";
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  reviewNotes?: string;
+  payloadJson?: Record<string, unknown>;
+  provenanceJson?: Record<string, unknown>;
+  validationWarnings?: Array<{ code: string; message: string }>;
 }
 
 export interface CTASystemRule {
@@ -1063,6 +1084,7 @@ export const mockBrandDesignSystems: BrandDesignSystem[] = [
 export const mockResearchPacks: ResearchPack[] = [
   {
     id: "rp_001",
+    organizationId: "org_001",
     name: "Global Automotive Research Pack",
     version: "2.3",
     status: "approved",
@@ -1072,33 +1094,47 @@ export const mockResearchPacks: ResearchPack[] = [
     numReferenceSchools: 17,
     numSpecimens: 412,
     numSurfaces: 12,
-    activationStatus: "active",
+    uploadedBy: "sarah.chen@example.com",
+    uploadedAt: "2026-04-15T08:30:00Z",
+    fileChecksum: "a1b2c3d4e5f6...",
+    fileSizeBytes: 12_345_678,
+    validationEngineVersion: "0.1.0",
   },
   {
     id: "rp_002",
+    organizationId: "org_001",
     name: "Editorial Media Research Pack",
     version: "1.8",
-    status: "needs_review",
+    status: "reviewed",
     importedBy: "Marcus Webb",
     importedAt: "2026-05-20T14:00:00Z",
     reviewStatus: "pending",
     numReferenceSchools: 9,
     numSpecimens: 203,
     numSurfaces: 8,
-    activationStatus: "pending",
+    uploadedBy: "marcus.webb@example.com",
+    uploadedAt: "2026-05-20T13:45:00Z",
+    fileChecksum: "b2c3d4e5f6a7...",
+    fileSizeBytes: 8_765_432,
+    validationEngineVersion: "0.1.0",
   },
   {
     id: "rp_003",
+    organizationId: "org_001",
     name: "E-commerce Conversion Pack",
     version: "1.0",
-    status: "validating",
+    status: "uploaded",
     importedBy: "Alex Rivera",
     importedAt: "2026-05-28T11:00:00Z",
     reviewStatus: "pending",
     numReferenceSchools: 0,
     numSpecimens: 0,
     numSurfaces: 0,
-    activationStatus: "pending",
+    uploadedBy: "alex.rivera@example.com",
+    uploadedAt: "2026-05-28T10:50:00Z",
+    fileChecksum: "c3d4e5f6a7b8...",
+    fileSizeBytes: 1_234_567,
+    validationEngineVersion: "0.1.0",
   },
 ];
 
@@ -1107,8 +1143,10 @@ export const mockResearchPacks: ResearchPack[] = [
 export const mockReviewQueueItems: ReviewQueueItem[] = [
   {
     id: "rq_001",
-    type: "reference_school",
-    name: "Information Design",
+    organizationId: "org_001",
+    itemType: "template_brief",
+    itemId: "tb_info_design",
+    itemName: "Information Design Template",
     source: "Global Automotive Research Pack v2.3",
     confidence: 0.94,
     riskLevel: "low",
@@ -1117,8 +1155,10 @@ export const mockReviewQueueItems: ReviewQueueItem[] = [
   },
   {
     id: "rq_002",
-    type: "specimen",
-    name: "Trust-led Comparison Table",
+    organizationId: "org_001",
+    itemType: "composition_rule",
+    itemId: "cr_trust_table",
+    itemName: "Trust-led Comparison Table",
     source: "Global Automotive Research Pack v2.3",
     confidence: 0.89,
     riskLevel: "medium",
@@ -1127,8 +1167,10 @@ export const mockReviewQueueItems: ReviewQueueItem[] = [
   },
   {
     id: "rq_003",
-    type: "brand_design_system",
-    name: "Peach Cars Trust Marketplace v1.0",
+    organizationId: "org_001",
+    itemType: "quality_gate",
+    itemId: "qg_peach_cars",
+    itemName: "Peach Cars Quality Gate",
     source: "Brand: Peach Cars",
     confidence: 0.87,
     riskLevel: "medium",
@@ -1137,8 +1179,10 @@ export const mockReviewQueueItems: ReviewQueueItem[] = [
   },
   {
     id: "rq_004",
-    type: "surface_system",
-    name: "Google Display Ad System",
+    organizationId: "org_001",
+    itemType: "surface_rule",
+    itemId: "sr_google_ad",
+    itemName: "Google Display Ad System",
     source: "E-commerce Conversion Pack v1.0",
     confidence: 0.82,
     riskLevel: "high",
@@ -1147,8 +1191,10 @@ export const mockReviewQueueItems: ReviewQueueItem[] = [
   },
   {
     id: "rq_005",
-    type: "dna_suggestion",
-    name: "Add 'Safety First' direction",
+    organizationId: "org_001",
+    itemType: "token_change",
+    itemId: "tc_safety_first",
+    itemName: "Add 'Safety First' direction",
     source: "Brand: Peach Cars",
     confidence: 0.76,
     riskLevel: "medium",
@@ -1157,8 +1203,10 @@ export const mockReviewQueueItems: ReviewQueueItem[] = [
   },
   {
     id: "rq_006",
-    type: "template_brief",
-    name: "Warning Notice Card",
+    organizationId: "org_001",
+    itemType: "template_brief",
+    itemId: "tb_warning_card",
+    itemName: "Warning Notice Card",
     source: "Peach Cars Trust Marketplace v1.0",
     confidence: 0.91,
     riskLevel: "low",

@@ -21,8 +21,10 @@
     "@aws-sdk/client-s3": "^3.1054.0",
     "@aws-sdk/s3-request-presigner": "^3.1054.0",
     "@fastify/cors": "^11.1.0",
+    "@fastify/multipart": "^9.0.3",
     "dotenv": "^16.4.7",
     "fastify": "^5.5.0",
+    "jszip": "^3.10.1",
     "pg": "^8.16.3",
     "pino": "^9.7.0",
     "zod": "^3.25.76"
