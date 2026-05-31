@@ -38,26 +38,17 @@ export default function ArtDirectionResearchPacksPage() {
   const { organizationId: brandConfigOrgId, isLoading: orgContextLoading } = useBrandConfig();
   const { isAdmin, loading: adminLoading } = useIsProductAdmin();
 
-  // Fallback org ID chain
-  const selectedOrganizationId = (() => {
-    const raw = localStorage.getItem("studio_active_org");
-    if (!raw) return null;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
-  })();
+  // Fallback org ID chain — keep everything as string UUIDs
+  const selectedOrganizationId = localStorage.getItem("studio_active_org") || null;
 
-  const userOrgId =
-    me?.memberships?.[0]?.organizationId != null
-      ? Number(me.memberships[0].organizationId)
-      : null;
+  const userOrgId = me?.memberships?.[0]?.organizationId ?? null;
 
-  const activeOrgId =
-    activeOrganization?.organizationId != null
-      ? Number(activeOrganization.organizationId)
-      : null;
+  const activeOrgId = activeOrganization?.id ?? null;
 
   const organizationId =
-    brandConfigOrgId ?? activeOrgId ?? userOrgId ?? selectedOrganizationId;
+    brandConfigOrgId || activeOrgId || userOrgId || selectedOrganizationId || undefined;
+
+  const isOrgValid = typeof organizationId === "string" && organizationId.length > 0;
 
   const orgResolved = !authLoading && !orgContextLoading;
 
@@ -66,8 +57,9 @@ export default function ArtDirectionResearchPacksPage() {
     console.log("[ResearchPacks] user:", me);
     console.log("[ResearchPacks] activeOrganization:", activeOrganization);
     console.log("[ResearchPacks] organizationId:", organizationId);
+    console.log("[ResearchPacks] isOrgValid:", isOrgValid);
     console.log("[ResearchPacks] isProductAdmin:", isAdmin);
-  }, [me, activeOrganization, organizationId, isAdmin]);
+  }, [me, activeOrganization, organizationId, isOrgValid, isAdmin]);
 
   // ── Packs state ─────────────────────────────────────────────
   const [packs, setPacks] = useState<ResearchPack[]>([]);
@@ -105,7 +97,7 @@ export default function ArtDirectionResearchPacksPage() {
 
   // ── Load packs ────────────────────────────────────────────────
   const loadPacks = useCallback(async () => {
-    if (!organizationId) {
+    if (!isOrgValid) {
       setOrgMissingError(true);
       setPacksLoading(false);
       return;
@@ -115,12 +107,12 @@ export default function ArtDirectionResearchPacksPage() {
     setPacksLoading(true);
     setPacksError(null);
 
-    const url = `/v1/art-direction/research-packs?organizationId=${encodeURIComponent(String(organizationId))}`;
+    const url = `/v1/art-direction/research-packs?organizationId=${encodeURIComponent(organizationId)}`;
     console.log("[ResearchPacks] listResearchPacks URL:", url);
 
     try {
       const result = await withTimeout(
-        ArtDirectionService.listResearchPacks(String(organizationId)),
+        ArtDirectionService.listResearchPacks(organizationId),
         FETCH_TIMEOUT_MS,
         "listResearchPacks"
       );
@@ -134,13 +126,13 @@ export default function ArtDirectionResearchPacksPage() {
     } finally {
       setPacksLoading(false);
     }
-  }, [organizationId]);
+  }, [organizationId, isOrgValid]);
 
   useEffect(() => {
     if (!orgResolved) return;
     if (hasFetchedRef.current) return;
 
-    if (organizationId) {
+    if (isOrgValid) {
       hasFetchedRef.current = true;
       loadPacks();
     } else {
@@ -148,7 +140,7 @@ export default function ArtDirectionResearchPacksPage() {
       setPacksLoading(false);
       hasFetchedRef.current = true;
     }
-  }, [orgResolved, organizationId, loadPacks]);
+  }, [orgResolved, isOrgValid, loadPacks]);
 
   // Reset fetch flag when org changes so we can re-fetch
   useEffect(() => {
@@ -157,10 +149,10 @@ export default function ArtDirectionResearchPacksPage() {
 
   // ── Handlers ────────────────────────────────────────────────
   const handleUpload = async (file: File) => {
-    if (!organizationId) return;
+    if (!isOrgValid) return;
     setUploading(true);
     setPacksError(null);
-    const { data, error: err } = await ArtDirectionService.uploadResearchPack(String(organizationId), file);
+    const { data, error: err } = await ArtDirectionService.uploadResearchPack(organizationId, file);
     if (err) {
       setPacksError(err);
     } else if (data) {
