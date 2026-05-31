@@ -70,6 +70,9 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 
+  // Only cache HTTP/HTTPS requests (skip chrome-extension, data:, etc.)
+  if (!request.url.startsWith("http")) return;
+
   if (request.method !== "GET") return;
   if (isApiRequest(request.url)) return;
 

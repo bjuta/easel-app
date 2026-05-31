@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
-import { useAuthGuard } from "@/hooks/useAuthGuard";
+import { useSessionContext } from "@/contexts/SessionContext";
+import { useBrandConfig } from "@/contexts/BrandConfigContext";
 import { useIsProductAdmin } from "@/hooks/useIsProductAdmin";
 import { ArtDirectionService } from "@/lib/easel-api";
 import type {
@@ -18,14 +19,62 @@ import ActivationConfirmModal from "./components/ActivationConfirmModal";
 import DeactivationConfirmModal from "./components/DeactivationConfirmModal";
 import ResearchPackCard from "./components/ResearchPackCard";
 
+const FETCH_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+    ),
+  ]);
+}
+
 // ─── Page ─────────────────────────────────────────────────────
 
 export default function ArtDirectionResearchPacksPage() {
-  const { organizationId } = useAuthGuard();
+  // ── Auth / Org / Admin ──────────────────────────────────────
+  const { loading: authLoading, isAuthenticated, me, activeOrganization } = useSessionContext();
+  const { organizationId: brandConfigOrgId, isLoading: orgContextLoading } = useBrandConfig();
   const { isAdmin, loading: adminLoading } = useIsProductAdmin();
+
+  // Fallback org ID chain
+  const selectedOrganizationId = (() => {
+    const raw = localStorage.getItem("studio_active_org");
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  })();
+
+  const userOrgId =
+    me?.memberships?.[0]?.organizationId != null
+      ? Number(me.memberships[0].organizationId)
+      : null;
+
+  const activeOrgId =
+    activeOrganization?.organizationId != null
+      ? Number(activeOrganization.organizationId)
+      : null;
+
+  const organizationId =
+    brandConfigOrgId ?? activeOrgId ?? userOrgId ?? selectedOrganizationId;
+
+  const orgResolved = !authLoading && !orgContextLoading;
+
+  // Temporary console logs for debugging
+  useEffect(() => {
+    console.log("[ResearchPacks] user:", me);
+    console.log("[ResearchPacks] activeOrganization:", activeOrganization);
+    console.log("[ResearchPacks] organizationId:", organizationId);
+    console.log("[ResearchPacks] isProductAdmin:", isAdmin);
+  }, [me, activeOrganization, organizationId, isAdmin]);
+
+  // ── Packs state ─────────────────────────────────────────────
   const [packs, setPacks] = useState<ResearchPack[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [packsLoading, setPacksLoading] = useState(false);
+  const [packsError, setPacksError] = useState<string | null>(null);
+  const [orgMissingError, setOrgMissingError] = useState(false);
+  const hasFetchedRef = useRef(false);
 
   // Upload
   const [showUpload, setShowUpload] = useState(false);
@@ -54,27 +103,66 @@ export default function ArtDirectionResearchPacksPage() {
   const [deactivationConfirmId, setDeactivationConfirmId] = useState<string | null>(null);
   const [deactivationInProgress, setDeactivationInProgress] = useState<string | null>(null);
 
+  // ── Load packs ────────────────────────────────────────────────
   const loadPacks = useCallback(async () => {
-    if (!organizationId) return;
-    setLoading(true);
-    setError(null);
-    const { data, error: err } = await ArtDirectionService.listResearchPacks(organizationId);
-    if (err) setError(err);
-    else setPacks(data || []);
-    setLoading(false);
+    if (!organizationId) {
+      setOrgMissingError(true);
+      setPacksLoading(false);
+      return;
+    }
+
+    setOrgMissingError(false);
+    setPacksLoading(true);
+    setPacksError(null);
+
+    const url = `/v1/art-direction/research-packs?organizationId=${encodeURIComponent(String(organizationId))}`;
+    console.log("[ResearchPacks] listResearchPacks URL:", url);
+
+    try {
+      const result = await withTimeout(
+        ArtDirectionService.listResearchPacks(String(organizationId)),
+        FETCH_TIMEOUT_MS,
+        "listResearchPacks"
+      );
+      if (result.error) {
+        setPacksError(result.error);
+      } else {
+        setPacks(result.data || []);
+      }
+    } catch (err) {
+      setPacksError(err instanceof Error ? err.message : "Failed to load research packs");
+    } finally {
+      setPacksLoading(false);
+    }
   }, [organizationId]);
 
   useEffect(() => {
-    loadPacks();
-  }, [loadPacks]);
+    if (!orgResolved) return;
+    if (hasFetchedRef.current) return;
 
+    if (organizationId) {
+      hasFetchedRef.current = true;
+      loadPacks();
+    } else {
+      setOrgMissingError(true);
+      setPacksLoading(false);
+      hasFetchedRef.current = true;
+    }
+  }, [orgResolved, organizationId, loadPacks]);
+
+  // Reset fetch flag when org changes so we can re-fetch
+  useEffect(() => {
+    hasFetchedRef.current = false;
+  }, [organizationId]);
+
+  // ── Handlers ────────────────────────────────────────────────
   const handleUpload = async (file: File) => {
     if (!organizationId) return;
     setUploading(true);
-    setError(null);
-    const { data, error: err } = await ArtDirectionService.uploadResearchPack(organizationId, file);
+    setPacksError(null);
+    const { data, error: err } = await ArtDirectionService.uploadResearchPack(String(organizationId), file);
     if (err) {
-      setError(err);
+      setPacksError(err);
     } else if (data) {
       await loadPacks();
       setShowUpload(false);
@@ -85,10 +173,10 @@ export default function ArtDirectionResearchPacksPage() {
   const handleViewValidationReport = async (packId: string) => {
     setValidationPackId(packId);
     setValidating(true);
-    setError(null);
+    setPacksError(null);
     const { data, error: err } = await ArtDirectionService.getResearchPackValidationReport(packId);
     if (err) {
-      setError(err);
+      setPacksError(err);
       setValidationReport(null);
     } else {
       setValidationReport(data);
@@ -99,7 +187,7 @@ export default function ArtDirectionResearchPacksPage() {
   const handleMarkValidationReviewed = async (packId: string) => {
     const { error: err } = await ArtDirectionService.updateResearchPackStatus(packId, "imported", "pending");
     if (err) {
-      setError(err);
+      setPacksError(err);
     } else {
       await loadPacks();
       setValidationPackId(null);
@@ -110,7 +198,7 @@ export default function ArtDirectionResearchPacksPage() {
   const handleMapPack = async (packId: string) => {
     setMappingInProgress(packId);
     setMappingPhase("reading ZIP");
-    setError(null);
+    setPacksError(null);
 
     const phases = ["reading ZIP", "parsing folders", "normalizing records", "creating review items"];
     let phaseIdx = 0;
@@ -125,7 +213,7 @@ export default function ArtDirectionResearchPacksPage() {
     setMappingPhase("");
 
     if (err) {
-      setError(err);
+      setPacksError(err);
     } else if (data) {
       setMappingPackId(packId);
       setMappingReport(data.mappingReport);
@@ -136,18 +224,18 @@ export default function ArtDirectionResearchPacksPage() {
   const handleViewMappingReport = async (packId: string) => {
     setMappingPackId(packId);
     const { data, error: err } = await ArtDirectionService.getResearchPackMappingReport(packId);
-    if (err) setError(err);
+    if (err) setPacksError(err);
     else setMappingReport(data);
   };
 
   const handleActivate = async (packId: string) => {
     setActivationInProgress(packId);
     setActivationConfirmId(null);
-    setError(null);
+    setPacksError(null);
     const { data, error: err } = await ArtDirectionService.activateResearchPack(packId);
     setActivationInProgress(null);
     if (err) {
-      setError(err);
+      setPacksError(err);
     } else if (data) {
       setActivationResult(data);
       await loadPacks();
@@ -157,11 +245,11 @@ export default function ArtDirectionResearchPacksPage() {
   const handleDeactivate = async (packId: string) => {
     setDeactivationInProgress(packId);
     setDeactivationConfirmId(null);
-    setError(null);
+    setPacksError(null);
     const { data, error: err } = await ArtDirectionService.deactivateResearchPack(packId);
     setDeactivationInProgress(null);
     if (err) {
-      setError(err);
+      setPacksError(err);
     } else if (data) {
       await loadPacks();
     }
@@ -170,10 +258,10 @@ export default function ArtDirectionResearchPacksPage() {
   const handleViewActivationReport = async (packId: string) => {
     setActivationReportId(packId);
     setActivationReportLoading(true);
-    setError(null);
+    setPacksError(null);
     const { data, error: err } = await ArtDirectionService.getResearchPackActivationReport(packId);
     if (err) {
-      setError(err);
+      setPacksError(err);
       setActivationReport(null);
     } else {
       setActivationReport(data);
@@ -181,21 +269,20 @@ export default function ArtDirectionResearchPacksPage() {
     setActivationReportLoading(false);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-paper font-inter flex items-center justify-center">
-        <div className="text-center">
-          <i className="ri-loader-4-line text-[#c45d3a] text-2xl animate-spin block mb-3" />
-          <p className="text-sm text-[#7a7068]">Loading research packs...</p>
-        </div>
-      </div>
-    );
-  }
+  // ── Auth guard (redirect if not authenticated) ───────────────
+  useEffect(() => {
+    if (orgResolved && !isAuthenticated) {
+      window.location.replace("/auth");
+    }
+  }, [orgResolved, isAuthenticated]);
+
+  // ── Render ──────────────────────────────────────────────────
+  const showSkeleton = authLoading || orgContextLoading;
 
   return (
     <div className="min-h-screen bg-paper font-inter">
       <main className="max-w-6xl mx-auto px-4 md:px-6 py-8">
-        {/* Header */}
+        {/* Header — always render */}
         <div className="mb-8">
           <Link
             to="/studio/art-direction"
@@ -212,7 +299,9 @@ export default function ArtDirectionResearchPacksPage() {
                 </div>
                 <h1 className="font-garamond text-3xl font-semibold text-[#2a1810]">Research Packs</h1>
               </div>
-              <p className="text-sm text-[#7a7068]">Upload, validate, map, and manage research packs for art direction generation.</p>
+              <p className="text-sm text-[#7a7068]">
+                Upload, validate, map, and manage research packs for art direction generation.
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <Link
@@ -225,7 +314,7 @@ export default function ArtDirectionResearchPacksPage() {
               {isAdmin && !adminLoading && (
                 <button
                   onClick={() => setShowUpload(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <i className="ri-upload-2-line text-sm" />
                   Upload Pack
@@ -241,10 +330,63 @@ export default function ArtDirectionResearchPacksPage() {
           </div>
         </div>
 
-        {error && (
+        {/* Skeleton while auth/org resolving */}
+        {showSkeleton && (
+          <div className="space-y-4">
+            <div className="h-4 bg-[#eceae6] rounded w-1/3 animate-pulse" />
+            <div className="h-32 bg-[#eceae6] rounded-lg animate-pulse" />
+            <div className="h-32 bg-[#eceae6] rounded-lg animate-pulse" />
+          </div>
+        )}
+
+        {/* Organization missing error card */}
+        {!showSkeleton && orgMissingError && (
           <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 flex items-start gap-3">
             <i className="ri-error-warning-line text-red-500 shrink-0 mt-0.5" />
-            <p className="text-sm text-red-700 font-inter">{error}</p>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-red-700 font-inter">Organization context unavailable</p>
+              <p className="text-xs text-red-600 font-inter mt-1">
+                We couldn&apos;t determine which organization to load research packs for. Please try again or select an organization from the studio sidebar.
+              </p>
+              <button
+                onClick={() => {
+                  hasFetchedRef.current = false;
+                  loadPacks();
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-100 text-red-700 rounded-md text-xs font-medium hover:bg-red-200 transition-colors cursor-pointer"
+              >
+                <i className="ri-refresh-line" />
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Packs loading spinner (inline, never full-screen) */}
+        {packsLoading && (
+          <div className="py-12 text-center">
+            <i className="ri-loader-4-line text-[#c45d3a] text-2xl animate-spin block mb-3" />
+            <p className="text-sm text-[#7a7068]">Loading research packs...</p>
+          </div>
+        )}
+
+        {/* Error banner */}
+        {!packsLoading && packsError && (
+          <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 flex items-start gap-3">
+            <i className="ri-error-warning-line text-red-500 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm text-red-700 font-inter">{packsError}</p>
+              <button
+                onClick={() => {
+                  hasFetchedRef.current = false;
+                  loadPacks();
+                }}
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-100 text-red-700 rounded-md text-xs font-medium hover:bg-red-200 transition-colors cursor-pointer"
+              >
+                <i className="ri-refresh-line" />
+                Retry
+              </button>
+            </div>
           </div>
         )}
 
@@ -403,7 +545,7 @@ export default function ArtDirectionResearchPacksPage() {
         )}
 
         {/* Empty state */}
-        {packs.length === 0 && (
+        {!packsLoading && !packsError && !orgMissingError && packs.length === 0 && (
           <div className="text-center py-16">
             <div className="w-16 h-16 flex items-center justify-center rounded-full bg-[#faf9f7] border border-[#eceae6] mx-auto mb-4">
               <i className="ri-box-3-line text-[#7a7068] text-2xl" />
@@ -415,7 +557,7 @@ export default function ArtDirectionResearchPacksPage() {
             {isAdmin && (
               <button
                 onClick={() => setShowUpload(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2a1810] text-white rounded-lg text-sm font-inter font-medium hover:bg-[#1e1814] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <i className="ri-upload-2-line text-sm" />
                 Upload First Pack
@@ -425,7 +567,7 @@ export default function ArtDirectionResearchPacksPage() {
         )}
 
         {/* Pack list */}
-        {packs.length > 0 && (
+        {!packsLoading && !packsError && packs.length > 0 && (
           <div className="space-y-3">
             {packs.map((pack) => (
               <ResearchPackCard
