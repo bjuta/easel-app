@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, type ZodIssue } from 'zod';
 import { getProvider } from './providers/index.js';
 import type { BaseProvider } from './providers/baseProvider.js';
 import {
@@ -395,7 +395,7 @@ export async function generateTemplateFamilies(
 
   const validation = templateFamilyGenerationOutputSchema.safeParse(parsed);
   if (!validation.success) {
-    const errors = validation.error?.issues?.map((i) => `${i.path.join('.')}: ${i.message}`) ?? ['Validation failed'];
+    const errors = validation.error?.issues?.map((i: ZodIssue) => `${i.path.join('.')}: ${i.message}`) ?? ['Validation failed'];
     await updateAiJobStatus(job.id, 'failed', null, { message: errors.join('; '), raw: parsed });
     return { success: false, error: `Schema validation failed: ${errors.join('; ')}`, jobId: job.id, validationErrors: errors };
   }

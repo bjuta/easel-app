@@ -159,6 +159,19 @@ export async function createCanvasInstance(
   // Build editable document from rendered canvas (mirrors canvasDocument but allows edits)
   const editableDocument = buildEditableDocument(canvasDocument);
 
+  // Build QA-safe provenance helper
+  const qaProvenance =
+    qaOutput?.provenance &&
+    typeof qaOutput.provenance === 'object' &&
+    !Array.isArray(qaOutput.provenance)
+      ? qaOutput.provenance as Record<string, unknown>
+      : {};
+
+  const qaEngineVersion =
+    typeof qaProvenance.checkerVersion === 'string'
+      ? qaProvenance.checkerVersion
+      : '0.8.0';
+
   // Build provenance
   const provenance = {
     sourceTemplateFamilyId: input.templateFamilyId,
@@ -169,7 +182,7 @@ export async function createCanvasInstance(
     sourceResearchPackIds: family.sourceResearchPackIds || [],
     sourceKnowledgeIds: family.sourceKnowledgeIds || [],
     renderEngineVersion: renderResult.output.provenance?.rendererVersion || "0.7.0",
-    qaEngineVersion: qaOutput?.provenance?.checkerVersion || "0.8.0",
+    qaEngineVersion,
     createdByUserId: input.userId,
     createdAt: new Date().toISOString(),
   };

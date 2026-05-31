@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, type ZodIssue } from 'zod';
 import {
   CHECKER_VERSION,
   canvasQaInputSchema,
@@ -194,7 +194,7 @@ export async function checkCanvasDocument(
   // 1. Validate input
   const parsed = canvasQaInputSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
+    return { success: false, error: parsed.error.issues.map((i: ZodIssue) => `${i.path.join('.')}: ${i.message}`).join('; ') };
   }
 
   const { brandDesignSystemId, templateFamilyId, surface, formatTarget, canvasDocument, checkMode } = parsed.data;
@@ -227,6 +227,7 @@ export async function checkCanvasDocument(
   // 4. Extract canvas document
   const doc = canvasDocument as unknown as CanvasDocument;
   const layers = doc.layers || [];
+  const textLayers = layers.filter((l) => l.type === 'text');
   const safeZones = doc.safeZones || [];
   const docWidth = Number(doc.width || 0);
   const docHeight = Number(doc.height || 0);
@@ -287,7 +288,6 @@ export async function checkCanvasDocument(
   }
 
   // Check: typography roles use approved token bindings
-  const textLayers = layers.filter((l) => l.type === 'text');
   const approvedFonts = (typographySystem.fonts || typographySystem.approvedFonts || []) as string[];
   if (approvedFonts.length > 0) {
     for (const layer of textLayers) {
@@ -506,7 +506,6 @@ export async function checkCanvasDocument(
 
   // Image/text collision warnings
   const imageLayers = layers.filter((l) => l.type === 'image');
-  const textLayers = layers.filter((l) => l.type === 'text');
   for (const textLayer of textLayers) {
     for (const imgLayer of imageLayers) {
       const overlap = !(
@@ -905,7 +904,7 @@ export async function checkCanvasDocument(
 export function validateCanvasQaInput(body: unknown): { valid: true; data: CanvasQaInput } | { valid: false; error: string } {
   const result = canvasQaInputSchema.safeParse(body);
   if (!result.success) {
-    return { valid: false, error: result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
+    return { valid: false, error: result.error.issues.map((i: ZodIssue) => `${i.path.join('.')}: ${i.message}`).join('; ') };
   }
   return { valid: true, data: result.data };
 }

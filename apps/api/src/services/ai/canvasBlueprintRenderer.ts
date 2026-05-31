@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, type ZodIssue } from 'zod';
 
 // ═══════════════════════════════════════════════════════════════
 // Canvas Blueprint Renderer v0.7
@@ -137,7 +137,20 @@ const SUPPORTED_LAYER_TYPES = new Set(['text', 'image', 'logo', 'shape', 'cta', 
 
 // ── Default token values (fallback when BDS tokens unavailable) ─
 
-const DEFAULT_TOKENS: Record<string, Record<string, unknown>> = {
+type TokenValue = Record<string, unknown>;
+
+type DefaultTokens = {
+  typography: Record<string, TokenValue>;
+  color: Record<string, TokenValue>;
+};
+
+function asTokenRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+const DEFAULT_TOKENS: DefaultTokens = {
   typography: {
     displayHeadline: { fontFamily: 'Inter', fontWeight: 700, fontSize: 48, lineHeight: 1.2 },
     bodyText: { fontFamily: 'Inter', fontWeight: 400, fontSize: 16, lineHeight: 1.5 },
@@ -188,47 +201,50 @@ function resolveToken(
 function getDefaultToken(binding: string, layerType: string): Record<string, unknown> {
   // typography tokens
   if (binding.includes('display') || binding.includes('headline')) {
-    return DEFAULT_TOKENS.typography.displayHeadline;
+    return asTokenRecord(DEFAULT_TOKENS.typography.displayHeadline);
   }
   if (binding.includes('body')) {
-    return DEFAULT_TOKENS.typography.bodyText;
+    return asTokenRecord(DEFAULT_TOKENS.typography.bodyText);
   }
   if (binding.includes('cta')) {
-    return DEFAULT_TOKENS.typography.ctaText;
+    return asTokenRecord(DEFAULT_TOKENS.typography.ctaText);
   }
   if (binding.includes('sub') || binding.includes('caption')) {
-    return DEFAULT_TOKENS.typography.subheadline;
+    return asTokenRecord(DEFAULT_TOKENS.typography.subheadline);
   }
 
   // color tokens
   if (binding.includes('textPrimary')) {
-    return DEFAULT_TOKENS.color.textPrimary;
+    return asTokenRecord(DEFAULT_TOKENS.color.textPrimary);
   }
   if (binding.includes('textSecondary')) {
-    return DEFAULT_TOKENS.color.textSecondary;
+    return asTokenRecord(DEFAULT_TOKENS.color.textSecondary);
   }
   if (binding.includes('textInverse')) {
-    return DEFAULT_TOKENS.color.textInverse;
+    return asTokenRecord(DEFAULT_TOKENS.color.textInverse);
   }
   if (binding.includes('background')) {
-    return DEFAULT_TOKENS.color.background;
+    return asTokenRecord(DEFAULT_TOKENS.color.background);
   }
   if (binding.includes('surface')) {
-    return DEFAULT_TOKENS.color.surface;
+    return asTokenRecord(DEFAULT_TOKENS.color.surface);
   }
   if (binding.includes('accent')) {
-    return DEFAULT_TOKENS.color.accent;
+    return asTokenRecord(DEFAULT_TOKENS.color.accent);
   }
   if (binding.includes('cta')) {
-    return DEFAULT_TOKENS.color.cta;
+    return asTokenRecord(DEFAULT_TOKENS.color.cta);
   }
 
   // Layer-type defaults
   if (layerType === 'text') {
-    return DEFAULT_TOKENS.typography.bodyText;
+    return asTokenRecord(DEFAULT_TOKENS.typography.bodyText);
   }
   if (layerType === 'cta') {
-    return { ...DEFAULT_TOKENS.typography.ctaText, ...DEFAULT_TOKENS.color.cta };
+    return {
+      ...asTokenRecord(DEFAULT_TOKENS.typography.ctaText),
+      ...asTokenRecord(DEFAULT_TOKENS.color.cta),
+    };
   }
 
   return {};
@@ -694,7 +710,8 @@ export async function renderTemplateFamilyPreview(
   }
 
   // Check: CTA exists when required
-  const ctaRequired = (rules.ctaRules || []).length > 0;
+  const ctaRules = Array.isArray(rules.ctaRules) ? rules.ctaRules : [];
+  const ctaRequired = ctaRules.length > 0;
   const ctaLayer = renderedLayers.find((l) => l.type === 'cta');
   if (ctaRequired) {
     qualityGateResults.push({
@@ -809,7 +826,7 @@ export async function renderTemplateFamilyPreview(
 export function validateRenderPreviewInput(body: unknown): { valid: true; data: RenderPreviewInput } | { valid: false; error: string } {
   const result = renderPreviewInputSchema.safeParse(body);
   if (!result.success) {
-    return { valid: false, error: result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
+    return { valid: false, error: result.error.issues.map((i: ZodIssue) => `${i.path.join('.')}: ${i.message}`).join('; ') };
   }
   return { valid: true, data: result.data };
 }
