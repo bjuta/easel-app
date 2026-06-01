@@ -16,6 +16,7 @@ import {
   FileText,
   Ticket,
   Palette,
+  Database,
 } from "lucide-react";
 import { hasCapability, type EaselAdminCapability } from "@/lib/easelAdminApi";
 import NotificationBell from "./components/NotificationBell";
@@ -29,6 +30,7 @@ interface AdminNavItem {
 
 const adminNav: AdminNavItem[] = [
   { path: "/studio/admin", label: "Overview", icon: LayoutDashboard, capability: "view_system_readiness" },
+  { path: "/studio/admin/training-data", label: "Training Data", icon: Database, capability: "view_system_readiness" },
   { path: "/studio/admin/brand-system", label: "Brand System", icon: Palette, capability: "view_system_readiness" },
   { path: "/studio/admin/cms", label: "CMS", icon: FileText, capability: "view_system_readiness" },
   { path: "/studio/admin/disciplines", label: "Training", icon: GraduationCap, capability: "ratify_affinity_matrix" },
@@ -49,6 +51,7 @@ const secondaryPaths = [
   "/studio/admin/decommission",
   "/studio/admin/system-readiness",
   "/studio/admin/cms",
+  "/studio/admin/training-data",
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -106,6 +109,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
     if (path === "/studio/admin/brand-system") {
       return location.pathname === "/studio/admin/brand-system";
+    }
+    if (path === "/studio/admin/training-data") {
+      return location.pathname === "/studio/admin/training-data";
     }
     return location.pathname.startsWith(path);
   };
