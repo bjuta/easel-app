@@ -11,6 +11,39 @@ import { OrganizationService } from "@/lib/easel-api";
 import { apiFetch } from "@/lib/easel-api/http";
 import { supabase } from "@/lib/supabase";
 
+const ACTIVE_ORG_STORAGE_KEYS = [
+  "easel.activeOrganizationId",
+  "activeOrganizationId",
+  "easel_active_organization_id",
+];
+
+function readPersistedActiveOrganizationId(): string | null {
+  if (typeof window === "undefined") return null;
+  for (const key of ACTIVE_ORG_STORAGE_KEYS) {
+    const value = window.localStorage.getItem(key);
+    if (value && value !== "null" && value !== "undefined") return value;
+  }
+  return null;
+}
+
+function persistActiveOrganizationId(value: string | number | null | undefined) {
+  if (typeof window === "undefined") return;
+  if (value === null || value === undefined || value === "") return;
+
+  const normalized = String(value);
+  for (const key of ACTIVE_ORG_STORAGE_KEYS) {
+    window.localStorage.setItem(key, normalized);
+  }
+
+  window.dispatchEvent(
+    new StorageEvent("storage", {
+      key: "easel.activeOrganizationId",
+      newValue: normalized,
+    })
+  );
+}
+
+
 export interface BrandConfig {
   brand_name: string;
   primary_color: string;
@@ -31,7 +64,7 @@ export interface BrandConfig {
 }
 
 export interface Organization {
-  id: number;
+  id: string;
   name: string;
   role: string;
 }
@@ -74,7 +107,7 @@ export const DEFAULT_LOGO_MINT =
 interface BrandConfigContextValue {
   config: BrandConfig;
   isLoading: boolean;
-  organizationId: number | null;
+  organizationId: string | null;
   organizations: Organization[];
   setActiveOrganization: (id: number | string) => void;
   refresh: () => void;
@@ -107,29 +140,20 @@ function legacyStorageKey() {
   return "studio_active_org";
 }
 
-function readPersistedOrganizationId(userId: string, me?: StudioMePayload | null): number | null {
+function readPersistedOrganizationId(userId: string, me?: StudioMePayload | null): string | null {
   const scoped = localStorage.getItem(storageKeyForUser(userId));
-  if (scoped) {
-    const parsed = Number(scoped);
-    if (Number.isFinite(parsed)) return parsed;
-  }
+  if (scoped && scoped !== "null" && scoped !== "undefined") return scoped;
 
   const legacy = localStorage.getItem(legacyStorageKey());
-  if (legacy) {
-    const parsed = Number(legacy);
-    if (Number.isFinite(parsed)) return parsed;
-  }
+  if (legacy && legacy !== "null" && legacy !== "undefined") return legacy;
 
   const serverPreference = me?.activeOrganizationId;
-  if (serverPreference != null && serverPreference !== "") {
-    const parsed = Number(serverPreference);
-    if (Number.isFinite(parsed)) return parsed;
-  }
+  if (serverPreference != null && serverPreference !== "") return String(serverPreference);
 
   return null;
 }
 
-function persistOrganizationId(userId: string | null, organizationId: number) {
+function persistOrganizationId(userId: string | null, organizationId: string) {
   if (!userId) return;
   localStorage.setItem(storageKeyForUser(userId), String(organizationId));
   localStorage.setItem(legacyStorageKey(), String(organizationId));
@@ -144,7 +168,7 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   const [config, setConfig] = useState<BrandConfig>(DEFAULT_CONFIG);
   const [isLoading, setIsLoading] = useState(true);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
+  const [activeOrgId, setActiveOrgId] = useState<number | null>(() => readPersistedActiveOrganizationId() as any);
   const [user, setUser] = useState<BrandConfigContextValue["user"]>(null);
 
   const orgsLoadingRef = useRef(false);
@@ -186,17 +210,17 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
       }
 
       const orgs: Organization[] = orgsData.map((org) => ({
-        id: Number(org.id),
+        id: String(org.id),
         name: org.name,
         role: String(
-          memberships.find((m) => Number(m.organizationId) === Number(org.id))?.role || "viewer",
+          memberships.find((m) => String(m.organizationId) === String(org.id))?.role || "viewer",
         ),
       }));
 
       setOrganizations(orgs);
 
       const persistedId = readPersistedOrganizationId(currentUser.id, me);
-      const allowedPersistedId = persistedId && orgs.some((o) => o.id === persistedId)
+      const allowedPersistedId = persistedId && orgs.some((o) => String(o.id) === String(persistedId))
         ? persistedId
         : null;
       const nextActiveOrgId = allowedPersistedId ?? (orgs.length === 1 ? orgs[0].id : null);
@@ -217,16 +241,23 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     let mounted = true;
+
     async function init() {
       setIsLoading(true);
       await loadOrgs();
       if (mounted) setIsLoading(false);
     }
+
     init();
+
     return () => {
       mounted = false;
     };
   }, [loadOrgs]);
+
+  useEffect(() => {
+    persistActiveOrganizationId(activeOrgId);
+  }, [activeOrgId]);
 
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
@@ -241,8 +272,8 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
     function handleStorage(e: StorageEvent) {
       const currentUserId = userIdRef.current;
       if (!currentUserId || e.key !== storageKeyForUser(currentUserId)) return;
-      const nextId = e.newValue ? Number(e.newValue) : null;
-      if (nextId && organizations.some((org) => org.id === nextId)) {
+      const nextId = e.newValue ? String(e.newValue) : null;
+      if (nextId && organizations.some((org) => String(org.id) === String(nextId))) {
         setActiveOrgId(nextId);
       }
     }
@@ -293,8 +324,9 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   }, [config.font_url_primary, config.font_url_secondary]);
 
   const setActiveOrganization = useCallback((id: number | string) => {
-    const normalizedId = Number(id);
-    if (!Number.isFinite(normalizedId)) return;
+    persistActiveOrganizationId(id);
+    const normalizedId = String(id);
+    if (!normalizedId || normalizedId === "null" || normalizedId === "undefined") return;
     setActiveOrgId(normalizedId);
     persistOrganizationId(userIdRef.current, normalizedId);
   }, []);
@@ -308,8 +340,8 @@ export function BrandConfigProvider({ children }: { children: React.ReactNode })
   }, [loadOrgs]);
 
   const seedOrganization = useCallback((org: { id: number | string; name: string; role?: string }) => {
-    const normalizedId = Number(org.id);
-    if (!Number.isFinite(normalizedId)) return;
+    const normalizedId = String(org.id);
+    if (!normalizedId || normalizedId === "null" || normalizedId === "undefined") return;
     setOrganizations((current) => {
       const nextOrg = { id: normalizedId, name: org.name, role: org.role || "owner" };
       return current.some((item) => item.id === normalizedId)

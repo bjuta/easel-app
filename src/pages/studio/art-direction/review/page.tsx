@@ -55,15 +55,46 @@ export default function ArtDirectionReviewPage() {
   const [drawerItem, setDrawerItem] = useState<ReviewQueueItem | null>(null);
 
   useEffect(() => {
+    let mounted = true;
+
     async function load() {
-      if (!organizationId) return;
+      if (!organizationId) {
+        if (!mounted) return;
+        setLoading(false);
+        setError("No active organization selected.");
+        setItems([]);
+        return;
+      }
+
       setLoading(true);
-      const { data, error: err } = await ArtDirectionService.listArtDirectionReviewItems(organizationId);
-      if (err) setError(err);
-      else setItems(data || []);
-      setLoading(false);
+      setError(null);
+
+      try {
+        const { data, error: err } = await ArtDirectionService.listArtDirectionReviewItems(organizationId);
+
+        if (!mounted) return;
+
+        if (err) {
+          setError(err);
+          setItems([]);
+        } else {
+          setError(null);
+          setItems(data ?? []);
+        }
+      } catch (err) {
+        if (!mounted) return;
+        setError(err instanceof Error ? err.message : "Failed to load review queue.");
+        setItems([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     }
+
     load();
+
+    return () => {
+      mounted = false;
+    };
   }, [organizationId]);
 
   const handleReview = async (id: string, action: "approve" | "reject" | "request_changes") => {

@@ -4,7 +4,7 @@ import { appEnv } from '../config/env.js';
 
 export async function registerCors(app: FastifyInstance): Promise<void> {
   await app.register(cors, {
-    origin: (origin, cb) => {
+    origin: (origin: string | undefined, cb: (err: Error | null, allow: boolean) => void) => {
       // Server-to-server requests and health checks may not send Origin.
       if (!origin) return cb(null, true);
       const isLocalWildcard = appEnv.NODE_ENV === 'development' && appEnv.allowedOrigins.includes('*');
