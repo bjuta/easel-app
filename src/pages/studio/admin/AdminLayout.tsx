@@ -57,41 +57,20 @@ const secondaryPaths = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { isAdmin, loading: roleLoading } = useAdminRole();
+  const { loading: roleLoading } = useAdminRole();
   const hasApiSession = Boolean(getStoredAccessToken());
 
+  // The backend is the authority for admin authorization. This layout must not
+  // be a brittle front-end wall, because /v1/me can hydrate later than the route
+  // render and false-block a valid product owner. Only show a loader for a truly
+  // unknown unauthenticated state; otherwise render the shell and let protected
+  // endpoints return their own 401/403/empty state.
   if (roleLoading && !hasApiSession) {
     return (
       <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
         <div className="text-center">
           <ShieldCheck className="w-10 h-10 text-wk-rust mx-auto mb-4" />
           <p className="text-sm text-metadata-grey">Checking admin access...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Do not hard-block an authenticated API session on a transient /v1/me/admin-role
-  // hydration miss. The backend still enforces real admin authorization on every
-  // /v1/admin route, so this keeps the shell usable while API calls settle.
-  if (!isAdmin && !hasApiSession) {
-    return (
-      <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
-        <div className="max-w-md text-center">
-          <ShieldCheck className="w-10 h-10 text-wk-rust mx-auto mb-4" />
-          <h1 className="font-garamond text-xl font-semibold text-ink-black mb-2">
-            Admin Access Required
-          </h1>
-          <p className="text-sm text-metadata-grey mb-6">
-            You do not have the required role to access the Easel admin console.
-            Contact your organization administrator for access.
-          </p>
-          <Link
-            to="/studio"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-ink-black text-white rounded-lg text-sm font-inter font-medium hover:bg-soft-black transition-colors"
-          >
-            Back to Studio
-          </Link>
         </div>
       </div>
     );
