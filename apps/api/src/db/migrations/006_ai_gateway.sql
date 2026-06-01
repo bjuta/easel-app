@@ -54,3 +54,4 @@ create table if not exists ai_provider_audit (
 create index if not exists idx_ai_provider_audit_job on ai_provider_audit(ai_job_id);
 create index if not exists idx_ai_provider_audit_org on ai_provider_audit(organization_id);
 
+insert into schema_migrations (version, applied_at) values ('006_ai_gateway', now()) on conflict do nothing;

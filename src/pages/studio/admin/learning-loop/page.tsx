@@ -50,22 +50,27 @@ export default function LearningLoopPage() {
   } = useLivePolling({
     fetcher: async () => {
       if (!org) return null;
-      const { data, error } = await supabase
-        .from("admin_learning_loop")
-        .select("*")
-        .eq("id", 1)
-        .eq("organization_id", org.id)
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      return {
-        editor_telemetry: data.editor_telemetry as LearningStatus["editor_telemetry"],
-        per_brand_learner: data.per_brand_learner as LearningStatus["per_brand_learner"],
-        global_aggregator: data.global_aggregator as LearningStatus["global_aggregator"],
-        privacy_audit: data.privacy_audit as LearningStatus["privacy_audit"],
-        learned_bias_rows: data.learned_bias_rows,
-        blockers: (data.blockers || []) as LearningStatus["blockers"],
-      } as LearningStatus;
+      try {
+        const { data, error } = await supabase
+          .from("admin_learning_loop")
+          .select("*")
+          .eq("id", 1)
+          .eq("organization_id", org.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return null;
+        return {
+          editor_telemetry: data.editor_telemetry as LearningStatus["editor_telemetry"],
+          per_brand_learner: data.per_brand_learner as LearningStatus["per_brand_learner"],
+          global_aggregator: data.global_aggregator as LearningStatus["global_aggregator"],
+          privacy_audit: data.privacy_audit as LearningStatus["privacy_audit"],
+          learned_bias_rows: data.learned_bias_rows,
+          blockers: (data.blockers || []) as LearningStatus["blockers"],
+        } as LearningStatus;
+      } catch (e) {
+        console.warn("admin_learning_loop table not available; returning empty state.", e);
+        return null;
+      }
     },
     intervalMs: 15000,
   });
@@ -75,22 +80,30 @@ export default function LearningLoopPage() {
   const handleGlobalToggle = useCallback(async () => {
     if (!status || !org) return;
     const newActive = !status.global_aggregator.active;
-    const { error } = await supabase
-      .from("admin_learning_loop")
-      .update({
-        global_aggregator: { ...status.global_aggregator, active: newActive, state: newActive ? "ready" : "draft" },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1)
-      .eq("organization_id", org.id);
-    if (!error) {
-      await supabase.from("admin_notifications").insert({
-        module: "learning-loop",
-        type: "info",
-        message: `Global aggregator ${newActive ? "activated" : "deactivated"} by founder`,
-        read: false,
-        organization_id: org.id,
-      });
+    try {
+      const { error } = await supabase
+        .from("admin_learning_loop")
+        .update({
+          global_aggregator: { ...status.global_aggregator, active: newActive, state: newActive ? "ready" : "draft" },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", 1)
+        .eq("organization_id", org.id);
+      if (!error) {
+        try {
+          await supabase.from("admin_notifications").insert({
+            module: "learning-loop",
+            type: "info",
+            message: `Global aggregator ${newActive ? "activated" : "deactivated"} by founder`,
+            read: false,
+            organization_id: org.id,
+          });
+        } catch (e) {
+          console.warn("admin_notifications table not available.", e);
+        }
+      }
+    } catch (e) {
+      console.warn("admin_learning_loop table not available.", e);
     }
     setGlobalModal(false);
     refresh();

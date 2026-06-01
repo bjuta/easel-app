@@ -18,29 +18,28 @@ import {
   Palette,
   Database,
 } from "lucide-react";
-import { hasCapability, type EaselAdminCapability } from "@/lib/easelAdminApi";
+import { useAdminRole } from "@/hooks/useAdminRole";
 import NotificationBell from "./components/NotificationBell";
 
 interface AdminNavItem {
   path: string;
   label: string;
   icon: React.ElementType;
-  capability?: EaselAdminCapability;
 }
 
 const adminNav: AdminNavItem[] = [
-  { path: "/studio/admin", label: "Overview", icon: LayoutDashboard, capability: "view_system_readiness" },
-  { path: "/studio/admin/training-data", label: "Training Data", icon: Database, capability: "view_system_readiness" },
-  { path: "/studio/admin/brand-system", label: "Brand System", icon: Palette, capability: "view_system_readiness" },
-  { path: "/studio/admin/cms", label: "CMS", icon: FileText, capability: "view_system_readiness" },
-  { path: "/studio/admin/disciplines", label: "Training", icon: GraduationCap, capability: "ratify_affinity_matrix" },
-  { path: "/studio/admin/test-bench", label: "Quality", icon: FlaskConical, capability: "run_composer_tests" },
-  { path: "/studio/admin/learning-loop", label: "Operations", icon: Activity, capability: "manage_learning_loop" },
-  { path: "/studio/admin/settings", label: "Settings", icon: Settings, capability: "manage_ai_settings" },
-  { path: "/studio/admin/orders", label: "Orders", icon: Receipt, capability: "view_system_readiness" },
-  { path: "/studio/admin/payment-providers", label: "Payments", icon: CreditCard, capability: "view_system_readiness" },
-  { path: "/studio/admin/payment-history", label: "History", icon: Receipt, capability: "view_system_readiness" },
-  { path: "/studio/admin/support-tickets", label: "Tickets", icon: Ticket, capability: "view_system_readiness" },
+  { path: "/studio/admin", label: "Overview", icon: LayoutDashboard },
+  { path: "/studio/admin/training-data", label: "Learning Loop", icon: Database },
+  { path: "/studio/admin/brand-system", label: "Brand System", icon: Palette },
+  { path: "/studio/admin/cms", label: "CMS", icon: FileText },
+  { path: "/studio/admin/disciplines", label: "Training", icon: GraduationCap },
+  { path: "/studio/admin/test-bench", label: "Quality", icon: FlaskConical },
+  { path: "/studio/admin/learning-loop", label: "Operations", icon: Activity },
+  { path: "/studio/admin/settings", label: "Settings", icon: Settings },
+  { path: "/studio/admin/orders", label: "Orders", icon: Receipt },
+  { path: "/studio/admin/payment-providers", label: "Payments", icon: CreditCard },
+  { path: "/studio/admin/payment-history", label: "History", icon: Receipt },
+  { path: "/studio/admin/support-tickets", label: "Tickets", icon: Ticket },
 ];
 
 // Secondary pages accessible from primary pages — not in main nav
@@ -57,14 +56,20 @@ const secondaryPaths = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [unauthorized, setUnauthorized] = useState(false);
+  const { isAdmin, loading: roleLoading } = useAdminRole();
 
-  useEffect(() => {
-    const hasAny = adminNav.some((n) => !n.capability || hasCapability(n.capability));
-    setUnauthorized(!hasAny);
-  }, []);
+  if (roleLoading) {
+    return (
+      <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
+        <div className="text-center">
+          <ShieldCheck className="w-10 h-10 text-wk-rust mx-auto mb-4" />
+          <p className="text-sm text-metadata-grey">Checking admin access...</p>
+        </div>
+      </div>
+    );
+  }
 
-  if (unauthorized) {
+  if (!isAdmin) {
     return (
       <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
         <div className="max-w-md text-center">
@@ -73,7 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             Admin Access Required
           </h1>
           <p className="text-sm text-metadata-grey mb-6">
-            You do not have the required capabilities to access the Easel admin console.
+            You do not have the required role to access the Easel admin console.
             Contact your organization administrator for access.
           </p>
           <Link
@@ -134,7 +139,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           <nav className="flex-1 px-3 space-y-0.5">
             {adminNav.map((item) => {
-              if (item.capability && !hasCapability(item.capability)) return null;
               const Icon = item.icon;
               const active = isActive(item.path);
 

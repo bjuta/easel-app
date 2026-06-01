@@ -1,37 +1,34 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import {
-  Database,
-  Filter,
-  Flag,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   Eye,
   Play,
-  Pause,
   BarChart3,
   Clock,
   Zap,
   MessageSquare,
-  ChevronDown,
-  ChevronRight,
   GitCompare,
   Terminal,
   Activity,
   Shield,
   Search,
-  Sparkles,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  ArrowRight,
-  Save,
   Loader2,
   Copy,
   Check,
   Layers,
   Gauge,
   Ban,
+  Info,
+  BookOpen,
+  Radio,
+  Target,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Package,
+  FlaskConical,
 } from "lucide-react";
 import AdminLayout from "../AdminLayout";
 import {
@@ -48,91 +45,139 @@ import {
 import { useLivePolling } from "@/hooks/useLivePolling";
 import { supabase } from "@/lib/supabase";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
-import { useAdminSettings } from "../hooks/useAdminSettings";
+import { apiFetch } from "@/lib/easel-api/http";
 
-// ─── Types ─────────────────────────────────────────────────────────────────
+// ─── Types ─────────────────────────────────────────────────────
 
-interface TrainingItem {
-  id: number;
-  dataset_id: string;
+interface ArtDirectionReviewItem {
+  id: string;
+  organization_id: string;
+  research_pack_id?: string;
+  item_type: string;
+  item_id: string;
+  item_name: string;
+  source?: string;
+  source_path?: string;
+  confidence?: number;
+  risk_level?: "low" | "medium" | "high";
+  status: "pending" | "approved" | "rejected" | "needs_changes";
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+  review_notes?: string;
+  payload_json?: Record<string, unknown>;
+  provenance_json?: Record<string, unknown>;
+  validation_warnings?: Array<{ code: string; message: string }>;
+  // Activation tracking
+  activation_status?: "unactivated" | "activating" | "active" | "deactivating" | "deactivated";
+  activated_knowledge_id?: string;
+  activated_knowledge_type?: string;
+  activated_by_user_id?: string;
+  activated_at?: string;
+  deactivated_at?: string;
+}
+
+interface ResearchPack {
+  id: string;
+  organization_id: string;
+  name: string;
   version: string;
-  content: string;
-  content_type: string;
-  source: string | null;
-  confidence: number;
-  pii_cleaned: boolean;
-  format_valid: boolean;
-  status: "pending_review" | "approved" | "rejected" | "staging" | "archived";
-  flagged_reason: string | null;
-  approved_by: string | null;
-  approved_at: string | null;
-  test_results: Array<{ metric: string; value: number }>;
+  status: string;
+  review_status: string;
+  num_reference_schools: number;
+  num_specimens: number;
+  num_surfaces: number;
   created_at: string;
   updated_at: string;
 }
 
-interface DatasetVersion {
-  id: number;
-  dataset_id: string;
+interface KnowledgeRecord {
+  id: string;
+  organization_id: string;
+  research_pack_id?: string;
+  source_review_id?: string;
+  key: string;
+  name?: string;
   version: string;
-  status: "draft" | "staging" | "active" | "archived";
-  item_count: number;
-  approved_count: number;
-  rejected_count: number;
-  pending_count: number;
-  accuracy_score: number | null;
-  latency_ms: number | null;
-  hallucination_rate: number | null;
-  promoted_at: string | null;
+  status: "active" | "inactive" | "archived";
   created_at: string;
+  updated_at?: string;
 }
 
-interface TestResult {
-  id: number;
-  dataset_id: string;
-  version: string;
-  test_type: string;
-  test_query: string | null;
-  old_output: string | null;
-  new_output: string | null;
-  comparison_result: string | null;
-  accuracy_delta: number | null;
-  latency_ms: number | null;
-  hallucination_detected: boolean;
-  created_at: string;
+interface MatchedKnowledgeItem {
+  id: string;
+  type: string;
+  name: string;
+  key: string;
+  confidence: number;
+  matchReason: string;
+  influence: {
+    composition?: string;
+    typography?: string;
+    color?: string;
+    cta?: string;
+    imageTreatment?: string;
+    layoutLogic?: string;
+  };
 }
 
-interface TelemetrySnapshot {
-  accuracy: number;
-  latency: number;
-  hallucination_rate: number;
-  throughput: number;
-  error_count: number;
-  timestamp: string;
+interface PlaygroundResult {
+  prompt: string;
+  output: string;
+  latencyMs: number;
+  matchedTrainingItems: MatchedKnowledgeItem[];
+  activeKnowledgeCount: number;
+  checkedAt: string;
 }
 
-// ─── Helpers ───────────────────────────────────────────────────────────────
+// ─── Helpers ───────────────────────────────────────────────────
 
-function statusConfig(status: string) {
+function reviewStatusConfig(status: string) {
   switch (status) {
     case "approved":
-    case "staging":
-    case "active":
-      return { icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50" };
+      return { icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50", label: "Approved" };
     case "rejected":
-      return { icon: XCircle, color: "text-red-600", bg: "bg-red-50" };
-    case "pending_review":
-    case "draft":
-      return { icon: Clock, color: "text-amber-600", bg: "bg-amber-50" };
+      return { icon: XCircle, color: "text-red-600", bg: "bg-red-50", label: "Rejected" };
+    case "needs_changes":
+      return { icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50", label: "Needs Changes" };
     default:
-      return { icon: Ban, color: "text-metadata-grey", bg: "bg-paper" };
+      return { icon: Clock, color: "text-metadata-grey", bg: "bg-paper", label: "Pending" };
   }
 }
 
-function confidenceBadge(confidence: number) {
-  if (confidence >= 0.85) return { label: "High", color: "text-green-600 bg-green-50" };
-  if (confidence >= 0.6) return { label: "Medium", color: "text-amber-600 bg-amber-50" };
-  return { label: "Low", color: "text-red-600 bg-red-50" };
+function activationStatusConfig(status: string = "unactivated") {
+  switch (status) {
+    case "active":
+      return { icon: Radio, color: "text-green-600", bg: "bg-green-50", label: "Active" };
+    case "deactivated":
+      return { icon: Ban, color: "text-metadata-grey", bg: "bg-paper", label: "Deactivated" };
+    case "activating":
+      return { icon: Loader2, color: "text-amber-600", bg: "bg-amber-50", label: "Activating..." };
+    case "deactivating":
+      return { icon: Loader2, color: "text-red-600", bg: "bg-red-50", label: "Deactivating..." };
+    default:
+      return { icon: Ban, color: "text-metadata-grey", bg: "bg-paper", label: "Not Activated" };
+  }
+}
+
+function itemTypeLabel(type: string): string {
+  const labels: Record<string, string> = {
+    constitution: "Constitution",
+    taxonomy: "Taxonomy",
+    reference_school: "Reference School",
+    surface_system: "Surface System",
+    specimen: "Specimen",
+    schema: "Schema",
+    example: "Example",
+    token_change: "Token Change",
+    composition_rule: "Composition Rule",
+    surface_rule: "Surface Rule",
+    cta_intent: "CTA Intent",
+    quality_gate: "Quality Gate",
+    template_brief: "Template Brief",
+    research_pack: "Research Pack",
+  };
+  return labels[type] || type;
 }
 
 function timeAgo(iso: string): string {
@@ -145,40 +190,38 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-// ─── Playground Result Types ───────────────────────────────────────────────
-
-interface PlaygroundResult {
-  query: string;
-  oldOutput: string;
-  newOutput: string;
-  latencyMs: number;
-  accuracy: number;
-}
-
-// ─── Main Page ─────────────────────────────────────────────────────────────
+// ─── Main Page ─────────────────────────────────────────────────
 
 export default function TrainingDataPage() {
   const { org, loading: orgLoading } = useAdminOrg();
-  const { settings } = useAdminSettings();
-  const [activeTab, setActiveTab] = useState<"pipeline" | "playground" | "comparison" | "telemetry">("pipeline");
-  const [selectedDataset, setSelectedDataset] = useState<string>("default");
-  const [selectedVersion, setSelectedVersion] = useState<string>("");
+
+  const [activeTab, setActiveTab] = useState<"pipeline" | "playground" | "knowledge" | "telemetry">("pipeline");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [contentTypeFilter, setContentTypeFilter] = useState<string>("all");
-  const [selectedItem, setSelectedItem] = useState<TrainingItem | null>(null);
-  const [actionModal, setActionModal] = useState<{ open: boolean; item: TrainingItem | null; action: "approve" | "reject" }>({ open: false, item: null, action: "approve" });
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [activationFilter, setActivationFilter] = useState<string>("all");
+  const [selectedItem, setSelectedItem] = useState<ArtDirectionReviewItem | null>(null);
+
+  // Action state
+  const [activatingId, setActivatingId] = useState<string | null>(null);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Playground state
   const [playgroundQuery, setPlaygroundQuery] = useState("");
   const [playgroundLoading, setPlaygroundLoading] = useState(false);
   const [playgroundResults, setPlaygroundResults] = useState<PlaygroundResult[]>([]);
-  const [promoteModal, setPromoteModal] = useState<{ open: boolean; version: DatasetVersion | null }>({ open: false, version: null });
+  const [playgroundError, setPlaygroundError] = useState<string | null>(null);
+  const [expandedInfluences, setExpandedInfluences] = useState<Set<string>>(new Set());
+
+  // Copy state
   const [copied, setCopied] = useState(false);
 
-  // ── Live Data Polling ──────────────────────────────────────────────────
+  // ── Fetch review items from studio_art_direction_reviews ──
 
   const {
-    data: items,
-    loading: itemsLoading,
+    data: pageData,
+    loading: dataLoading,
     isLive,
     isStale,
     lastUpdated,
@@ -187,185 +230,172 @@ export default function TrainingDataPage() {
     refresh,
     paused,
   } = useLivePolling<{
-    items: TrainingItem[];
-    versions: DatasetVersion[];
-    tests: TestResult[];
-    telemetry: TelemetrySnapshot[];
+    reviewItems: ArtDirectionReviewItem[];
+    packs: ResearchPack[];
+    knowledgeStats: Record<string, number>;
   }>({
     fetcher: async () => {
-      if (!org) return { items: [], versions: [], tests: [], telemetry: [] };
-      const [{ data: items }, { data: versions }, { data: tests }] = await Promise.all([
-        supabase.from("admin_training_data").select("*").eq("organization_id", org.id).order("created_at", { ascending: false }),
-        supabase.from("admin_training_data_versions").select("*").eq("organization_id", org.id).order("created_at", { ascending: false }),
-        supabase.from("admin_training_data_tests").select("*").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(50),
+      if (!org) return { reviewItems: [], packs: [], knowledgeStats: {} };
+
+      const [reviewRes, packRes, constRes, taxRes, rsRes, ssRes, specRes] = await Promise.all([
+        supabase
+          .from("studio_art_direction_reviews")
+          .select("*")
+          .eq("organization_id", org.id)
+          .order("created_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("studio_research_packs")
+          .select("*")
+          .eq("organization_id", org.id)
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase.from("art_direction_constitutions").select("id", { count: "exact" }).eq("organization_id", org.id).eq("status", "active"),
+        supabase.from("art_direction_taxonomies").select("id", { count: "exact" }).eq("organization_id", org.id).eq("status", "active"),
+        supabase.from("art_direction_reference_schools").select("id", { count: "exact" }).eq("organization_id", org.id).eq("status", "active"),
+        supabase.from("art_direction_surface_systems").select("id", { count: "exact" }).eq("organization_id", org.id).eq("status", "active"),
+        supabase.from("art_direction_specimens").select("id", { count: "exact" }).eq("organization_id", org.id).eq("status", "active"),
       ]);
 
-      // Generate mock telemetry if none exists
-      const mockTelemetry: TelemetrySnapshot[] = Array.from({ length: 20 }).map((_, i) => ({
-        accuracy: 0.85 + Math.random() * 0.12,
-        latency: 120 + Math.random() * 200,
-        hallucination_rate: Math.random() * 0.05,
-        throughput: 50 + Math.random() * 150,
-        error_count: Math.floor(Math.random() * 3),
-        timestamp: new Date(Date.now() - i * 30000).toISOString(),
-      }));
-
       return {
-        items: (items || []) as TrainingItem[],
-        versions: (versions || []) as DatasetVersion[],
-        tests: (tests || []) as TestResult[],
-        telemetry: mockTelemetry,
+        reviewItems: (reviewRes.data || []) as ArtDirectionReviewItem[],
+        packs: (packRes.data || []) as ResearchPack[],
+        knowledgeStats: {
+          constitutions: constRes.count ?? 0,
+          taxonomies: taxRes.count ?? 0,
+          reference_schools: rsRes.count ?? 0,
+          surface_systems: ssRes.count ?? 0,
+          specimens: specRes.count ?? 0,
+        },
       };
     },
-    intervalMs: settings?.pollDisciplines || 7000,
+    intervalMs: 8000,
   });
 
-  const data = items || { items: [], versions: [], tests: [], telemetry: [] };
+  const { reviewItems = [], packs = [], knowledgeStats = {} } = pageData || {};
 
-  // ── Derived State ──────────────────────────────────────────────────────
+  // ── Derived ──────────────────────────────────────────────────
+
+  const allTypes = useMemo(() => [...new Set(reviewItems.map((i) => i.item_type))], [reviewItems]);
 
   const filteredItems = useMemo(() => {
-    let result = data.items;
-    if (selectedDataset !== "all") {
-      result = result.filter((item) => item.dataset_id === selectedDataset);
-    }
-    if (statusFilter !== "all") {
-      result = result.filter((item) => item.status === statusFilter);
-    }
-    if (contentTypeFilter !== "all") {
-      result = result.filter((item) => item.content_type === contentTypeFilter);
-    }
+    let result = reviewItems;
+    if (statusFilter !== "all") result = result.filter((i) => i.status === statusFilter);
+    if (typeFilter !== "all") result = result.filter((i) => i.item_type === typeFilter);
+    if (activationFilter !== "all") result = result.filter((i) => (i.activation_status || "unactivated") === activationFilter);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.content.toLowerCase().includes(q) ||
-          (item.source && item.source.toLowerCase().includes(q)) ||
-          item.flagged_reason?.toLowerCase().includes(q)
+      result = result.filter((i) =>
+        i.item_name.toLowerCase().includes(q) ||
+        i.item_type.toLowerCase().includes(q) ||
+        (i.source || "").toLowerCase().includes(q)
       );
     }
     return result;
-  }, [data.items, selectedDataset, statusFilter, contentTypeFilter, searchQuery]);
-
-  const datasets = useMemo(() => [...new Set(data.items.map((item) => item.dataset_id))], [data.items]);
-  const contentTypes = useMemo(() => [...new Set(data.items.map((item) => item.content_type))], [data.items]);
+  }, [reviewItems, statusFilter, typeFilter, activationFilter, searchQuery]);
 
   const stats = useMemo(() => {
-    const total = data.items.length;
-    const pending = data.items.filter((i) => i.status === "pending_review").length;
-    const approved = data.items.filter((i) => i.status === "approved" || i.status === "staging").length;
-    const rejected = data.items.filter((i) => i.status === "rejected").length;
-    const flagged = data.items.filter((i) => i.confidence < 0.6 && i.status === "pending_review").length;
-    const avgConfidence = total > 0 ? data.items.reduce((sum, i) => sum + (i.confidence || 0), 0) / total : 0;
-    return { total, pending, approved, rejected, flagged, avgConfidence };
-  }, [data.items]);
+    const total = reviewItems.length;
+    const pending = reviewItems.filter((i) => i.status === "pending").length;
+    const approved = reviewItems.filter((i) => i.status === "approved").length;
+    const active = reviewItems.filter((i) => i.activation_status === "active").length;
+    const totalActiveKnowledge = Object.values(knowledgeStats).reduce((a, b) => a + b, 0);
+    return { total, pending, approved, active, totalActiveKnowledge };
+  }, [reviewItems, knowledgeStats]);
 
-  const activeVersion = useMemo(() => data.versions.find((v) => v.status === "active"), [data.versions]);
-  const stagingVersion = useMemo(() => data.versions.find((v) => v.status === "staging"), [data.versions]);
+  // ── Approve / Reject ─────────────────────────────────────────
 
-  // ── Actions ─────────────────────────────────────────────────────────────
-
-  const handleApprove = useCallback(async (item: TrainingItem, note: string) => {
+  const handleReviewAction = useCallback(async (
+    item: ArtDirectionReviewItem,
+    action: "approve" | "reject" | "request_changes",
+    note?: string
+  ) => {
     if (!org) return;
-    const { error } = await supabase
-      .from("admin_training_data")
-      .update({
-        status: "approved",
-        approved_by: (await supabase.auth.getUser()).data.user?.id || "system",
-        approved_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", item.id)
-      .eq("organization_id", org.id);
-
-    if (!error) {
-      await supabase.from("admin_notifications").insert({
-        organization_id: org.id,
-        module: "training-data",
-        type: "info",
-        message: `Training item #${item.id} approved${note ? ` with note: ${note}` : ""}`,
-        read: false,
-      });
+    setActionError(null);
+    try {
+      const res = await apiFetch<{ data: ArtDirectionReviewItem }>(
+        `/v1/art-direction/reviews/${item.id}/action`,
+        { method: "POST", body: { action, notes: note } }
+      );
+      if (!res?.data) throw new Error("Action failed");
+      refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Action failed");
     }
-    setActionModal({ open: false, item: null, action: "approve" });
-    refresh();
   }, [org, refresh]);
 
-  const handleReject = useCallback(async (item: TrainingItem, reason: string) => {
-    if (!org) return;
-    const { error } = await supabase
-      .from("admin_training_data")
-      .update({
-        status: "rejected",
-        flagged_reason: reason || "Rejected by admin",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", item.id)
-      .eq("organization_id", org.id);
+  // ── Activate / Deactivate Individual Item ────────────────────
 
-    if (!error) {
-      await supabase.from("admin_notifications").insert({
-        organization_id: org.id,
-        module: "training-data",
-        type: "warning",
-        message: `Training item #${item.id} rejected: ${reason || "No reason provided"}`,
-        read: false,
-      });
+  const handleActivate = useCallback(async (item: ArtDirectionReviewItem) => {
+    if (!org) return;
+    setActivatingId(item.id);
+    setActionError(null);
+    try {
+      const res = await apiFetch<{ data: { success: boolean; knowledgeId?: string; error?: string } }>(
+        `/v1/art-direction/reviews/${item.id}/activate`,
+        { method: "POST", body: {} }
+      );
+      if (!res?.data?.success) throw new Error(res?.data?.error || "Activation failed");
+      refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Activation failed");
+    } finally {
+      setActivatingId(null);
     }
-    setActionModal({ open: false, item: null, action: "reject" });
-    refresh();
   }, [org, refresh]);
 
-  const handlePromote = useCallback(async (version: DatasetVersion) => {
+  const handleDeactivate = useCallback(async (item: ArtDirectionReviewItem) => {
     if (!org) return;
-    // First, archive any existing active version
-    await supabase
-      .from("admin_training_data_versions")
-      .update({ status: "archived" })
-      .eq("organization_id", org.id)
-      .eq("status", "active");
-
-    // Then promote the staging version
-    const { error } = await supabase
-      .from("admin_training_data_versions")
-      .update({
-        status: "active",
-        promoted_at: new Date().toISOString(),
-      })
-      .eq("id", version.id)
-      .eq("organization_id", org.id);
-
-    if (!error) {
-      await supabase.from("admin_notifications").insert({
-        organization_id: org.id,
-        module: "training-data",
-        type: "info",
-        message: `Dataset ${version.dataset_id} v${version.version} promoted to active`,
-        read: false,
-      });
+    setDeactivatingId(item.id);
+    setActionError(null);
+    try {
+      const res = await apiFetch<{ data: { success: boolean; error?: string } }>(
+        `/v1/art-direction/reviews/${item.id}/deactivate`,
+        { method: "POST", body: {} }
+      );
+      if (!res?.data?.success) throw new Error(res?.data?.error || "Deactivation failed");
+      refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Deactivation failed");
+    } finally {
+      setDeactivatingId(null);
     }
-    setPromoteModal({ open: false, version: null });
-    refresh();
   }, [org, refresh]);
 
-  const runPlaygroundTest = useCallback(async () => {
+  // ── Playground ───────────────────────────────────────────────
+
+  const runPlayground = useCallback(async () => {
     if (!playgroundQuery.trim() || !org) return;
     setPlaygroundLoading(true);
-
-    // Simulate an AI test call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    const result: PlaygroundResult = {
-      query: playgroundQuery,
-      oldOutput: `Based on legacy training data: "${playgroundQuery.substring(0, 40)}..." yields a generic response with moderate accuracy but slower processing time.`,
-      newOutput: `Based on updated staging dataset: "${playgroundQuery.substring(0, 40)}..." yields a refined, context-aware response with improved accuracy and faster processing.`,
-      latencyMs: Math.floor(120 + Math.random() * 200),
-      accuracy: 0.85 + Math.random() * 0.14,
-    };
-
-    setPlaygroundResults((prev) => [result, ...prev]);
-    setPlaygroundLoading(false);
+    setPlaygroundError(null);
+    try {
+      const res = await apiFetch<{ data: PlaygroundResult }>(
+        "/v1/art-direction/playground",
+        {
+          method: "POST",
+          body: {
+            organizationId: org.id,
+            prompt: playgroundQuery,
+          },
+        }
+      );
+      if (!res?.data) throw new Error("Playground run failed");
+      setPlaygroundResults((prev) => [res.data, ...prev]);
+    } catch (err) {
+      setPlaygroundError(err instanceof Error ? err.message : "Playground run failed");
+    } finally {
+      setPlaygroundLoading(false);
+    }
   }, [playgroundQuery, org]);
+
+  const toggleInfluence = (id: string) => {
+    setExpandedInfluences((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text).then(() => {
@@ -374,7 +404,7 @@ export default function TrainingDataPage() {
     });
   };
 
-  // ── Render ─────────────────────────────────────────────────────────────
+  // ── Render ─────────────────────────────────────────────────
 
   if (orgLoading) {
     return (
@@ -403,7 +433,7 @@ export default function TrainingDataPage() {
     <AdminLayout>
       <AdminPageHeader
         title="Training Data"
-        subtitle="Review, approve, and instantly test new AI training data in your development environment."
+        subtitle="Manage the Easel art direction learning loop: review, approve, and activate mapped records from research packs."
         status={
           <LiveIndicator
             isLive={isLive}
@@ -417,47 +447,57 @@ export default function TrainingDataPage() {
         }
         primaryAction={
           <div className="flex items-center gap-2">
-            {activeVersion && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-inter font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Active: {activeVersion.dataset_id} v{activeVersion.version}
-              </span>
-            )}
-            {stagingVersion && (
-              <button
-                onClick={() => setPromoteModal({ open: true, version: stagingVersion })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-inter font-medium hover:bg-amber-100 transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Staging: {stagingVersion.dataset_id} v{stagingVersion.version}
-              </button>
-            )}
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-inter font-medium">
+              <Radio className="w-3 h-3" />
+              {stats.totalActiveKnowledge} Active Records
+            </span>
           </div>
         }
       />
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-        <HealthCard label="Total Items" value={stats.total} />
-        <HealthCard label="Pending" value={stats.pending} status={stats.pending > 0 ? "warning" : "pass"} />
-        <HealthCard label="Approved" value={stats.approved} status="pass" />
-        <HealthCard label="Rejected" value={stats.rejected} status={stats.rejected > 0 ? "warning" : "pass"} />
-        <HealthCard label="Flagged" value={stats.flagged} status={stats.flagged > 0 ? "fail" : "pass"} />
-        <HealthCard label="Avg Confidence" value={`${(stats.avgConfidence * 100).toFixed(1)}%`} />
+      {/* Role clarification banner */}
+      <div className="mb-5 p-3 rounded-lg bg-[#faf9f7] border border-[#eceae6] flex items-start gap-2.5">
+        <Info className="w-3.5 h-3.5 text-[#c45d3a] shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <p className="text-xs text-ink-black font-inter font-medium">
+            Two separate concepts:&nbsp;
+            <span className="text-green-700">Approve</span> = this record is trusted.&nbsp;
+            <span className="text-[#c45d3a]">Activate</span> = this record now influences engine output.
+          </p>
+          <p className="text-[11px] text-metadata-grey font-inter mt-0.5">
+            Approving does NOT automatically activate. The Review Queue (/studio/art-direction/review) is for ingestion review. This page is for dataset governance and activation.
+          </p>
+        </div>
       </div>
+
+      {/* Stats Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+        <HealthCard label="Total Items" value={stats.total} />
+        <HealthCard label="Pending Review" value={stats.pending} status={stats.pending > 0 ? "warning" : "pass"} />
+        <HealthCard label="Approved" value={stats.approved} status="pass" />
+        <HealthCard label="Active in Engine" value={stats.active} status={stats.active > 0 ? "pass" : "info"} />
+        <HealthCard label="Knowledge Records" value={stats.totalActiveKnowledge} status="pass" />
+      </div>
+
+      {actionError && (
+        <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-2">
+          <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+          <p className="text-xs text-red-700 font-inter">{actionError}</p>
+        </div>
+      )}
 
       {/* Tab Bar */}
       <div className="flex items-center gap-1 mb-6 border-b border-soft-grey">
         {[
-          { id: "pipeline" as const, label: "Review Pipeline", icon: Filter },
-          { id: "playground" as const, label: "Prompt Playground", icon: Terminal },
-          { id: "comparison" as const, label: "Comparison Matrix", icon: GitCompare },
-          { id: "telemetry" as const, label: "Telemetry", icon: Activity },
+          { id: "pipeline" as const, label: "Approval Pipeline", icon: Shield },
+          { id: "playground" as const, label: "Influence Playground", icon: FlaskConical },
+          { id: "knowledge" as const, label: "Active Knowledge", icon: BookOpen },
+          { id: "telemetry" as const, label: "Source Packs", icon: Package },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-inter font-medium transition-colors border-b-2 ${
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-[11px] font-inter font-medium transition-colors border-b-2 whitespace-nowrap cursor-pointer ${
               activeTab === tab.id
                 ? "text-ink-black border-ink-black"
                 : "text-metadata-grey border-transparent hover:text-ink-black"
@@ -469,7 +509,7 @@ export default function TrainingDataPage() {
         ))}
       </div>
 
-      {/* ── Pipeline Tab ──────────────────────────────────────────────── */}
+      {/* ── Pipeline Tab ──────────────────────────────────────── */}
       {activeTab === "pipeline" && (
         <div className="space-y-4">
           {/* Filters */}
@@ -480,7 +520,7 @@ export default function TrainingDataPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search training data..."
+                placeholder="Search by name, type, or source..."
                 className="w-full pl-9 pr-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black focus:outline-none focus:border-ink-black/30"
               />
             </div>
@@ -489,144 +529,149 @@ export default function TrainingDataPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black bg-white focus:outline-none"
             >
-              <option value="all">All Status</option>
-              <option value="pending_review">Pending Review</option>
+              <option value="all">All Review Status</option>
+              <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
-              <option value="staging">Staging</option>
+              <option value="needs_changes">Needs Changes</option>
             </select>
             <select
-              value={contentTypeFilter}
-              onChange={(e) => setContentTypeFilter(e.target.value)}
+              value={activationFilter}
+              onChange={(e) => setActivationFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black bg-white focus:outline-none"
+            >
+              <option value="all">All Activation</option>
+              <option value="active">Active</option>
+              <option value="unactivated">Not Activated</option>
+              <option value="deactivated">Deactivated</option>
+            </select>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
               className="px-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black bg-white focus:outline-none"
             >
               <option value="all">All Types</option>
-              {contentTypes.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-            <select
-              value={selectedDataset}
-              onChange={(e) => setSelectedDataset(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black bg-white focus:outline-none"
-            >
-              <option value="all">All Datasets</option>
-              {datasets.map((d) => (
-                <option key={d} value={d}>{d}</option>
+              {allTypes.map((t) => (
+                <option key={t} value={t}>{itemTypeLabel(t)}</option>
               ))}
             </select>
           </div>
 
-          {/* Items Table */}
-          {itemsLoading ? (
-            <LoadingSpinner text="Loading training data..." />
+          {dataLoading ? (
+            <LoadingSpinner text="Loading art direction review items..." />
           ) : filteredItems.length === 0 ? (
             <EmptyState
-              title="No training data found"
+              title={reviewItems.length === 0 ? "No review items found" : "No items match your filters"}
               message={
-                data.items.length === 0
-                  ? "Upload training data to begin the review pipeline."
-                  : "No items match your current filters."
+                reviewItems.length === 0
+                  ? "Upload and map a research pack in Art Direction → Research Packs to populate this pipeline."
+                  : "Try adjusting your filters."
               }
             />
           ) : (
             <div className="bg-white rounded-lg border border-soft-grey overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-soft-grey bg-paper flex items-center justify-between">
+                <span className="text-[10px] text-metadata-grey font-inter">{filteredItems.length} of {reviewItems.length} items</span>
+                <span className="text-[10px] text-metadata-grey font-inter">Source: <span className="text-ink-black font-medium">studio_art_direction_reviews</span></span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead>
                     <tr className="border-b border-soft-grey bg-paper">
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Status</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Content</th>
+                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Review</th>
+                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Item</th>
                       <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Type</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Confidence</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Quality</th>
+                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Activation</th>
+                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Source</th>
                       <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-soft-grey/60">
                     {filteredItems.map((item) => {
-                      const s = statusConfig(item.status);
-                      const conf = confidenceBadge(item.confidence);
-                      const isFlagged = item.confidence < 0.6 && item.status === "pending_review";
+                      const rs = reviewStatusConfig(item.status);
+                      const as_ = activationStatusConfig(item.activation_status);
+                      const isActivating = activatingId === item.id;
+                      const isDeactivating = deactivatingId === item.id;
                       return (
                         <tr key={item.id} className="hover:bg-paper/50 transition-colors">
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <s.icon className={`w-3.5 h-3.5 ${s.color}`} />
-                              <span className="text-[11px] font-inter font-medium capitalize text-ink-black">
-                                {item.status.replace("_", " ")}
-                              </span>
-                              {isFlagged && (
-                                <SeverityBadge severity="warning" />
-                              )}
+                            <div className="flex items-center gap-1.5">
+                              <rs.icon className={`w-3.5 h-3.5 ${rs.color}`} />
+                              <span className="text-[11px] font-inter text-ink-black">{rs.label}</span>
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="text-xs font-inter text-ink-black max-w-xs truncate">
-                              {item.content}
-                            </p>
-                            {item.source && (
-                              <p className="text-[10px] text-metadata-grey font-inter">Source: {item.source}</p>
-                            )}
+                            <p className="text-xs font-inter font-medium text-ink-black max-w-[200px] truncate">{item.item_name}</p>
+                            <p className="text-[10px] text-metadata-grey font-inter">{timeAgo(item.updated_at)}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="text-[11px] font-inter text-metadata-grey bg-paper px-2 py-0.5 rounded-full">
-                              {item.content_type}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`text-[11px] font-inter font-medium px-2 py-0.5 rounded-full ${conf.color}`}>
-                              {conf.label} ({(item.confidence * 100).toFixed(0)}%)
+                            <span className="text-[11px] font-inter text-metadata-grey bg-paper px-2 py-0.5 rounded-full border border-soft-grey">
+                              {itemTypeLabel(item.item_type)}
                             </span>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1.5">
-                              {item.pii_cleaned ? (
-                                <span className="text-[10px] text-green-600 bg-green-50 px-1.5 py-0.5 rounded">PII OK</span>
-                              ) : (
-                                <span className="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded">PII</span>
-                              )}
-                              {item.format_valid ? (
-                                <span className="text-[10px] text-green-600 bg-green-50 px-1.5 py-0.5 rounded">Format OK</span>
-                              ) : (
-                                <span className="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded">Format</span>
-                              )}
+                              <as_.icon className={`w-3 h-3 ${as_.color} ${(isActivating || isDeactivating) ? "animate-spin" : ""}`} />
+                              <span className={`text-[11px] font-inter ${as_.color}`}>{as_.label}</span>
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5">
+                            <p className="text-[10px] text-metadata-grey font-inter max-w-[120px] truncate">{item.source || "—"}</p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1">
                               <button
                                 onClick={() => setSelectedItem(item)}
-                                className="w-7 h-7 rounded-md flex items-center justify-center text-metadata-grey hover:text-ink-black hover:bg-paper border border-soft-grey transition-colors"
+                                className="w-7 h-7 rounded-md flex items-center justify-center text-metadata-grey hover:text-ink-black hover:bg-paper border border-soft-grey transition-colors cursor-pointer"
                                 title="View details"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
-                              {item.status === "pending_review" && (
+
+                              {/* Review actions */}
+                              {item.status === "pending" && (
                                 <>
                                   <button
-                                    onClick={() => setActionModal({ open: true, item, action: "approve" })}
-                                    className="w-7 h-7 rounded-md flex items-center justify-center text-green-600 hover:bg-green-50 border border-soft-grey transition-colors"
+                                    onClick={() => handleReviewAction(item, "approve")}
+                                    className="w-7 h-7 rounded-md flex items-center justify-center text-green-600 hover:bg-green-50 border border-soft-grey transition-colors cursor-pointer"
                                     title="Approve"
                                   >
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                   </button>
                                   <button
-                                    onClick={() => setActionModal({ open: true, item, action: "reject" })}
-                                    className="w-7 h-7 rounded-md flex items-center justify-center text-red-600 hover:bg-red-50 border border-soft-grey transition-colors"
+                                    onClick={() => handleReviewAction(item, "reject")}
+                                    className="w-7 h-7 rounded-md flex items-center justify-center text-red-600 hover:bg-red-50 border border-soft-grey transition-colors cursor-pointer"
                                     title="Reject"
                                   >
                                     <XCircle className="w-3.5 h-3.5" />
                                   </button>
                                 </>
                               )}
-                              <button
-                                onClick={() => handleCopy(item.content)}
-                                className="w-7 h-7 rounded-md flex items-center justify-center text-metadata-grey hover:text-ink-black hover:bg-paper border border-soft-grey transition-colors"
-                                title="Copy content"
-                              >
-                                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                              </button>
+
+                              {/* Activation actions — only available for approved items */}
+                              {item.status === "approved" && (item.activation_status === "unactivated" || item.activation_status === "deactivated" || !item.activation_status) && (
+                                <button
+                                  onClick={() => handleActivate(item)}
+                                  disabled={isActivating}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-green-600 text-white text-[10px] font-inter font-medium hover:bg-green-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                  title="Activate this record into the engine"
+                                >
+                                  {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Radio className="w-3 h-3" />}
+                                  Activate
+                                </button>
+                              )}
+
+                              {item.activation_status === "active" && (
+                                <button
+                                  onClick={() => handleDeactivate(item)}
+                                  disabled={isDeactivating}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-inter font-medium hover:bg-red-100 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                  title="Deactivate this record from the engine"
+                                >
+                                  {isDeactivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
+                                  Deactivate
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -637,364 +682,363 @@ export default function TrainingDataPage() {
               </div>
             </div>
           )}
-
-          {/* Versions Summary */}
-          {data.versions.length > 0 && (
-            <div className="bg-white rounded-lg border border-soft-grey p-4">
-              <h3 className="text-xs font-inter font-semibold text-ink-black mb-3 flex items-center gap-2">
-                <Layers className="w-4 h-4" />
-                Dataset Versions
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {data.versions.map((v) => (
-                  <div key={v.id} className={`rounded-lg border p-3 ${v.status === "active" ? "border-green-200 bg-green-50/50" : v.status === "staging" ? "border-amber-200 bg-amber-50/50" : "border-soft-grey"}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-inter font-semibold text-ink-black">{v.dataset_id}</span>
-                      <StatusBadge status={v.status === "active" ? "pass" : v.status === "staging" ? "warning" : "info"} label={v.status} size="sm" />
-                    </div>
-                    <p className="text-[10px] text-metadata-grey font-inter mb-2">v{v.version}</p>
-                    <div className="flex items-center gap-2 text-[10px] font-inter">
-                      <span className="text-green-600">{v.approved_count} approved</span>
-                      <span className="text-amber-600">{v.pending_count} pending</span>
-                      <span className="text-red-600">{v.rejected_count} rejected</span>
-                    </div>
-                    {v.accuracy_score !== null && (
-                      <div className="mt-2 pt-2 border-t border-soft-grey/50 flex items-center justify-between">
-                        <span className="text-[10px] text-metadata-grey">Accuracy</span>
-                        <span className="text-xs font-inter font-semibold text-ink-black">{(v.accuracy_score * 100).toFixed(1)}%</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
-      {/* ── Playground Tab ────────────────────────────────────────────── */}
+      {/* ── Playground Tab ────────────────────────────────────── */}
       {activeTab === "playground" && (
         <div className="space-y-4">
           <div className="bg-white rounded-lg border border-soft-grey p-4">
-            <h3 className="text-xs font-inter font-semibold text-ink-black mb-3 flex items-center gap-2">
-              <Terminal className="w-4 h-4" />
-              Prompt Playground
+            <h3 className="text-xs font-inter font-semibold text-ink-black mb-2 flex items-center gap-2">
+              <FlaskConical className="w-4 h-4" />
+              Influence Playground
             </h3>
-            <p className="text-[11px] text-metadata-grey font-inter mb-3">
-              Enter a custom query to test the updated training weights against the current production data.
+            <p className="text-[11px] text-metadata-grey font-inter mb-4">
+              Run a prompt to see exactly which activated knowledge records shape the output. Only records with <span className="text-green-700 font-medium">active</span> status will appear in the trace. Deactivating a record removes it from future results.
             </p>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={playgroundQuery}
                 onChange={(e) => setPlaygroundQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && runPlaygroundTest()}
-                placeholder="Enter a test prompt..."
+                onKeyDown={(e) => e.key === "Enter" && runPlayground()}
+                placeholder='e.g. "social post for fashion brand with minimal composition"'
                 className="flex-1 px-3 py-2 rounded-lg border border-soft-grey text-xs font-inter text-ink-black focus:outline-none focus:border-ink-black/30"
               />
               <button
-                onClick={runPlaygroundTest}
+                onClick={runPlayground}
                 disabled={playgroundLoading || !playgroundQuery.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-ink-black text-white text-xs font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-ink-black text-white text-xs font-inter font-medium hover:bg-soft-black transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 {playgroundLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-                {playgroundLoading ? "Running..." : "Run Test"}
+                {playgroundLoading ? "Running..." : "Run"}
               </button>
             </div>
+            {playgroundError && (
+              <p className="mt-2 text-xs text-red-600 font-inter">{playgroundError}</p>
+            )}
           </div>
 
           {playgroundResults.length === 0 ? (
             <EmptyState
-              title="No tests yet"
-              message="Run a prompt in the playground above to see how the updated training data performs."
+              title="No runs yet"
+              message="Run a prompt above to see which activated knowledge records influence the output."
             />
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {playgroundResults.map((result, idx) => (
                 <div key={idx} className="bg-white rounded-lg border border-soft-grey p-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <MessageSquare className="w-3.5 h-3.5 text-metadata-grey" />
-                    <p className="text-xs font-inter font-medium text-ink-black">Query: {result.query}</p>
-                    <span className="ml-auto text-[10px] text-metadata-grey font-inter">{result.latencyMs}ms</span>
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <span className="text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Legacy Output</span>
-                      </div>
-                      <p className="text-xs font-inter text-ink-black leading-relaxed">{result.oldOutput}</p>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-3.5 h-3.5 text-metadata-grey" />
+                      <p className="text-xs font-inter font-medium text-ink-black">"{result.prompt}"</p>
                     </div>
-                    <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <span className="text-[10px] font-inter font-semibold text-easel-green uppercase tracking-wide">New Output</span>
-                        <StatusBadge status={result.accuracy > 0.9 ? "pass" : "warning"} label={`${(result.accuracy * 100).toFixed(1)}%`} size="sm" />
-                      </div>
-                      <p className="text-xs font-inter text-ink-black leading-relaxed">{result.newOutput}</p>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[10px] text-metadata-grey font-inter">{result.latencyMs}ms</span>
+                      <span className="text-[10px] text-metadata-grey font-inter">{result.activeKnowledgeCount} active records checked</span>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* ── Comparison Tab ────────────────────────────────────────────── */}
-      {activeTab === "comparison" && (
-        <div className="space-y-4">
-          {data.tests.length === 0 ? (
-            <EmptyState
-              title="No comparison data"
-              message="Run tests in the playground to generate comparison data between old and new training weights."
-            />
-          ) : (
-            <div className="bg-white rounded-lg border border-soft-grey overflow-hidden">
-              <div className="px-4 py-3 border-b border-soft-grey flex items-center gap-2">
-                <GitCompare className="w-4 h-4 text-ink-black" />
-                <h3 className="text-xs font-inter font-semibold text-ink-black">Comparison Matrix</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="border-b border-soft-grey bg-paper">
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Test Query</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Type</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Accuracy Delta</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Latency</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Hallucination</th>
-                      <th className="px-4 py-2.5 text-[10px] font-inter font-semibold text-metadata-grey uppercase tracking-wide">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-soft-grey/60">
-                    {data.tests.map((test) => {
-                      const delta = test.accuracy_delta ?? 0;
-                      const trend = delta > 0.05 ? "up" : delta < -0.05 ? "down" : "neutral";
-                      return (
-                        <tr key={test.id} className="hover:bg-paper/50 transition-colors">
-                          <td className="px-4 py-3">
-                            <p className="text-xs font-inter text-ink-black max-w-xs truncate">{test.test_query || "—"}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="text-[11px] font-inter text-metadata-grey bg-paper px-2 py-0.5 rounded-full">{test.test_type}</span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-1">
-                              {trend === "up" ? <TrendingUp className="w-3.5 h-3.5 text-green-600" /> : trend === "down" ? <TrendingDown className="w-3.5 h-3.5 text-red-600" /> : <Minus className="w-3.5 h-3.5 text-metadata-grey" />}
-                              <span className={`text-xs font-inter font-medium ${trend === "up" ? "text-green-600" : trend === "down" ? "text-red-600" : "text-metadata-grey"}`}>
-                                {delta > 0 ? "+" : ""}{(delta * 100).toFixed(1)}%
-                              </span>
+                  <div className="bg-paper rounded-lg p-3 border border-soft-grey mb-4">
+                    <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide mb-1">Engine Output</p>
+                    <p className="text-xs font-inter text-ink-black">{result.output}</p>
+                  </div>
+
+                  {result.matchedTrainingItems.length === 0 ? (
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-100">
+                      <p className="text-xs text-amber-700 font-inter">No active knowledge records matched this prompt. Approve and activate records first.</p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-[11px] font-inter font-semibold text-ink-black mb-2 flex items-center gap-1.5">
+                        <Target className="w-3.5 h-3.5 text-[#c45d3a]" />
+                        Influence Trace — {result.matchedTrainingItems.length} matched records
+                      </p>
+                      <div className="space-y-2">
+                        {result.matchedTrainingItems.map((item) => {
+                          const isExpanded = expandedInfluences.has(`${idx}-${item.id}`);
+                          const influenceKeys = Object.keys(item.influence).filter(
+                            (k) => item.influence[k as keyof typeof item.influence]
+                          );
+                          return (
+                            <div key={item.id} className="rounded-lg border border-soft-grey overflow-hidden">
+                              <button
+                                onClick={() => toggleInfluence(`${idx}-${item.id}`)}
+                                className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-paper/50 transition-colors cursor-pointer text-left"
+                              >
+                                <div className="flex-1 flex items-center gap-2 min-w-0">
+                                  <span className="text-[10px] font-inter text-metadata-grey bg-paper border border-soft-grey px-1.5 py-0.5 rounded shrink-0">
+                                    {itemTypeLabel(item.type)}
+                                  </span>
+                                  <span className="text-xs font-inter font-medium text-ink-black truncate">{item.name}</span>
+                                  <span className="text-[10px] text-metadata-grey font-inter shrink-0">{item.matchReason}</span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-[10px] font-inter text-green-600 bg-green-50 px-1.5 py-0.5 rounded">
+                                    {Math.round(item.confidence * 100)}% match
+                                  </span>
+                                  {isExpanded ? <ChevronDown className="w-3 h-3 text-metadata-grey" /> : <ChevronRight className="w-3 h-3 text-metadata-grey" />}
+                                </div>
+                              </button>
+                              {isExpanded && influenceKeys.length > 0 && (
+                                <div className="px-3 pb-3 pt-0 border-t border-soft-grey bg-paper/30">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                                    {influenceKeys.map((k) => (
+                                      <div key={k} className="text-[10px] font-inter">
+                                        <span className="font-semibold text-metadata-grey uppercase tracking-wide">{k.replace(/([A-Z])/g, " $1").trim()}: </span>
+                                        <span className="text-ink-black">{item.influence[k as keyof typeof item.influence]}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="text-xs font-inter text-metadata-grey">{test.latency_ms ? `${test.latency_ms.toFixed(0)}ms` : "—"}</span>
-                          </td>
-                          <td className="px-4 py-3">
-                            {test.hallucination_detected ? (
-                              <SeverityBadge severity="critical" />
-                            ) : (
-                              <span className="text-[10px] text-green-600 bg-green-50 px-2 py-0.5 rounded-full font-inter">Clean</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <StatusBadge status={test.comparison_result === "better" ? "pass" : test.comparison_result === "worse" ? "fail" : "info"} label={test.comparison_result || "equal"} size="sm" />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Telemetry Tab ─────────────────────────────────────────────── */}
-      {activeTab === "telemetry" && (
-        <div className="space-y-4">
-          {/* Telemetry Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <HealthCard
-              label="Accuracy"
-              value={`${(data.telemetry[0]?.accuracy * 100 || 0).toFixed(1)}%`}
-              status={data.telemetry[0]?.accuracy > 0.85 ? "pass" : "warning"}
-              trend={data.telemetry[0]?.accuracy > (data.telemetry[1]?.accuracy || 0) ? "up" : "down"}
-            />
-            <HealthCard
-              label="Latency"
-              value={`${(data.telemetry[0]?.latency || 0).toFixed(0)}ms`}
-              status={data.telemetry[0]?.latency < 200 ? "pass" : "warning"}
-              trend={data.telemetry[0]?.latency < (data.telemetry[1]?.latency || Infinity) ? "up" : "down"}
-            />
-            <HealthCard
-              label="Hallucination Rate"
-              value={`${(data.telemetry[0]?.hallucination_rate * 100 || 0).toFixed(2)}%`}
-              status={data.telemetry[0]?.hallucination_rate < 0.05 ? "pass" : "fail"}
-              trend={data.telemetry[0]?.hallucination_rate < (data.telemetry[1]?.hallucination_rate || Infinity) ? "up" : "down"}
-            />
-            <HealthCard
-              label="Throughput"
-              value={`${(data.telemetry[0]?.throughput || 0).toFixed(0)} req/s`}
-              trend="neutral"
-            />
-          </div>
-
-          {/* Live Stream */}
-          <div className="bg-white rounded-lg border border-soft-grey p-4">
-            <h3 className="text-xs font-inter font-semibold text-ink-black mb-3 flex items-center gap-2">
-              <Activity className="w-4 h-4" />
-              Real-time Telemetry Stream
-            </h3>
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {data.telemetry.map((t, i) => (
-                <div key={i} className="flex items-center gap-3 rounded-lg bg-paper border border-soft-grey px-3 py-2">
-                  <div className="flex items-center gap-1.5 w-24">
-                    <Clock className="w-3 h-3 text-metadata-grey" />
-                    <span className="text-[10px] text-metadata-grey font-inter">{timeAgo(t.timestamp)}</span>
-                  </div>
-                  <div className="flex items-center gap-1 w-28">
-                    <Gauge className="w-3 h-3 text-metadata-grey" />
-                    <span className="text-[10px] font-inter text-ink-black">{t.accuracy.toFixed(3)}</span>
-                  </div>
-                  <div className="flex items-center gap-1 w-24">
-                    <Zap className="w-3 h-3 text-metadata-grey" />
-                    <span className="text-[10px] font-inter text-ink-black">{t.latency.toFixed(0)}ms</span>
-                  </div>
-                  <div className="flex items-center gap-1 w-28">
-                    <AlertTriangle className="w-3 h-3 text-metadata-grey" />
-                    <span className="text-[10px] font-inter text-ink-black">{(t.hallucination_rate * 100).toFixed(2)}%</span>
-                  </div>
-                  <div className="flex items-center gap-1 flex-1">
-                    <BarChart3 className="w-3 h-3 text-metadata-grey" />
-                    <span className="text-[10px] font-inter text-ink-black">{t.throughput.toFixed(0)} req/s</span>
-                  </div>
-                  {t.error_count > 0 && (
-                    <span className="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded font-inter">{t.error_count} errors</span>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Knowledge Tab ─────────────────────────────────────── */}
+      {activeTab === "knowledge" && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-lg border border-soft-grey p-4">
+            <h3 className="text-xs font-inter font-semibold text-ink-black mb-3 flex items-center gap-2">
+              <BookOpen className="w-4 h-4" />
+              Active Knowledge Records
+            </h3>
+            <p className="text-[11px] text-metadata-grey font-inter mb-4">
+              These are the records currently influencing the art direction engine. Deactivating a review item removes it from this pool.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {Object.entries(knowledgeStats).map(([type, count]) => (
+                <div key={type} className="rounded-lg border border-soft-grey p-3 text-center">
+                  <p className="text-lg font-inter font-semibold text-ink-black">{count}</p>
+                  <p className="text-[10px] text-metadata-grey font-inter mt-0.5 capitalize">{type.replace(/_/g, " ")}</p>
+                  <div className="mt-1">
+                    {count > 0 ? (
+                      <span className="text-[9px] text-green-600 bg-green-50 px-1.5 py-0.5 rounded font-inter">Active</span>
+                    ) : (
+                      <span className="text-[9px] text-metadata-grey bg-paper px-1.5 py-0.5 rounded font-inter">Empty</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {stats.totalActiveKnowledge === 0 && (
+              <div className="mt-4 p-4 rounded-lg bg-amber-50 border border-amber-100">
+                <p className="text-xs text-amber-800 font-inter font-medium">No active knowledge records</p>
+                <p className="text-[11px] text-amber-700 font-inter mt-0.5">
+                  To populate the engine: 1. Go to Art Direction → Research Packs. 2. Upload and map a pack. 3. Review items in the Review Queue. 4. Return here and activate approved items.
+                </p>
+              </div>
+            )}
+
+            {/* Active items from the pipeline */}
+            <div className="mt-4">
+              <h4 className="text-[11px] font-inter font-semibold text-ink-black mb-2">Active Items in This Pipeline</h4>
+              {reviewItems.filter((i) => i.activation_status === "active").length === 0 ? (
+                <p className="text-xs text-metadata-grey font-inter">No active items yet. Approve and then activate items from the pipeline.</p>
+              ) : (
+                <div className="space-y-1">
+                  {reviewItems
+                    .filter((i) => i.activation_status === "active")
+                    .map((item) => (
+                      <div key={item.id} className="flex items-center gap-3 px-3 py-2 rounded-lg bg-green-50 border border-green-100">
+                        <Radio className="w-3 h-3 text-green-600 shrink-0" />
+                        <span className="text-xs font-inter font-medium text-ink-black">{item.item_name}</span>
+                        <span className="text-[10px] text-metadata-grey font-inter bg-white border border-soft-grey px-1.5 py-0.5 rounded">{itemTypeLabel(item.item_type)}</span>
+                        <span className="ml-auto text-[10px] text-green-700 font-inter">{item.activated_at ? `Activated ${timeAgo(item.activated_at)}` : "Active"}</span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* ── Detail Drawer ─────────────────────────────────────────────── */}
+      {/* ── Source Packs Tab ──────────────────────────────────── */}
+      {activeTab === "telemetry" && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-lg border border-soft-grey p-4">
+            <h3 className="text-xs font-inter font-semibold text-ink-black mb-3 flex items-center gap-2">
+              <Package className="w-4 h-4" />
+              Source Research Packs
+            </h3>
+            <p className="text-[11px] text-metadata-grey font-inter mb-4">
+              These are the research packs that have been uploaded for this organization. Map a pack to create reviewable items in the pipeline.
+            </p>
+            {packs.length === 0 ? (
+              <EmptyState
+                title="No research packs"
+                message="Upload a research pack from Art Direction → Research Packs to start the pipeline."
+              />
+            ) : (
+              <div className="space-y-2">
+                {packs.map((pack) => (
+                  <div key={pack.id} className="rounded-lg border border-soft-grey p-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-inter font-semibold text-ink-black">{pack.name}</p>
+                        <p className="text-[10px] text-metadata-grey font-inter">v{pack.version} · {pack.num_reference_schools} reference schools · {pack.num_specimens} specimens</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge
+                          status={pack.status === "activated" ? "pass" : pack.status === "mapped" ? "info" : "warning"}
+                          label={pack.status}
+                          size="sm"
+                        />
+                        <StatusBadge
+                          status={pack.review_status === "approved" ? "pass" : "warning"}
+                          label={`review: ${pack.review_status}`}
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Detail Drawer ─────────────────────────────────────── */}
       <DetailDrawer
         open={!!selectedItem}
-        title={`Training Item #${selectedItem?.id}`}
+        title={selectedItem?.item_name || ""}
         onClose={() => setSelectedItem(null)}
       >
         {selectedItem && (
           <div className="space-y-4">
-            <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-              <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide mb-1">Content</p>
-              <p className="text-xs font-inter text-ink-black leading-relaxed">{selectedItem.content}</p>
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                <p className="text-[10px] text-metadata-grey font-inter">Status</p>
-                <StatusBadge status={selectedItem.status === "approved" ? "pass" : selectedItem.status === "rejected" ? "fail" : "warning"} label={selectedItem.status} />
+                <p className="text-[10px] text-metadata-grey font-inter">Review Status</p>
+                <p className="text-xs font-inter font-medium text-ink-black capitalize mt-0.5">{selectedItem.status}</p>
               </div>
               <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                <p className="text-[10px] text-metadata-grey font-inter">Confidence</p>
-                <span className="text-xs font-inter font-medium text-ink-black">{(selectedItem.confidence * 100).toFixed(1)}%</span>
+                <p className="text-[10px] text-metadata-grey font-inter">Activation</p>
+                <p className="text-xs font-inter font-medium text-ink-black mt-0.5">{selectedItem.activation_status || "unactivated"}</p>
               </div>
               <div className="bg-paper rounded-lg p-3 border border-soft-grey">
                 <p className="text-[10px] text-metadata-grey font-inter">Type</p>
-                <span className="text-xs font-inter text-ink-black">{selectedItem.content_type}</span>
+                <p className="text-xs font-inter text-ink-black mt-0.5">{itemTypeLabel(selectedItem.item_type)}</p>
               </div>
               <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                <p className="text-[10px] text-metadata-grey font-inter">Source</p>
-                <span className="text-xs font-inter text-ink-black">{selectedItem.source || "—"}</span>
+                <p className="text-[10px] text-metadata-grey font-inter">Confidence</p>
+                <p className="text-xs font-inter text-ink-black mt-0.5">{selectedItem.confidence !== undefined ? `${Math.round(selectedItem.confidence * 100)}%` : "—"}</p>
               </div>
             </div>
-            <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-              <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide mb-2">Quality Checks</p>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-inter text-ink-black">PII Cleaned</span>
-                  {selectedItem.pii_cleaned ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
-                  ) : (
-                    <XCircle className="w-3.5 h-3.5 text-red-600" />
-                  )}
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-inter text-ink-black">Format Valid</span>
-                  {selectedItem.format_valid ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
-                  ) : (
-                    <XCircle className="w-3.5 h-3.5 text-red-600" />
-                  )}
-                </div>
+
+            {selectedItem.source && (
+              <div className="bg-paper rounded-lg p-3 border border-soft-grey">
+                <p className="text-[10px] text-metadata-grey font-inter mb-0.5">Source</p>
+                <p className="text-xs font-inter text-ink-black">{selectedItem.source}</p>
+                {selectedItem.source_path && (
+                  <p className="text-[10px] text-metadata-grey font-mono mt-1">{selectedItem.source_path}</p>
+                )}
               </div>
-            </div>
-            {selectedItem.flagged_reason && (
+            )}
+
+            {selectedItem.review_notes && (
               <div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
-                <p className="text-[10px] text-amber-700 font-inter font-medium mb-0.5">Flagged Reason</p>
-                <p className="text-xs text-amber-800 font-inter">{selectedItem.flagged_reason}</p>
+                <p className="text-[10px] text-amber-700 font-medium font-inter mb-0.5">Review Notes</p>
+                <p className="text-xs text-amber-800 font-inter">{selectedItem.review_notes}</p>
               </div>
             )}
-            {selectedItem.approved_by && (
+
+            {selectedItem.activated_knowledge_id && (
               <div className="bg-green-50 border border-green-100 rounded-lg p-3">
-                <p className="text-[10px] text-green-700 font-inter font-medium mb-0.5">Approved</p>
-                <p className="text-xs text-green-800 font-inter">By {selectedItem.approved_by} at {new Date(selectedItem.approved_at || "").toLocaleString()}</p>
+                <p className="text-[10px] text-green-700 font-medium font-inter mb-0.5">Active Knowledge Record</p>
+                <p className="text-[10px] text-green-800 font-mono">{selectedItem.activated_knowledge_id}</p>
+                <p className="text-[10px] text-green-700 font-inter">Type: {selectedItem.activated_knowledge_type}</p>
+                {selectedItem.activated_at && (
+                  <p className="text-[10px] text-green-700 font-inter">Activated {timeAgo(selectedItem.activated_at)}</p>
+                )}
               </div>
             )}
-            {selectedItem.test_results.length > 0 && (
+
+            {selectedItem.payload_json && Object.keys(selectedItem.payload_json).length > 0 && (
               <div className="bg-paper rounded-lg p-3 border border-soft-grey">
-                <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide mb-2">Test Results</p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide">Payload JSON</p>
+                  <button
+                    onClick={() => handleCopy(JSON.stringify(selectedItem.payload_json, null, 2))}
+                    className="w-6 h-6 flex items-center justify-center rounded text-metadata-grey hover:text-ink-black transition-colors cursor-pointer"
+                  >
+                    {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  </button>
+                </div>
+                <pre className="text-[10px] font-mono text-ink-black overflow-x-auto max-h-64 overflow-y-auto">
+                  {JSON.stringify(selectedItem.payload_json, null, 2)}
+                </pre>
+              </div>
+            )}
+
+            {selectedItem.validation_warnings && selectedItem.validation_warnings.length > 0 && (
+              <div>
+                <p className="text-[10px] text-metadata-grey font-inter uppercase tracking-wide mb-2">Validation Warnings</p>
                 <div className="space-y-1">
-                  {selectedItem.test_results.map((r, i) => (
-                    <div key={i} className="flex items-center justify-between text-xs font-inter">
-                      <span className="text-metadata-grey">{r.metric}</span>
-                      <span className="text-ink-black font-medium">{r.value}</span>
+                  {selectedItem.validation_warnings.map((w, i) => (
+                    <div key={i} className="p-2 rounded-md bg-amber-50 border border-amber-100">
+                      <p className="text-[10px] font-semibold text-amber-700 font-inter">{w.code}</p>
+                      <p className="text-[10px] text-amber-600 font-inter">{w.message}</p>
                     </div>
                   ))}
                 </div>
               </div>
             )}
+
+            {/* Quick actions from drawer */}
+            {selectedItem.status === "pending" && (
+              <div className="flex gap-2 pt-2 border-t border-soft-grey">
+                <button
+                  onClick={() => { handleReviewAction(selectedItem, "approve"); setSelectedItem(null); }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-inter font-medium hover:bg-green-700 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Approve
+                </button>
+                <button
+                  onClick={() => { handleReviewAction(selectedItem, "reject"); setSelectedItem(null); }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 text-red-700 text-xs font-inter font-medium hover:bg-red-50 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  Reject
+                </button>
+              </div>
+            )}
+
+            {selectedItem.status === "approved" && (!selectedItem.activation_status || selectedItem.activation_status === "unactivated" || selectedItem.activation_status === "deactivated") && (
+              <button
+                onClick={() => { handleActivate(selectedItem); setSelectedItem(null); }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-green-600 text-white text-xs font-inter font-medium hover:bg-green-700 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Radio className="w-3.5 h-3.5" />
+                Activate to Engine
+              </button>
+            )}
+
+            {selectedItem.activation_status === "active" && (
+              <button
+                onClick={() => { handleDeactivate(selectedItem); setSelectedItem(null); }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 text-red-700 text-xs font-inter font-medium hover:bg-red-50 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                Deactivate from Engine
+              </button>
+            )}
           </div>
         )}
       </DetailDrawer>
-
-      {/* ── Approve/Reject Modal ──────────────────────────────────────── */}
-      <ConfirmModal
-        open={actionModal.open}
-        title={actionModal.action === "approve" ? "Approve Training Item" : "Reject Training Item"}
-        message={
-          actionModal.action === "approve"
-            ? "This item will be committed to the staging database and included in the next training cycle."
-            : "This item will be rejected and excluded from training. Provide a reason for the rejection."
-        }
-        confirmLabel={actionModal.action === "approve" ? "Approve" : "Reject"}
-        confirmVariant={actionModal.action === "approve" ? "primary" : "danger"}
-        requireNote={actionModal.action === "reject"}
-        onConfirm={(note) => {
-          if (actionModal.action === "approve" && actionModal.item) {
-            handleApprove(actionModal.item, note);
-          } else if (actionModal.action === "reject" && actionModal.item) {
-            handleReject(actionModal.item, note);
-          }
-        }}
-        onCancel={() => setActionModal({ open: false, item: null, action: "approve" })}
-      />
-
-      {/* ── Promote Modal ─────────────────────────────────────────────── */}
-      <ConfirmModal
-        open={promoteModal.open}
-        title="Promote to Staging"
-        message={`Dataset ${promoteModal.version?.dataset_id} v${promoteModal.version?.version} will be promoted to active status and used in production.`}
-        confirmLabel="Promote"
-        confirmVariant="primary"
-        requireNote
-        onConfirm={(note) => {
-          if (promoteModal.version) {
-            handlePromote(promoteModal.version);
-          }
-        }}
-        onCancel={() => setPromoteModal({ open: false, version: null })}
-      />
     </AdminLayout>
   );
 }

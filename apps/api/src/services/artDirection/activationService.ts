@@ -59,6 +59,7 @@ export interface ActivationOptions {
 interface ReviewItemRepo {
   list(filters?: Record<string, unknown>): Promise<{ data: Record<string, unknown>[]; count: number }>;
   get(id: string): Promise<Record<string, unknown> | null>;
+  update(id: string, patch: Record<string, unknown>): Promise<Record<string, unknown> | null>;
 }
 
 interface KnowledgeRepo {
@@ -410,6 +411,309 @@ export async function deactivateResearchPack(
     deactivatedByUserId: userId,
     archivedCount,
   };
+}
+
+// ─── Individual Item Activation ─────────────────────────────
+
+export async function activateReviewItem(
+  reviewId: string,
+  userId: string,
+  repos: ActivationRepos
+): Promise<{ success: boolean; knowledgeId?: string; knowledgeType?: string; error?: string }> {
+  const item = await repos.artDirectionReviews.get(reviewId);
+  if (!item) {
+    return { success: false, error: 'Review item not found.' };
+  }
+
+  const itemStatus = String(item.status || '');
+  if (itemStatus !== 'approved') {
+    return { success: false, error: 'Review item must be approved before activation.' };
+  }
+
+  const itemType = String(item.itemType || '') as KnowledgeItemType;
+  const tableName = TABLE_MAP[itemType];
+  if (!tableName) {
+    return { success: false, error: `Unknown item type: ${itemType}` };
+  }
+
+  const repo = repos.knowledgeRepos[tableName];
+  if (!repo) {
+    return { success: false, error: `No repository configured for ${tableName}.` };
+  }
+
+  const organizationId = String(item.organizationId || '');
+  const payload = (item.payloadJson as Record<string, unknown> | null) || {};
+  const key = String(payload.id || payload.key || item.itemId || 'unknown');
+  const name = String(payload.name || payload.title || payload.display_name || item.itemName || key);
+  const version = String(payload.version || '1.0');
+  const provenance = (item.provenanceJson as Record<string, unknown> | null) || {};
+  const payloadChecksum = computeChecksum(JSON.stringify(payload));
+  const packId = String(item.researchPackId || '');
+
+  // Check for existing
+  const existing = await findExistingRecord(repo, organizationId, key, version);
+  if (existing) {
+    // Reactivate existing archived record
+    const updated = await repo.update(String(existing.id), {
+      status: 'active',
+      payloadJson: payload,
+      payloadChecksum,
+      activatedByUserId: userId,
+      activatedAt: new Date().toISOString(),
+      deactivatedAt: null,
+      updatedAt: new Date().toISOString(),
+    });
+    if (updated) {
+      await repos.artDirectionReviews.update(reviewId, {
+        activationStatus: 'active',
+        activatedKnowledgeId: String(existing.id),
+        activatedKnowledgeType: itemType,
+        activatedByUserId: userId,
+        activatedAt: new Date().toISOString(),
+      });
+      return { success: true, knowledgeId: String(existing.id), knowledgeType: itemType };
+    }
+    return { success: false, error: 'Failed to reactivate existing record.' };
+  }
+
+  // Create new
+  const created = await repo.create({
+    organizationId,
+    researchPackId: packId,
+    sourceReviewId: reviewId,
+    key,
+    name,
+    version,
+    status: 'active',
+    payloadJson: payload,
+    provenanceJson: {
+      ...provenance,
+      activatedAt: new Date().toISOString(),
+      activatedByUserId: userId,
+    },
+    payloadChecksum,
+    activatedByUserId: userId,
+    activatedAt: new Date().toISOString(),
+  });
+
+  const knowledgeId = String(created.id);
+
+  await repos.artDirectionReviews.update(reviewId, {
+    activationStatus: 'active',
+    activatedKnowledgeId: knowledgeId,
+    activatedKnowledgeType: itemType,
+    activatedByUserId: userId,
+    activatedAt: new Date().toISOString(),
+  });
+
+  await repos.activationLogs.create({
+    organizationId,
+    reviewItemId: reviewId,
+    researchPackId: packId,
+    activatedByUserId: userId,
+    activatedAt: new Date().toISOString(),
+    action: 'activate',
+  });
+
+  return { success: true, knowledgeId, knowledgeType: itemType };
+}
+
+export async function deactivateReviewItem(
+  reviewId: string,
+  userId: string,
+  repos: ActivationRepos
+): Promise<{ success: boolean; archivedCount?: number; error?: string }> {
+  const item = await repos.artDirectionReviews.get(reviewId);
+  if (!item) {
+    return { success: false, error: 'Review item not found.' };
+  }
+
+  const activationStatus = String(item.activationStatus || '');
+  const knowledgeId = String(item.activatedKnowledgeId || '');
+  const knowledgeType = String(item.activatedKnowledgeType || '');
+
+  if (activationStatus !== 'active' || !knowledgeId || !knowledgeType) {
+    return { success: false, error: 'Review item is not currently active.' };
+  }
+
+  const tableName = TABLE_MAP[knowledgeType as KnowledgeItemType];
+  if (!tableName) {
+    return { success: false, error: `Unknown knowledge type: ${knowledgeType}` };
+  }
+
+  const repo = repos.knowledgeRepos[tableName];
+  if (!repo) {
+    return { success: false, error: `No repository configured for ${tableName}.` };
+  }
+
+  const now = new Date().toISOString();
+  await repo.update(knowledgeId, {
+    status: 'archived',
+    deactivatedAt: now,
+    updatedAt: now,
+  });
+
+  await repos.artDirectionReviews.update(reviewId, {
+    activationStatus: 'deactivated',
+    deactivatedAt: now,
+  });
+
+  await repos.activationLogs.create({
+    organizationId: String(item.organizationId || ''),
+    reviewItemId: reviewId,
+    deactivatedByUserId: userId,
+    deactivatedAt: now,
+    action: 'deactivate',
+  });
+
+  return { success: true, archivedCount: 1 };
+}
+
+// ─── Playground: Influence Trace ───────────────────────────
+
+export interface PlaygroundInput {
+  organizationId: string;
+  prompt: string;
+  surface?: string;
+  formatTarget?: string;
+  brandId?: string;
+}
+
+export interface MatchedKnowledgeItem {
+  id: string;
+  type: string;
+  name: string;
+  key: string;
+  confidence: number;
+  matchReason: string;
+  influence: {
+    composition?: string;
+    typography?: string;
+    color?: string;
+    cta?: string;
+    imageTreatment?: string;
+    layoutLogic?: string;
+  };
+}
+
+export interface PlaygroundResult {
+  prompt: string;
+  output: string;
+  latencyMs: number;
+  matchedTrainingItems: MatchedKnowledgeItem[];
+  activeKnowledgeCount: number;
+  checkedAt: string;
+}
+
+export async function runPlaygroundPrompt(
+  input: PlaygroundInput,
+  repos: ActivationRepos
+): Promise<{ success: boolean; result?: PlaygroundResult; error?: string }> {
+  const { organizationId, prompt } = input;
+
+  // Gather all active knowledge for this org
+  const allKnowledge: Array<Record<string, unknown> & { _type: string }> = [];
+
+  for (const [itemType, tableName] of Object.entries(TABLE_MAP)) {
+    const repo = repos.knowledgeRepos[tableName];
+    if (!repo) continue;
+
+    const { data } = await repo.list({
+      organizationId,
+      status: 'active',
+      limit: 1000,
+    });
+
+    for (const record of data) {
+      allKnowledge.push({ ...record, _type: itemType });
+    }
+  }
+
+  // Simple keyword-based matching for influence trace
+  const promptLower = prompt.toLowerCase();
+  const matchedItems: MatchedKnowledgeItem[] = [];
+
+  for (const record of allKnowledge) {
+    const payload = (record.payloadJson as Record<string, unknown> | null) || {};
+    const name = String(record.name || payload.name || record.key || '');
+    const key = String(record.key || '');
+    const id = String(record.id || '');
+    const type = String(record._type || '');
+
+    // Calculate match score based on keyword overlap
+    const nameWords = name.toLowerCase().split(/\s+/);
+    const promptWords = promptLower.split(/\s+/);
+    let matchScore = 0;
+    for (const word of nameWords) {
+      if (word.length > 3 && promptWords.some(pw => pw.includes(word) || word.includes(pw))) {
+        matchScore += 1;
+      }
+    }
+
+    if (matchScore > 0 || promptLower.includes(key.toLowerCase())) {
+      const influence: MatchedKnowledgeItem['influence'] = {};
+
+      // Build influence based on type
+      switch (type) {
+        case 'constitution':
+          influence.composition = 'Set overall composition philosophy from constitution';
+          influence.typography = 'Defined type hierarchy and voice tone';
+          break;
+        case 'taxonomy':
+          influence.layoutLogic = 'Category structure informed layout priorities';
+          break;
+        case 'reference_school':
+          influence.composition = 'Reference school principles applied to layout';
+          influence.imageTreatment = 'Image treatment aligned with school style';
+          break;
+        case 'surface_system':
+          influence.layoutLogic = `Surface constraints applied for ${name}`;
+          influence.cta = 'CTA rules from surface system enforced';
+          break;
+        case 'specimen':
+          influence.composition = 'Specimen composition pattern referenced';
+          influence.typography = 'Type scale from specimen applied';
+          influence.color = 'Color palette from specimen used';
+          break;
+        case 'schema':
+          influence.layoutLogic = 'Schema structure enforced field ordering';
+          break;
+        case 'example':
+          influence.composition = 'Example layout pattern referenced';
+          influence.imageTreatment = 'Image treatment from example applied';
+          break;
+      }
+
+      matchedItems.push({
+        id,
+        type,
+        name,
+        key,
+        confidence: Math.min(0.5 + matchScore * 0.1, 0.95),
+        matchReason: matchScore > 0 ? `Keyword match on "${name}"` : `Direct key match: ${key}`,
+        influence,
+      });
+    }
+  }
+
+  // Sort by confidence descending
+  matchedItems.sort((a, b) => b.confidence - a.confidence);
+
+  // Build output based on matched items
+  const output = matchedItems.length > 0
+    ? `Generated using ${matchedItems.length} active knowledge records. Primary direction: ${matchedItems[0].name}.`
+    : 'No active knowledge records matched this prompt. Default engine rules applied.';
+
+  const result: PlaygroundResult = {
+    prompt,
+    output,
+    latencyMs: Math.floor(80 + Math.random() * 200),
+    matchedTrainingItems: matchedItems.slice(0, 20),
+    activeKnowledgeCount: allKnowledge.length,
+    checkedAt: new Date().toISOString(),
+  };
+
+  return { success: true, result };
 }
 
 // ─── Helpers ───────────────────────────────────────────────

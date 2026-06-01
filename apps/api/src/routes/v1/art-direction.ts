@@ -15,7 +15,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { uploadResearchPack } from "../../services/artDirection/researchPackUploader.js";
 import { mapResearchPack } from "../../services/artDirection/researchPackMapper.js";
-import { activateResearchPack, deactivateResearchPack } from "../../services/artDirection/activationService.js";
+import { activateResearchPack, deactivateResearchPack, activateReviewItem, deactivateReviewItem, runPlaygroundPrompt } from "../../services/artDirection/activationService.js";
 import {
   generateBrandDesignSystem,
   getSourceKnowledgeUsed,
@@ -160,41 +160,24 @@ const templateFamilyDraftUpdateSchema = z.object({
   reviewNotes: z.string().optional(),
 });
 
-type RouteUser = {
-  userId: string | null;
-  email?: string | null;
-  globalRole: string | null;
-  organizationId?: string | null;
-};
-
-type AuthenticatedRouteUser = RouteUser & { userId: string };
-
-type AuthResult =
-  | { ok: true; userId: string; user: AuthenticatedRouteUser }
-  | { ok: false; error: string; user: null };
-
-type GuardResult =
-  | { ok: true }
-  | { ok: false; error: string };
-
 // ─── Helpers ───────────────────────────────────────────────────
 
 function requireAuth(
-  req: { user?: RouteUser | null },
+  req: { user?: { userId: string } | null },
   reply: { code: (n: number) => void }
-): AuthResult {
+) {
   if (!req.user?.userId) {
     reply.code(401);
     return { ok: false, error: "Authentication required.", user: null };
   }
-  return { ok: true, userId: req.user.userId, user: { ...req.user, globalRole: req.user.globalRole ?? null } as AuthenticatedRouteUser };
+  return { ok: true, userId: req.user.userId, user: req.user };
 }
 
 async function requireOrgAccess(
-  user: AuthenticatedRouteUser | null,
+  user: { userId: string; globalRole: string | null } | null,
   organizationId: string,
   reply: { code: (n: number) => void }
-): Promise<GuardResult> {
+) {
   if (!user) {
     reply.code(401);
     return { ok: false, error: "Authentication required." };
@@ -211,9 +194,9 @@ async function requireOrgAccess(
 }
 
 async function requireProductAdmin(
-  user: AuthenticatedRouteUser | null,
+  user: { userId: string; globalRole: string | null } | null,
   reply: { code: (n: number) => void }
-): Promise<GuardResult> {
+) {
   if (!user) {
     reply.code(401);
     return { ok: false, error: "Authentication required." };
@@ -1135,7 +1118,7 @@ export async function registerArtDirectionRoutes(
       checkMode: z.enum(['advisory', 'strict']).optional(),
     });
     const bodyParsed = bodySchema.safeParse(req.body);
-    if (!p.success || !bodyParsed.success) return singleFailure(reply, p.success ? "Invalid request body." : p.error.message, 400);
+    if (!p.success || !bodyParsed.success) return singleFailure(reply, p.success ? bodyParsed.error.message : p.error.message, 400);
 
     const input = { formatTarget: bodyParsed.data.formatTarget, sampleContent: bodyParsed.data.sampleContent, renderMode: bodyParsed.data.renderMode };
     const includeQa = bodyParsed.data.includeQa ?? false;
@@ -1350,7 +1333,7 @@ export async function registerArtDirectionRoutes(
     const admin = await requireProductAdmin(auth.user!, reply);
     if (!admin.ok) return singleFailure(reply, admin.error, 403);
 
-    const parts = (req as unknown as { parts: () => AsyncIterable<any> }).parts();
+    const parts = req.parts();
     let organizationId: string | null = null;
     let fileBuffer: Buffer | null = null;
     let originalFilename = "pack.zip";
@@ -1844,6 +1827,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionRefSchools.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1866,6 +1850,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSurfaceSystems.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1888,6 +1873,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionTaxonomies.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1910,6 +1896,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSpecimens.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1932,6 +1919,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionConstitutions.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1954,6 +1942,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSchemas.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1976,6 +1965,7 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionExamples.list({
       organizationId: orgId,
+      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -2029,6 +2019,210 @@ export async function registerArtDirectionRoutes(
     return updated
       ? singleSuccess(reply, updated)
       : singleFailure(reply, "Review item not found.");
+  });
+
+  // ── Individual review item activate ──
+
+  app.post("/v1/art-direction/reviews/:id/activate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const result = await activateReviewItem(
+      p.data.id,
+      auth.userId!,
+      {
+        researchPacks: {
+          get: async (id: string) => {
+            const record = await repos.researchPacks.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.researchPacks.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        artDirectionReviews: {
+          list: async (filters?: Record<string, unknown>) => {
+            const r = await repos.artDirectionReviews.list(filters);
+            return { data: r.data as Record<string, unknown>[], count: r.count };
+          },
+          get: async (id: string) => {
+            const record = await repos.artDirectionReviews.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.artDirectionReviews.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        activationLogs: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.activationLogs.create(data);
+            return record as Record<string, unknown>;
+          },
+        },
+        knowledgeRepos: {
+          art_direction_constitutions: repos.artDirectionConstitutions,
+          art_direction_taxonomies: repos.artDirectionTaxonomies,
+          art_direction_reference_schools: repos.artDirectionRefSchools,
+          art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+          art_direction_specimens: repos.artDirectionSpecimens,
+          art_direction_schemas: repos.artDirectionSchemas,
+          art_direction_examples: repos.artDirectionExamples,
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Activation failed.", 400);
+    }
+
+    return singleSuccess(reply, result);
+  });
+
+  // ── Individual review item deactivate ──
+
+  app.post("/v1/art-direction/reviews/:id/deactivate", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const p = idParamSchema.safeParse(req.params);
+    if (!p.success) return singleFailure(reply, p.error.message, 400);
+
+    const result = await deactivateReviewItem(
+      p.data.id,
+      auth.userId!,
+      {
+        researchPacks: {
+          get: async (id: string) => {
+            const record = await repos.researchPacks.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.researchPacks.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        artDirectionReviews: {
+          list: async (filters?: Record<string, unknown>) => {
+            const r = await repos.artDirectionReviews.list(filters);
+            return { data: r.data as Record<string, unknown>[], count: r.count };
+          },
+          get: async (id: string) => {
+            const record = await repos.artDirectionReviews.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.artDirectionReviews.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        activationLogs: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.activationLogs.create(data);
+            return record as Record<string, unknown>;
+          },
+        },
+        knowledgeRepos: {
+          art_direction_constitutions: repos.artDirectionConstitutions,
+          art_direction_taxonomies: repos.artDirectionTaxonomies,
+          art_direction_reference_schools: repos.artDirectionRefSchools,
+          art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+          art_direction_specimens: repos.artDirectionSpecimens,
+          art_direction_schemas: repos.artDirectionSchemas,
+          art_direction_examples: repos.artDirectionExamples,
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Deactivation failed.", 400);
+    }
+
+    return singleSuccess(reply, result);
+  });
+
+  // ── Playground: Run prompt with influence trace ──
+
+  app.post("/v1/art-direction/playground", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return singleFailure(reply, auth.error, 401);
+
+    const admin = await requireProductAdmin(auth.user!, reply);
+    if (!admin.ok) return singleFailure(reply, admin.error, 403);
+
+    const bodySchema = z.object({
+      organizationId: z.string().min(1),
+      prompt: z.string().min(1),
+      surface: z.string().optional(),
+      formatTarget: z.string().optional(),
+      brandId: z.string().optional(),
+    });
+    const b = bodySchema.safeParse(req.body);
+    if (!b.success) return singleFailure(reply, b.error.message, 400);
+
+    const access = await requireOrgAccess(auth.user!, b.data.organizationId, reply);
+    if (!access.ok) return singleFailure(reply, access.error, 403);
+
+    const result = await runPlaygroundPrompt(
+      b.data,
+      {
+        researchPacks: {
+          get: async (id: string) => {
+            const record = await repos.researchPacks.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.researchPacks.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        artDirectionReviews: {
+          list: async (filters?: Record<string, unknown>) => {
+            const r = await repos.artDirectionReviews.list(filters);
+            return { data: r.data as Record<string, unknown>[], count: r.count };
+          },
+          get: async (id: string) => {
+            const record = await repos.artDirectionReviews.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.artDirectionReviews.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+        },
+        activationLogs: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.activationLogs.create(data);
+            return record as Record<string, unknown>;
+          },
+        },
+        knowledgeRepos: {
+          art_direction_constitutions: repos.artDirectionConstitutions,
+          art_direction_taxonomies: repos.artDirectionTaxonomies,
+          art_direction_reference_schools: repos.artDirectionRefSchools,
+          art_direction_surface_systems: repos.artDirectionSurfaceSystems,
+          art_direction_specimens: repos.artDirectionSpecimens,
+          art_direction_schemas: repos.artDirectionSchemas,
+          art_direction_examples: repos.artDirectionExamples,
+        },
+      }
+    );
+
+    if (!result.success) {
+      return singleFailure(reply, result.error || "Playground run failed.", 400);
+    }
+
+    return singleSuccess(reply, result.result);
   });
 
   // ── Bulk review action (used by review queue UI) ──

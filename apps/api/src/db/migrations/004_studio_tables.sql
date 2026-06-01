@@ -986,3 +986,4 @@ create table if not exists profiles (
 );
 
 -- Mark migration as applied
+insert into schema_migrations (version, applied_at) values ('004_studio_tables', now()) on conflict do nothing;

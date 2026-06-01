@@ -148,36 +148,41 @@ export default function SystemReadinessPage() {
   } = useLivePolling<ReadinessData>({
     fetcher: async () => {
       if (!org) return { checks: RC_CHECKS, smokeTests: SMOKE_TESTS };
-      // Build RC checks from live DB state
-      const [{ data: phases }, { data: loop }, { data: harness }] = await Promise.all([
-        supabase.from("admin_rollout_phases").select("id, state, health, checks").eq("organization_id", org.id),
-        supabase.from("admin_learning_loop").select("blockers").eq("id", 1).eq("organization_id", org.id).maybeSingle(),
-        supabase.from("admin_test_harness").select("*").eq("id", 1).eq("organization_id", org.id).maybeSingle(),
-      ]);
-      const baseChecks = RC_CHECKS.map((c) => ({ ...c }));
-      // Stamp composer route check based on rollout
-      const fifty = (phases || []).find((p: { id: string }) => p.id === "fifty_percent") as { health?: string; checks?: Array<{ status?: string }> } | undefined;
-      const idx = baseChecks.findIndex((c) => c.id === "rc9");
-      if (idx >= 0) {
-        baseChecks[idx].status = fifty?.health === "watch" ? "warning" : fifty?.health === "blocked" ? "fail" : "pass";
-      }
-      // Harness overflow check
-      const harnessOverflow = harness?.overflow_check;
-      const hIdx = baseChecks.findIndex((c) => c.id === "rc10");
-      if (hIdx >= 0) {
-        baseChecks[hIdx].status = harnessOverflow === false ? "warning" : "pass";
-      }
-      // Smoke tests - derive from rollout phases  
-      const smokeTests: SmokeTest[] = SMOKE_TESTS.map((t) => ({ ...t }));
-      const loopBlockers = (loop?.blockers || []) as Array<{ severity?: string }>;
-      if (loopBlockers.some((b) => b.severity === "blocker")) {
-        const llIdx = smokeTests.findIndex((t) => t.id === "sm5");
-        if (llIdx >= 0) {
-          smokeTests[llIdx].status = "warning";
-          smokeTests[llIdx].details = "Learning loop has active blockers";
+      try {
+        // Build RC checks from live DB state
+        const [{ data: phases }, { data: loop }, { data: harness }] = await Promise.all([
+          supabase.from("admin_rollout_phases").select("id, state, health, checks").eq("organization_id", org.id),
+          supabase.from("admin_learning_loop").select("blockers").eq("id", 1).eq("organization_id", org.id).maybeSingle(),
+          supabase.from("admin_test_harness").select("*").eq("id", 1).eq("organization_id", org.id).maybeSingle(),
+        ]);
+        const baseChecks = RC_CHECKS.map((c) => ({ ...c }));
+        // Stamp composer route check based on rollout
+        const fifty = (phases || []).find((p: { id: string }) => p.id === "fifty_percent") as { health?: string; checks?: Array<{ status?: string }> } | undefined;
+        const idx = baseChecks.findIndex((c) => c.id === "rc9");
+        if (idx >= 0) {
+          baseChecks[idx].status = fifty?.health === "watch" ? "warning" : fifty?.health === "blocked" ? "fail" : "pass";
         }
+        // Harness overflow check
+        const harnessOverflow = harness?.overflow_check;
+        const hIdx = baseChecks.findIndex((c) => c.id === "rc10");
+        if (hIdx >= 0) {
+          baseChecks[hIdx].status = harnessOverflow === false ? "warning" : "pass";
+        }
+        // Smoke tests - derive from rollout phases  
+        const smokeTests: SmokeTest[] = SMOKE_TESTS.map((t) => ({ ...t }));
+        const loopBlockers = (loop?.blockers || []) as Array<{ severity?: string }>;
+        if (loopBlockers.some((b) => b.severity === "blocker")) {
+          const llIdx = smokeTests.findIndex((t) => t.id === "sm5");
+          if (llIdx >= 0) {
+            smokeTests[llIdx].status = "warning";
+            smokeTests[llIdx].details = "Learning loop has active blockers";
+          }
+        }
+        return { checks: baseChecks, smokeTests };
+      } catch (e) {
+        console.warn("admin_rollout_phases/admin_learning_loop/admin_test_harness tables not available; using static defaults.", e);
+        return { checks: RC_CHECKS, smokeTests: SMOKE_TESTS };
       }
-      return { checks: baseChecks, smokeTests };
     },
     intervalMs: 10000,
   });

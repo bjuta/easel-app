@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/easel-api/http";
+import { isAdminRole } from "./useAdminRole";
 
 export function useIsProductAdmin() {
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
@@ -10,7 +11,7 @@ export function useIsProductAdmin() {
       try {
         const result = await apiFetch<{ data?: { globalRole?: string } }>("/v1/me");
         const role = result.data?.globalRole;
-        setIsAdmin(role === "product_owner" || role === "product_admin");
+        setIsAdmin(isAdminRole(role));
       } catch {
         setIsAdmin(false);
       } finally {

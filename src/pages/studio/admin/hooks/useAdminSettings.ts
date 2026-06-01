@@ -224,9 +224,13 @@ async function writeThresholdNotifications(
     };
   });
 
-  const { error } = await supabase.from("admin_notifications").insert(notifRows);
-  if (error) {
-    console.error("Failed to write threshold notifications:", error);
+  try {
+    const { error } = await supabase.from("admin_notifications").insert(notifRows);
+    if (error) {
+      console.error("Failed to write threshold notifications:", error);
+    }
+  } catch (e) {
+    console.error("Failed to write threshold notifications:", e);
   }
 }
 
@@ -242,16 +246,21 @@ export function useAdminSettings() {
       return;
     }
     setLoading(true);
-    const { data } = await supabase
-      .from("admin_settings")
-      .select("setting_value")
-      .eq("organization_id", org.id)
-      .eq("setting_key", SETTING_KEY)
-      .maybeSingle();
+    try {
+      const { data } = await supabase
+        .from("admin_settings")
+        .select("setting_value")
+        .eq("organization_id", org.id)
+        .eq("setting_key", SETTING_KEY)
+        .maybeSingle();
 
-    if (data?.setting_value) {
-      setValues(toSettings(data.setting_value as Record<string, unknown>));
-    } else {
+      if (data?.setting_value) {
+        setValues(toSettings(data.setting_value as Record<string, unknown>));
+      } else {
+        setValues(DEFAULTS);
+      }
+    } catch (e) {
+      console.warn("admin_settings table not available; using defaults.", e);
       setValues(DEFAULTS);
     }
     setLoading(false);
@@ -266,17 +275,22 @@ export function useAdminSettings() {
       if (!org) return;
       const changed = getChangedFields(values, patch);
       const next = { ...values, ...patch };
-      const { error } = await supabase.from("admin_settings").upsert(
-        {
-          organization_id: org.id,
-          setting_key: SETTING_KEY,
-          setting_value: next as unknown as Record<string, unknown>,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "organization_id,setting_key" }
-      );
-      if (error) {
-        console.error("Failed to update admin setting:", error);
+      try {
+        const { error } = await supabase.from("admin_settings").upsert(
+          {
+            organization_id: org.id,
+            setting_key: SETTING_KEY,
+            setting_value: next as unknown as Record<string, unknown>,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "organization_id,setting_key" }
+        );
+        if (error) {
+          console.error("Failed to update admin setting:", error);
+          return;
+        }
+      } catch (e) {
+        console.error("Failed to update admin setting:", e);
         return;
       }
       setValues(next);
@@ -304,11 +318,15 @@ export function useAdminSettings() {
           old_value: c.old,
           new_value: c.new,
         }));
-        const { error: auditErr } = await supabase
-          .from("admin_settings_audit")
-          .insert(auditRows);
-        if (auditErr) {
-          console.error("Failed to write audit log:", auditErr);
+        try {
+          const { error: auditErr } = await supabase
+            .from("admin_settings_audit")
+            .insert(auditRows);
+          if (auditErr) {
+            console.error("Failed to write audit log:", auditErr);
+          }
+        } catch (e) {
+          console.error("Failed to write audit log:", e);
         }
 
         // Write cross-admin notifications
@@ -321,17 +339,22 @@ export function useAdminSettings() {
   const resetToDefaults = useCallback(async () => {
     if (!org) return;
     const changed = getChangedFields(values, DEFAULTS);
-    const { error } = await supabase.from("admin_settings").upsert(
-      {
-        organization_id: org.id,
-        setting_key: SETTING_KEY,
-        setting_value: DEFAULTS as unknown as Record<string, unknown>,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "organization_id,setting_key" }
-    );
-    if (error) {
-      console.error("Failed to reset admin settings:", error);
+    try {
+      const { error } = await supabase.from("admin_settings").upsert(
+        {
+          organization_id: org.id,
+          setting_key: SETTING_KEY,
+          setting_value: DEFAULTS as unknown as Record<string, unknown>,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "organization_id,setting_key" }
+      );
+      if (error) {
+        console.error("Failed to reset admin settings:", error);
+        return;
+      }
+    } catch (e) {
+      console.error("Failed to reset admin settings:", e);
       return;
     }
     setValues(DEFAULTS);
@@ -357,11 +380,15 @@ export function useAdminSettings() {
         old_value: c.old,
         new_value: c.new,
       }));
-      const { error: auditErr } = await supabase
-        .from("admin_settings_audit")
-        .insert(auditRows);
-      if (auditErr) {
-        console.error("Failed to write audit log on reset:", auditErr);
+      try {
+        const { error: auditErr } = await supabase
+          .from("admin_settings_audit")
+          .insert(auditRows);
+        if (auditErr) {
+          console.error("Failed to write audit log on reset:", auditErr);
+        }
+      } catch (e) {
+        console.error("Failed to write audit log on reset:", e);
       }
 
       await writeThresholdNotifications(
@@ -420,43 +447,48 @@ export function useAdminAuditLog(limit = 50) {
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase
-      .from("admin_settings_audit")
-      .select("*")
-      .eq("organization_id", org.id)
-      .order("changed_at", { ascending: false })
-      .limit(limit);
+    try {
+      const { data, error } = await supabase
+        .from("admin_settings_audit")
+        .select("*")
+        .eq("organization_id", org.id)
+        .order("changed_at", { ascending: false })
+        .limit(limit);
 
-    if (error) {
-      console.error("Failed to load audit log:", error);
+      if (error) {
+        console.error("Failed to load audit log:", error);
+        setEntries([]);
+        setLoading(false);
+        return;
+      }
+
+      // Enrich with profile names / avatars
+      const uids = [...new Set((data ?? []).map((e) => e.changed_by).filter(Boolean))];
+      let profileMap: Record<string, { name: string; avatar: string | null }> = {};
+      if (uids.length > 0) {
+        const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
+        profileMap = Object.fromEntries(
+          profiles.filter((result) => result.data).map((result) => [
+            result.data!.id,
+            {
+              name: result.data!.display_name || result.data!.full_name || "Admin",
+              avatar: result.data!.avatar_url || null,
+            },
+          ])
+        );
+      }
+
+      const enriched = (data ?? []).map((e) => ({
+        ...e,
+        changed_by_name: profileMap[e.changed_by]?.name ?? "Admin",
+        changed_by_avatar: profileMap[e.changed_by]?.avatar ?? null,
+      }));
+
+      setEntries(enriched);
+    } catch (e) {
+      console.warn("admin_settings_audit table not available.", e);
       setEntries([]);
-      setLoading(false);
-      return;
     }
-
-    // Enrich with profile names / avatars
-    const uids = [...new Set((data ?? []).map((e) => e.changed_by).filter(Boolean))];
-    let profileMap: Record<string, { name: string; avatar: string | null }> = {};
-    if (uids.length > 0) {
-      const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
-      profileMap = Object.fromEntries(
-        profiles.filter((result) => result.data).map((result) => [
-          result.data!.id,
-          {
-            name: result.data!.display_name || result.data!.full_name || "Admin",
-            avatar: result.data!.avatar_url || null,
-          },
-        ])
-      );
-    }
-
-    const enriched = (data ?? []).map((e) => ({
-      ...e,
-      changed_by_name: profileMap[e.changed_by]?.name ?? "Admin",
-      changed_by_avatar: profileMap[e.changed_by]?.avatar ?? null,
-    }));
-
-    setEntries(enriched);
     setLoading(false);
   }, [org, limit]);
 
@@ -541,45 +573,50 @@ function buildCsv(rows: AuditEntry[], fields: CsvFieldKey[]): string {
 export async function downloadAuditCsv(orgId: number, fields?: CsvFieldKey[]): Promise<boolean> {
   const selectedFields = fields?.length ? fields : (["changed_at", "changed_by_name", "action", "group_name", "field_name", "old_value", "new_value"] as CsvFieldKey[]);
 
-  const { data, error } = await supabase
-    .from("admin_settings_audit")
-    .select("*")
-    .eq("organization_id", orgId)
-    .order("changed_at", { ascending: false })
-    .limit(5000);
+  try {
+    const { data, error } = await supabase
+      .from("admin_settings_audit")
+      .select("*")
+      .eq("organization_id", orgId)
+      .order("changed_at", { ascending: false })
+      .limit(5000);
 
-  if (error || !data) {
-    console.error("Failed to fetch audit entries for CSV:", error);
+    if (error || !data) {
+      console.error("Failed to fetch audit entries for CSV:", error);
+      return false;
+    }
+
+    // Enrich with names
+    const uids = [...new Set(data.map((e) => e.changed_by).filter(Boolean))];
+    let profileMap: Record<string, string> = {};
+    if (uids.length > 0) {
+      const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
+      profileMap = Object.fromEntries(
+        profiles.filter((result) => result.data).map((result) => [
+          result.data!.id,
+          result.data!.display_name || result.data!.full_name || "Admin",
+        ])
+      );
+    }
+
+    const enriched = data.map((e) => ({
+      ...e,
+      changed_by_name: profileMap[e.changed_by] || e.changed_by,
+    })) as AuditEntry[];
+
+    const csv = buildCsv(enriched, selectedFields);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `threshold-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch (e) {
+    console.error("Failed to download audit CSV:", e);
     return false;
   }
-
-  // Enrich with names
-  const uids = [...new Set(data.map((e) => e.changed_by).filter(Boolean))];
-  let profileMap: Record<string, string> = {};
-  if (uids.length > 0) {
-    const profiles = await Promise.all(uids.map((uid) => ProfileService.getProfile(uid)));
-    profileMap = Object.fromEntries(
-      profiles.filter((result) => result.data).map((result) => [
-        result.data!.id,
-        result.data!.display_name || result.data!.full_name || "Admin",
-      ])
-    );
-  }
-
-  const enriched = data.map((e) => ({
-    ...e,
-    changed_by_name: profileMap[e.changed_by] || e.changed_by,
-  })) as AuditEntry[];
-
-  const csv = buildCsv(enriched, selectedFields);
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `threshold-audit-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  return true;
 }

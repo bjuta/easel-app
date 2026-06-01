@@ -1,7 +1,5 @@
 import JSZip from 'jszip';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { getStorageService } from '../../storage/client.js';
 
 // ═══════════════════════════════════════════════════════════════
@@ -126,18 +124,6 @@ export async function mapResearchPack(
     }
   }
 
-  // Fallback: read from local filesystem.
-  if (!buffer && filePath) {
-    try {
-      const localPath = path.isAbsolute(filePath)
-        ? filePath
-        : path.join(process.cwd(), 'storage', filePath);
-      buffer = await readFile(localPath);
-    } catch {
-      // ignore
-    }
-  }
-
   if (!buffer) {
     return { success: false, packId, mappedCount: 0, skippedCount: 0, failedCount: 0, failures: [], warnings: [], duplicateConflicts: [], reviewItemIds: [], schemaVersions: [], mappingReport: {}, error: 'Unable to retrieve pack ZIP from storage.' };
   }
@@ -240,9 +226,9 @@ export async function mapResearchPack(
         riskLevel: duplicateConflicts.some((d) => d.key === key) ? 'high' : 'low',
         status: 'pending',
         createdBy: userId,
-        payloadJson: sanitizeJsonValue(normalizedPayload) as Record<string, unknown>,
-        provenanceJson: sanitizeJsonValue(provenance) as Record<string, unknown>,
-        validationWarnings: sanitizeJsonValue(fileWarnings) as unknown[],
+        payloadJson: normalizedPayload,
+        provenanceJson: provenance,
+        validationWarnings: fileWarnings,
       });
     }
   }
@@ -343,21 +329,6 @@ async function fetchExistingKeys(
   } catch {
     return new Map();
   }
-}
-
-
-function sanitizeJsonValue(value: unknown): unknown {
-  if (value === undefined) return null;
-  if (value === null) return null;
-  if (Array.isArray(value)) return value.map((item) => sanitizeJsonValue(item));
-  if (typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = sanitizeJsonValue(nested);
-    }
-    return out;
-  }
-  return value;
 }
 
 function normalizePayload(

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { OrganizationService } from "@/lib/easel-api";
 import { apiFetch } from "@/lib/easel-api/http";
+import { isAdminRole } from "./useAdminRole";
 
 export interface AdminOrg { id: number; name: string; slug: string | null; }
 
@@ -14,8 +15,7 @@ export function useAdminOrg() {
     try {
       const me = await apiFetch<{ data?: { globalRole?: string } }>("/v1/me");
       const role = me.data?.globalRole;
-      const isAdmin = role === "product_owner" || role === "product_admin";
-      if (!isAdmin) { setOrg(null); setLoading(false); return; }
+      if (!isAdminRole(role)) { setOrg(null); setLoading(false); return; }
       const { data } = await OrganizationService.getOrganizations();
       const first = data?.[0];
       setOrg(first ? { id: first.id, name: first.name, slug: first.slug } : null);

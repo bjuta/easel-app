@@ -47,3 +47,4 @@ create index if not exists idx_studio_promoted_template_families_draft on studio
 create unique index if not exists idx_studio_promoted_template_families_unique_key on studio_promoted_template_families(organization_id, brand_id, family_key);
 
 -- Mark migration as applied
+insert into schema_migrations (version, applied_at) values ('011_art_direction_promotion.sql', now()) on conflict do nothing;
