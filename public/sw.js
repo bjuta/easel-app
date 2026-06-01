@@ -1,4 +1,4 @@
-const SW_VERSION = "easel-v2";
+const SW_VERSION = "easel-v3-admin-auth";
 const STATIC_CACHE = `static-${SW_VERSION}`;
 const DYNAMIC_CACHE = `dynamic-${SW_VERSION}`;
 const PREFETCH_CACHE = `prefetch-${SW_VERSION}`;
@@ -8,7 +8,8 @@ const PRECACHE_ASSETS = ["/", "/index.html"];
 const isApiRequest = (url) =>
   url.includes("/rest/v1/") ||
   url.includes("/auth/v1/") ||
-  url.includes("/functions/v1/");
+  url.includes("/functions/v1/") ||
+  url.includes("api.easelmode.com/v1/");
 
 const isImmutableAsset = (pathname) =>
   /\.(js|css|woff2?|png|jpe?g|gif|svg|webp|ico)$/.test(pathname);
