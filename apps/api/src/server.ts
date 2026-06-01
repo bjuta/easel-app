@@ -6,6 +6,7 @@ import { registerErrorHandler } from './middleware/error-handler.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerV1Routes } from './routes/v1/index.js';
+import { registerDesignSchoolRoutes } from './routes/v1/design-schools.js';
 
 export async function createServer() {
   const app = Fastify({ logger: { level: appEnv.NODE_ENV === 'development' ? 'debug' : 'info' } });
@@ -44,6 +45,7 @@ export async function createServer() {
 
   app.log.info('registering_v1_routes');
   await registerV1Routes(app);
+  await registerDesignSchoolRoutes(app);
 
   app.log.info('routes_registered');
 
