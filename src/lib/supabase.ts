@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
 const PRODUCTION_SUPABASE_URL = "https://aujxntezfbnszkxpxflx.supabase.co";
-const PRODUCTION_SUPABASE_ANON_KEY = "sb_publishable_qFYB8L4HnXUTg-HV_Xwe4A_CBZBwzJ_";
 const READDY_SUPABASE_HOST = "helloreaddy.com";
 
 function isLocalHost(): boolean {
@@ -38,17 +37,15 @@ function resolveSupabaseUrl(): string {
 }
 
 function resolveSupabaseAnonKey(): string {
-  const candidate =
+  return (
+    import.meta.env.VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_APP_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY ||
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
     import.meta.env.VITE_APP_SUPABASE_ANON_KEY ||
-    "";
-
-  if (!candidate) {
-    return isLocalHost() ? "missing-key" : PRODUCTION_SUPABASE_ANON_KEY;
-  }
-
-  return candidate;
+    "missing-key"
+  ).trim();
 }
 
 const supabaseUrl = resolveSupabaseUrl();
