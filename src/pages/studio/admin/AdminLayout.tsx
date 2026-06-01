@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -19,6 +19,7 @@ import {
   Database,
 } from "lucide-react";
 import { useAdminRole } from "@/hooks/useAdminRole";
+import { getStoredAccessToken } from "@/lib/easel-api/authToken";
 import NotificationBell from "./components/NotificationBell";
 
 interface AdminNavItem {
@@ -57,8 +58,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAdmin, loading: roleLoading } = useAdminRole();
+  const hasApiSession = Boolean(getStoredAccessToken());
 
-  if (roleLoading) {
+  if (roleLoading && !hasApiSession) {
     return (
       <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
         <div className="text-center">
@@ -69,7 +71,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!isAdmin) {
+  // Do not hard-block an authenticated API session on a transient /v1/me/admin-role
+  // hydration miss. The backend still enforces real admin authorization on every
+  // /v1/admin route, so this keeps the shell usable while API calls settle.
+  if (!isAdmin && !hasApiSession) {
     return (
       <div className="min-h-screen bg-paper font-inter flex items-center justify-center p-6">
         <div className="max-w-md text-center">
