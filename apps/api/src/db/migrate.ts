@@ -11,6 +11,7 @@ await pool.query('create table if not exists schema_migrations (version text pri
 const applied = new Set((await pool.query('select version from schema_migrations')).rows.map((r) => r.version as string));
 for (const file of files) {
   if (applied.has(file)) continue;
+  console.log(`applying ${file}`);
   const sql = await readFile(path.join(dir, file), 'utf8');
   await pool.query('begin');
   try {
@@ -20,6 +21,7 @@ for (const file of files) {
     console.log(`applied ${file}`);
   } catch (e) {
     await pool.query('rollback');
+    console.error(`failed ${file}`);
     throw e;
   }
 }
