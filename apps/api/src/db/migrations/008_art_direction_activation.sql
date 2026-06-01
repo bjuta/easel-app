@@ -171,4 +171,3 @@ create index if not exists idx_ad_examples_org on art_direction_examples(organiz
 create unique index if not exists idx_ad_examples_org_key_version on art_direction_examples(organization_id, key, version);
 
 -- Mark migration as applied
-insert into schema_migrations (version, applied_at) values ('008_art_direction_activation.sql', now()) on conflict do nothing;

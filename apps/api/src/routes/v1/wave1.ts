@@ -27,6 +27,11 @@ import {
   isProductAdmin,
 } from "../../services/authz.js";
 
+
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 const safeFilename = (name: string) =>
   name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 128);
 const PENDING_UPLOAD_TTL_MS = 60 * 60 * 1000;
@@ -1100,11 +1105,11 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
       }
     });
 
-    const keysToReturn = requestedKeys.length ? requestedKeys : allKeys;
+    const keysToReturn: string[] = (requestedKeys.length ? requestedKeys : allKeys).filter((k): k is string => typeof k === 'string');
 
     const data = keysToReturn.map((k) => {
       const rawValue = getSiteSettingsRawValue(row, k);
-      const mapped = siteSettingsKeyMap[k];
+      const mapped = siteSettingsKeyMap[k as keyof typeof siteSettingsKeyMap];
       if (!mapped) {
         return { id: row.id, key: k, value: rawValue };
       }
@@ -1128,7 +1133,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
     if (!b.success) return singleFailure(reply, b.error.message, 400);
 
     const body = b.data;
-    const orgId = body.organizationId || body.organization_id;
+    const orgId = asOptionalString(body.organizationId) || asOptionalString(body.organization_id);
 
     // Legacy key/value upsert path
     if (body.key !== undefined && body.value !== undefined) {
@@ -1140,7 +1145,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
         "";
 
       const { data: rows } = await repos.cmsSiteSettings.list({
-        organizationId: orgId,
+        organizationId: asOptionalString(orgId),
         limit: 1,
       });
 
@@ -1157,8 +1162,8 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
           return singleSuccess(reply, updated);
         }
         const created = await repos.cmsSiteSettings.create({
-          organizationId: orgId,
-          organization_id: orgId,
+          organizationId: asOptionalString(orgId),
+          organization_id: asOptionalString(orgId),
           siteName: "",
           metadata: { [key]: rawValue },
         });
@@ -1178,8 +1183,8 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
           return singleSuccess(reply, updated);
         }
         const created = await repos.cmsSiteSettings.create({
-          organizationId: orgId,
-          organization_id: orgId,
+          organizationId: asOptionalString(orgId),
+          organization_id: asOptionalString(orgId),
           siteName: "",
           metadata: { [metaKey]: value },
         });
@@ -1195,8 +1200,8 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
       }
 
       const createData: Record<string, unknown> = {
-        organizationId: orgId,
-        organization_id: orgId,
+        organizationId: asOptionalString(orgId),
+        organization_id: asOptionalString(orgId),
         siteName: "",
         siteDescription: "",
         primaryColor: "",
@@ -1214,7 +1219,7 @@ export async function registerWave1Routes(app: FastifyInstance): Promise<void> {
 
     // Direct column upsert path
     const { data: rows } = await repos.cmsSiteSettings.list({
-      organizationId: orgId,
+      organizationId: asOptionalString(orgId),
       limit: 1,
     });
 

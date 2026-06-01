@@ -61,24 +61,41 @@ const updateInstanceSchema = z.object({
   changeSummary: z.string().optional(),
 }).catchall(z.unknown());
 
+type RouteUser = {
+  userId: string | null;
+  email?: string | null;
+  globalRole: string | null;
+  organizationId?: string | null;
+};
+
+type AuthenticatedRouteUser = RouteUser & { userId: string };
+
+type AuthResult =
+  | { ok: true; userId: string; user: AuthenticatedRouteUser }
+  | { ok: false; error: string; user: null };
+
+type GuardResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
 // ─── Helpers ───────────────────────────────────────────────────
 
 function requireAuth(
-  req: { user?: { userId: string } | null },
+  req: { user?: RouteUser | null },
   reply: { code: (n: number) => void }
-) {
+): AuthResult {
   if (!req.user?.userId) {
     reply.code(401);
     return { ok: false, error: "Authentication required.", user: null };
   }
-  return { ok: true, userId: req.user.userId, user: req.user };
+  return { ok: true, userId: req.user.userId, user: { ...req.user, globalRole: req.user.globalRole ?? null } as AuthenticatedRouteUser };
 }
 
 async function requireOrgAccess(
-  user: { userId: string; globalRole: string | null } | null,
+  user: AuthenticatedRouteUser | null,
   organizationId: string,
   reply: { code: (n: number) => void }
-) {
+): Promise<GuardResult> {
   if (!user) {
     reply.code(401);
     return { ok: false, error: "Authentication required." };
@@ -105,7 +122,7 @@ export async function registerCanvasInstanceRoutes(
 
     const p = idParamSchema.safeParse(req.params);
     const b = createInstanceSchema.safeParse(req.body);
-    if (!p.success || !b.success) return singleFailure(reply, p.success ? b.error.message : p.error.message, 400);
+    if (!p.success || !b.success) return singleFailure(reply, "Invalid request.", 400);
 
     const access = await requireOrgAccess(auth.user!, b.data.organizationId, reply);
     if (!access.ok) return singleFailure(reply, access.error, 403);
@@ -750,7 +767,7 @@ export async function registerCanvasInstanceRoutes(
       return singleFailure(reply, result.error || "Archive failed.", 400);
     }
 
-    return mutationSuccess(reply, "Instance archived successfully.");
+    return mutationSuccess(reply);
   });
 
   // ── List Versions ──

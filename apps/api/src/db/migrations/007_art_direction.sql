@@ -88,4 +88,3 @@ create index if not exists idx_studio_art_direction_reviews_item on studio_art_d
 create index if not exists idx_studio_art_direction_reviews_pack on studio_art_direction_reviews(research_pack_id);
 
 -- Mark migration as applied
-insert into schema_migrations (version, applied_at) values ('007_art_direction.sql', now()) on conflict do nothing;

@@ -31,4 +31,3 @@ alter table studio_brand_design_systems add constraint studio_brand_design_syste
   check (status in ('draft', 'needs_review', 'approved', 'rejected', 'archived', 'outdated'));
 
 -- Mark migration as applied
-insert into schema_migrations (version, applied_at) values ('009_brand_design_system_generation.sql', now()) on conflict do nothing;

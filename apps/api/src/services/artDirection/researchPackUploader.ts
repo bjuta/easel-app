@@ -1,4 +1,6 @@
 import { getStorageService } from '../../storage/client.js';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { validateResearchPack } from './researchPackValidator.js';
 import type { ValidationResult } from './researchPackValidator.js';
 
@@ -69,8 +71,18 @@ export async function uploadResearchPack(
       const { url } = await storage.putBuffer(storageKey, input.buffer, input.contentType || 'application/zip');
       filePath = url;
     } catch {
-      // If storage fails, still record the pack but log the issue
+      // Fall through to local durable storage.
     }
+  }
+
+  // Local durable fallback for self-hosted/prod without S3.
+  // This makes mapping possible after upload because the ZIP can be re-read.
+  if (!storage || filePath === storageKey) {
+    const localRoot = path.join(process.cwd(), 'storage');
+    const localPath = path.join(localRoot, storageKey);
+    await mkdir(path.dirname(localPath), { recursive: true });
+    await writeFile(localPath, input.buffer);
+    filePath = localPath;
   }
 
   // 3. Determine status

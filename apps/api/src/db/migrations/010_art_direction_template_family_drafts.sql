@@ -8,7 +8,7 @@ create extension if not exists pgcrypto;
 
 create table if not exists studio_template_family_drafts (
   id uuid primary key default gen_random_uuid(),
-  organization_id uuid not null references studio_organizations(id) on delete cascade,
+  organization_id uuid not null references organizations(id) on delete cascade,
   brand_id uuid not null,
   brand_design_system_id uuid not null,
   status text not null default 'draft' check (status in ('draft', 'needs_review', 'approved', 'rejected', 'archived')),
@@ -41,4 +41,3 @@ create index if not exists idx_studio_template_family_drafts_key on studio_templ
 create unique index if not exists idx_studio_template_family_drafts_unique_key on studio_template_family_drafts(brand_design_system_id, key);
 
 -- Mark migration as applied
-insert into schema_migrations (version, applied_at) values ('010_art_direction_template_family_drafts.sql', now()) on conflict do nothing;

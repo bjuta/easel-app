@@ -60,7 +60,7 @@ export interface CanvasInstanceRepos {
     update: (id: string, patch: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
     list: (filters?: Record<string, unknown>) => Promise<{ data: Record<string, unknown>[]; count: number }>;
   };
-  canvasInstanceVersions: {
+  canvasInstanceVersions?: {
     create: (data: Record<string, unknown>) => Promise<Record<string, unknown>>;
     get: (id: string) => Promise<Record<string, unknown> | null>;
     update: (id: string, patch: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
@@ -78,6 +78,14 @@ export interface CanvasInstanceRepos {
   canvasQaRuns: {
     create: (data: Record<string, unknown>) => Promise<Record<string, unknown>>;
   };
+}
+
+
+function requireVersionRepo(repos: CanvasInstanceRepos): NonNullable<CanvasInstanceRepos["canvasInstanceVersions"]> {
+  if (!repos.canvasInstanceVersions) {
+    throw new Error("canvasInstanceVersions repository is required for version operations.");
+  }
+  return repos.canvasInstanceVersions;
 }
 
 export async function createCanvasInstance(
@@ -215,7 +223,7 @@ export async function createCanvasInstance(
 
   // Create version 1 automatically — "Generated baseline"
   const instanceId = instance.id as string;
-  await repos.canvasInstanceVersions.create({
+  await repos.canvasInstanceVersions?.create({
     organization_id: input.organizationId,
     canvas_instance_id: instanceId,
     brand_id: input.brandId,
@@ -291,10 +299,11 @@ export async function updateCanvasInstance(
     const modifiedLayers = (editableMeta?.modifiedLayers as string[]) || [];
 
     // Get next version number
-    const versionList = await repos.canvasInstanceVersions.list({ canvasInstanceId: id, limit: 1, sortBy: "version_number", sortDesc: true });
-    const nextVersion = (versionList.count > 0 ? (versionList.data[0]?.version_number as number) || 0 : 0) + 1;
+    const versionRepo = requireVersionRepo(repos);
+    const versionList = await versionRepo.list({ canvasInstanceId: id, limit: 1, sortBy: "version_number", sortDesc: true });
+    const nextVersion = ((versionList?.count ?? 0) > 0 ? (versionList?.data?.[0]?.version_number as number) || 0 : 0) + 1;
 
-    const version = await repos.canvasInstanceVersions.create({
+    const version = await versionRepo.create({
       organization_id: instance.organization_id,
       canvas_instance_id: id,
       brand_id: instance.brand_id,
@@ -445,13 +454,14 @@ export async function listCanvasInstanceVersions(
   const instance = await repos.canvasTemplateInstances.get(instanceId);
   if (!instance) return { success: false, error: "Canvas instance not found." };
 
-  const { data } = await repos.canvasInstanceVersions.list({
+  const versionRepo = requireVersionRepo(repos);
+  const versionList = await versionRepo.list({
     canvasInstanceId: instanceId,
     sortBy: "version_number",
     sortDesc: false,
   });
 
-  return { success: true, versions: data };
+  return { success: true, versions: versionList.data ?? [] };
 }
 
 export async function getCanvasInstanceVersion(
@@ -462,7 +472,7 @@ export async function getCanvasInstanceVersion(
   const instance = await repos.canvasTemplateInstances.get(instanceId);
   if (!instance) return { success: false, error: "Canvas instance not found." };
 
-  const version = await repos.canvasInstanceVersions.get(versionId);
+  const version = await repos.canvasInstanceVersions?.get(versionId);
   if (!version) return { success: false, error: "Version not found." };
   if (version.canvas_instance_id !== instanceId) return { success: false, error: "Version does not belong to this instance." };
 
@@ -479,10 +489,11 @@ export async function restoreCanvasInstanceVersion(
   if (!instance) return { success: false, error: "Canvas instance not found." };
   if (instance.status === "archived") return { success: false, error: "Cannot restore archived instance." };
 
-  const version = await repos.canvasInstanceVersions.get(versionId);
+  const version = await repos.canvasInstanceVersions?.get(versionId);
   if (!version) return { success: false, error: "Version not found." };
   if (version.canvas_instance_id !== instanceId) return { success: false, error: "Version does not belong to this instance." };
 
+  if (!version) return { success: false, error: "Version not found." };
   const restoredDocument = version.editable_document_json as Record<string, unknown>;
   const restoredSnapshot = version.qa_snapshot_json as Record<string, unknown>;
   const restoredModifiedLayers = version.modified_layers_json as string[];
@@ -495,16 +506,17 @@ export async function restoreCanvasInstanceVersion(
   if (!updated) return { success: false, error: "Restore failed." };
 
   // Get next version number for the restore record
-  const versionList = await repos.canvasInstanceVersions.list({
+  const versionRepo = requireVersionRepo(repos);
+    const versionList = await versionRepo.list({
     canvasInstanceId: instanceId,
     limit: 1,
     sortBy: "version_number",
     sortDesc: true,
   });
-  const nextVersion = (versionList.count > 0 ? (versionList.data[0]?.version_number as number) || 0 : 0) + 1;
+  const nextVersion = ((versionList?.count ?? 0) > 0 ? (versionList?.data?.[0]?.version_number as number) || 0 : 0) + 1;
 
   // Create a new version indicating the restore
-  const restoredVersion = await repos.canvasInstanceVersions.create({
+  const restoredVersion = await repos.canvasInstanceVersions?.create({
     organization_id: instance.organization_id,
     canvas_instance_id: instanceId,
     brand_id: instance.brand_id,
@@ -526,7 +538,7 @@ export async function restoreCanvasInstanceVersion(
     created_by_user_id: userId,
   });
 
-  return { success: true, instance: updated, versionId: restoredVersion.id as string };
+  return { success: true, instance: updated, versionId: restoredVersion ? (restoredVersion.id as string) : undefined };
 }
 
 export async function compareCanvasInstanceVersions(
@@ -538,8 +550,8 @@ export async function compareCanvasInstanceVersions(
   const instance = await repos.canvasTemplateInstances.get(instanceId);
   if (!instance) return { success: false, error: "Canvas instance not found." };
 
-  const fromVersion = await repos.canvasInstanceVersions.get(fromVersionId);
-  const toVersion = await repos.canvasInstanceVersions.get(toVersionId);
+  const fromVersion = await repos.canvasInstanceVersions?.get(fromVersionId);
+  const toVersion = await repos.canvasInstanceVersions?.get(toVersionId);
   if (!fromVersion || !toVersion) return { success: false, error: "One or both versions not found." };
   if (fromVersion.canvas_instance_id !== instanceId || toVersion.canvas_instance_id !== instanceId) {
     return { success: false, error: "Versions must belong to this instance." };

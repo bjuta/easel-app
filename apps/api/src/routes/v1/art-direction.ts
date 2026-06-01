@@ -160,24 +160,41 @@ const templateFamilyDraftUpdateSchema = z.object({
   reviewNotes: z.string().optional(),
 });
 
+type RouteUser = {
+  userId: string | null;
+  email?: string | null;
+  globalRole: string | null;
+  organizationId?: string | null;
+};
+
+type AuthenticatedRouteUser = RouteUser & { userId: string };
+
+type AuthResult =
+  | { ok: true; userId: string; user: AuthenticatedRouteUser }
+  | { ok: false; error: string; user: null };
+
+type GuardResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
 // ─── Helpers ───────────────────────────────────────────────────
 
 function requireAuth(
-  req: { user?: { userId: string } | null },
+  req: { user?: RouteUser | null },
   reply: { code: (n: number) => void }
-) {
+): AuthResult {
   if (!req.user?.userId) {
     reply.code(401);
     return { ok: false, error: "Authentication required.", user: null };
   }
-  return { ok: true, userId: req.user.userId, user: req.user };
+  return { ok: true, userId: req.user.userId, user: { ...req.user, globalRole: req.user.globalRole ?? null } as AuthenticatedRouteUser };
 }
 
 async function requireOrgAccess(
-  user: { userId: string; globalRole: string | null } | null,
+  user: AuthenticatedRouteUser | null,
   organizationId: string,
   reply: { code: (n: number) => void }
-) {
+): Promise<GuardResult> {
   if (!user) {
     reply.code(401);
     return { ok: false, error: "Authentication required." };
@@ -194,9 +211,9 @@ async function requireOrgAccess(
 }
 
 async function requireProductAdmin(
-  user: { userId: string; globalRole: string | null } | null,
+  user: AuthenticatedRouteUser | null,
   reply: { code: (n: number) => void }
-) {
+): Promise<GuardResult> {
   if (!user) {
     reply.code(401);
     return { ok: false, error: "Authentication required." };
@@ -1118,7 +1135,7 @@ export async function registerArtDirectionRoutes(
       checkMode: z.enum(['advisory', 'strict']).optional(),
     });
     const bodyParsed = bodySchema.safeParse(req.body);
-    if (!p.success || !bodyParsed.success) return singleFailure(reply, p.success ? bodyParsed.error.message : p.error.message, 400);
+    if (!p.success || !bodyParsed.success) return singleFailure(reply, p.success ? "Invalid request body." : p.error.message, 400);
 
     const input = { formatTarget: bodyParsed.data.formatTarget, sampleContent: bodyParsed.data.sampleContent, renderMode: bodyParsed.data.renderMode };
     const includeQa = bodyParsed.data.includeQa ?? false;
@@ -1333,7 +1350,7 @@ export async function registerArtDirectionRoutes(
     const admin = await requireProductAdmin(auth.user!, reply);
     if (!admin.ok) return singleFailure(reply, admin.error, 403);
 
-    const parts = req.parts();
+    const parts = (req as unknown as { parts: () => AsyncIterable<any> }).parts();
     let organizationId: string | null = null;
     let fileBuffer: Buffer | null = null;
     let originalFilename = "pack.zip";
@@ -1827,7 +1844,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionRefSchools.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1850,7 +1866,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSurfaceSystems.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1873,7 +1888,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionTaxonomies.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1896,7 +1910,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSpecimens.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1919,7 +1932,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionConstitutions.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1942,7 +1954,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionSchemas.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });
@@ -1965,7 +1976,6 @@ export async function registerArtDirectionRoutes(
 
     const { data, count } = await repos.artDirectionExamples.list({
       organizationId: orgId,
-      status: q.data.status,
       limit: q.data.limit,
       offset: q.data.offset,
     });

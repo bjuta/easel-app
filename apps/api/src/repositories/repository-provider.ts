@@ -9,7 +9,44 @@ import { memoryStore } from './memory-store.js';
 type Filters = { organizationId?: string; search?: string; limit?: number; offset?: number };
 
 const snakeToCamel = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
-const camelToSnake = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), v]));
+const jsonLikeKeys = new Set([
+  'metadata',
+  'validation_report',
+  'mapping_report',
+  'activation_report',
+  'payload_json',
+  'provenance_json',
+  'validation_warnings',
+  'canvas_blueprint_json',
+  'rules_json',
+  'quality_gates_json',
+  'source_knowledge_used',
+  'risks',
+  'unresolved_questions',
+  'input_json',
+  'result_json',
+  'canvas_document_json',
+  'editable_document_json',
+  'qa_snapshot_json',
+]);
+
+const toPostgresValue = (key: string, value: unknown): unknown => {
+  if (value === undefined) return null;
+
+  if (jsonLikeKeys.has(key)) {
+    if (typeof value === 'string') return value;
+    return JSON.stringify(value ?? (key === 'validation_warnings' ? [] : {}));
+  }
+
+  return value;
+};
+
+const camelToSnake = (row: Record<string, unknown>) => Object.fromEntries(
+  Object.entries(row).map(([k, v]) => {
+    const snakeKey = k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+    return [snakeKey, toPostgresValue(snakeKey, v)];
+  })
+);
 
 class PostgresRepository<T extends { id: string; createdAt: string; updatedAt: string; organizationId?: string }> implements Repo<T> {
   constructor(private readonly pool: Pool, private readonly table: string) {}
