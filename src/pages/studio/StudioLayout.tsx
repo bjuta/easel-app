@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { Suspense, useEffect, useState } from "react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { StudioNotificationProvider } from "@/contexts/StudioNotificationContext";
@@ -58,23 +58,16 @@ function useSidebarWidth(): string {
 
 function StudioLayoutShell() {
   const { authenticated: authReady } = useAuthGuard();
-  const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/studio/admin");
   const { organizationId } = useBrandConfig();
-  const { isProductAdmin, loading: sessionLoading } = useSessionContext();
+  const { loading: sessionLoading } = useSessionContext();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const sidebarWidth = useSidebarWidth();
 
   useEffect(() => {
     markStudioVisited();
   }, []);
-
-  useEffect(() => {
-    if (!sessionLoading && isAdminRoute && !isProductAdmin) {
-      navigate('/studio', { replace: true });
-    }
-  }, [isAdminRoute, isProductAdmin, navigate, sessionLoading]);
 
   if (authReady === null) {
     return <StudioPageSkeleton />;
@@ -84,15 +77,14 @@ function StudioLayoutShell() {
     return <StudioPageSkeleton />;
   }
 
-  if (isAdminRoute && !isProductAdmin) {
-    return null;
-  }
-
   if (authReady === false) {
     return null;
   }
 
-  // Admin routes: AdminLayout handles its own internal sidebar spacing
+  // Admin routes must never be blocked by the parent studio shell. The dedicated
+  // admin pages and backend endpoints handle authorization and graceful empty
+  // states. Keeping a second parent-level gate here caused valid product owners
+  // to be redirected or shown stale access-denied UI when /v1/me hydration lagged.
 
   return (
     <StudioNotificationProvider>
