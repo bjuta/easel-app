@@ -20,24 +20,48 @@ export interface AdminRoleResult {
   loading: boolean;
 }
 
+interface MeResponse {
+  data?: {
+    globalRole?: string | null;
+    isProductAdmin?: boolean | null;
+    activeOrganizationId?: string | number | null;
+    memberships?: Array<{ role?: string | null }>;
+  };
+}
+
 export function useAdminRole(): AdminRoleResult {
   const [role, setRole] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
+
     async function check() {
       try {
-        const result = await apiFetch<{ data?: { globalRole?: string } }>("/v1/me");
+        const result = await apiFetch<MeResponse>("/v1/me");
+        if (!mounted) return;
+
         const r = result.data?.globalRole ?? null;
-        setRole(r);
+        const membershipRole = result.data?.memberships?.find((m) => isAdminRole(m.role))?.role ?? null;
+        const resolvedRole = r ?? membershipRole;
+
+        setRole(resolvedRole);
+        setIsAdmin(Boolean(result.data?.isProductAdmin) || isAdminRole(resolvedRole));
       } catch {
+        if (!mounted) return;
         setRole(null);
+        setIsAdmin(false);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     }
+
     check();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  return { role, isAdmin: isAdminRole(role), loading };
+  return { role, isAdmin, loading };
 }
