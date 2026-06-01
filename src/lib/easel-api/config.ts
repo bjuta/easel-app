@@ -1,6 +1,25 @@
+const DEFAULT_PROD_APP_URL = "https://app.easelmode.com";
+const DEFAULT_PROD_API_URL = "https://api.easelmode.com";
+const DEFAULT_LOCAL_APP_URL = "http://localhost:3000";
+const DEFAULT_LOCAL_API_URL = "http://localhost:4000";
+
+function isLocalHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
+}
+
+function defaultAppUrl(): string {
+  if (typeof window === "undefined") return DEFAULT_LOCAL_APP_URL;
+  return isLocalHostname(window.location.hostname) ? DEFAULT_LOCAL_APP_URL : DEFAULT_PROD_APP_URL;
+}
+
+function defaultApiUrl(): string {
+  if (typeof window === "undefined") return DEFAULT_LOCAL_API_URL;
+  return isLocalHostname(window.location.hostname) ? DEFAULT_LOCAL_API_URL : DEFAULT_PROD_API_URL;
+}
+
 export const easelApiConfig = {
-  appUrl: import.meta.env.VITE_EASEL_APP_URL || "http://localhost:3000",
-  apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || "http://localhost:4000",
+  appUrl: import.meta.env.VITE_EASEL_APP_URL || defaultAppUrl(),
+  apiBaseUrl: import.meta.env.VITE_EASEL_API_BASE_URL || defaultApiUrl(),
   transport: "http",
   isHttpTransport: true,
   isSupabaseTransport: false,
