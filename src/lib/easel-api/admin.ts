@@ -16,6 +16,8 @@ const ADMIN_ENDPOINTS = {
   admin_learning_loop: "/v1/admin/learning-loop",
 } as const;
 
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+
 type AdminTable = keyof typeof ADMIN_ENDPOINTS;
 
 type Primitive = string | number | boolean | null | undefined;
@@ -35,6 +37,31 @@ function camelToSnakeKey(key: string): string {
 
 function snakeToCamelKey(key: string): string {
   return key.replace(/_([a-z])/g, (_, char: string) => char.toUpperCase());
+}
+
+function isValidOrganizationId(value: Primitive): value is string | number {
+  if (value === null || value === undefined) return false;
+  const normalized = String(value).trim();
+  return (
+    normalized.length > 0 &&
+    normalized !== ZERO_UUID &&
+    normalized !== "0" &&
+    normalized !== "null" &&
+    normalized !== "undefined"
+  );
+}
+
+function cleanEq(eq?: Record<string, Primitive>): Record<string, Primitive> | undefined {
+  if (!eq) return undefined;
+  const next = { ...eq };
+  const organizationId = next.organization_id ?? next.organizationId;
+
+  if (organizationId !== undefined && !isValidOrganizationId(organizationId)) {
+    delete next.organization_id;
+    delete next.organizationId;
+  }
+
+  return next;
 }
 
 function toSnakeRecord<T>(value: T): T {
@@ -98,19 +125,24 @@ export const AdminApiService = {
   ): Promise<ApiListResult<T>> {
     try {
       const params = new URLSearchParams();
+      const eq = cleanEq(options.eq);
+
       if (options.limit) params.set("limit", String(options.limit));
       if (options.offset) params.set("offset", String(options.offset));
       if (options.search) params.set("search", options.search);
-      const organizationId = options.eq?.organization_id ?? options.eq?.organizationId;
-      if (organizationId != null) params.set("organizationId", String(organizationId));
+
+      const organizationId = eq?.organization_id ?? eq?.organizationId;
+      if (isValidOrganizationId(organizationId)) {
+        params.set("organizationId", String(organizationId));
+      }
 
       const response = await apiFetch<ApiListResult<Record<string, unknown>>>(
         `${getEndpoint(table)}${params.toString() ? `?${params}` : ""}`
       );
 
       let rows = (response.data || []).map(normalizeFromApi) as T[];
-      if (options.eq) {
-        rows = rows.filter((row) => matchesEq(row as Record<string, unknown>, options.eq || {}));
+      if (eq) {
+        rows = rows.filter((row) => matchesEq(row as Record<string, unknown>, eq));
       }
       if (options.orderColumn) {
         const key = options.orderColumn;
