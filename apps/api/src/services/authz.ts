@@ -9,7 +9,18 @@ type Membership = {
 
 const memoryMemberships = new Map<string, Membership[]>();
 
-const isProductAdminRole = (role: string | null | undefined) => role === 'product_owner' || role === 'product_admin';
+const isProductAdminRole = (role: string | null | undefined) => {
+  if (!role) return false;
+  const adminRoles = new Set([
+    'product_owner',
+    'product_admin',
+    'support_admin',
+    'owner',
+    'admin',
+    'org_admin',
+  ]);
+  return adminRoles.has(role);
+};
 
 export const isProductAdmin = (user: { globalRole: string | null }) => isProductAdminRole(user.globalRole);
 

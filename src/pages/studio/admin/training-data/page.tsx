@@ -374,7 +374,7 @@ export default function TrainingDataPage() {
         {
           method: "POST",
           body: {
-            organizationId: org.id,
+            organizationId: String(org.id),
             prompt: playgroundQuery,
           },
         }

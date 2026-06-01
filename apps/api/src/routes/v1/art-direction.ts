@@ -2161,7 +2161,7 @@ export async function registerArtDirectionRoutes(
     if (!admin.ok) return singleFailure(reply, admin.error, 403);
 
     const bodySchema = z.object({
-      organizationId: z.string().min(1),
+      organizationId: z.coerce.string().min(1),
       prompt: z.string().min(1),
       surface: z.string().optional(),
       formatTarget: z.string().optional(),
