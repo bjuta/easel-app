@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Loader2,
   Clock,
-  Settings,
 } from "lucide-react";
 import { AdminApiService } from "@/lib/easel-api/admin";
 import { useAdminOrg } from "@/hooks/useAdminOrg";
@@ -22,13 +21,6 @@ interface AdminNotification {
   created_at: string;
 }
 
-interface SystemIssue {
-  module: string;
-  type: "blocker" | "warning";
-  message: string;
-  count: number;
-}
-
 interface AdminToast {
   id: number;
   message: string;
@@ -40,11 +32,9 @@ export default function NotificationBell() {
   const { org } = useAdminOrg();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
-  const [issues, setIssues] = useState<SystemIssue[]>([]);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Toast state for real-time threshold / system notifications
   const [toasts, setToasts] = useState<AdminToast[]>([]);
   const prevNotifsRef = useRef<AdminNotification[]>([]);
 
@@ -69,141 +59,57 @@ export default function NotificationBell() {
   }, []);
 
   const fetchData = useCallback(async () => {
-    if (!org) {
+    if (!org?.id) {
       setNotifications([]);
-      setIssues([]);
       setLoading(false);
       return;
     }
+
     setLoading(true);
-
-    // Unread notifications scoped to org
-    const { data: notifs } = await AdminApiService.list<AdminNotification>("admin_notifications", {
-      eq: { organization_id: org.id, read: false },
-      orderColumn: "created_at",
-      orderAscending: false,
-      limit: 20,
-    });
-
-    const fresh = notifs || [];
-    // Detect new unread notifications for toast
-    const prevIds = new Set(prevNotifsRef.current.map((n) => n.id));
-    fresh.forEach((n) => {
-      if (!prevIds.has(n.id)) {
-        pushToast(n);
-      }
-    });
-    prevNotifsRef.current = fresh;
-
-    setNotifications(fresh);
-
-    // Auto-scan for blockers across modules scoped to org
-    const detectedIssues: SystemIssue[] = [];
-
-    // Specimens with coverage warnings
-    const { data: warningSpecimens } = await AdminApiService.list<Record<string, unknown>>("admin_specimens", {
-      eq: { organization_id: org.id },
-    });
-    const warningSpecimenRows = (warningSpecimens || []).filter((specimen) => Array.isArray(specimen.coverage_warnings) && specimen.coverage_warnings.length > 0);
-    const warnCount = warningSpecimenRows.length;
-    if (warnCount > 0) {
-      detectedIssues.push({
-        module: "design-library",
-        type: "warning",
-        message: `${warnCount} specimen(s) have coverage warnings`,
-        count: warnCount,
+    try {
+      // Keep the bell lightweight. Older builds used this component as a global
+      // health scanner and polled several experimental /v1/admin/* endpoints on
+      // every admin page. Those endpoints are not required for the Training Data
+      // approval/activation loop and their 500s made healthy pages look broken.
+      const { data: notifs, error } = await AdminApiService.list<AdminNotification>("admin_notifications", {
+        eq: { organization_id: org.id, read: false },
+        orderColumn: "created_at",
+        orderAscending: false,
+        limit: 20,
       });
-    }
 
-    // Shadow diffs with blocker severity
-    const { data: allDiffs } = await AdminApiService.list<Record<string, unknown>>("admin_test_shadow_diffs", {
-      eq: { organization_id: org.id },
-    });
-    const blockers = (allDiffs || []).filter((diff) => ["blocker", "critical"].includes(String(diff.severity)));
-    const diffCount = (blockers || []).length;
-    if (diffCount > 0) {
-      detectedIssues.push({
-        module: "test-bench",
-        type: "blocker",
-        message: `${diffCount} shadow diff blocker(s) detected`,
-        count: diffCount,
+      if (error) {
+        setNotifications([]);
+        return;
+      }
+
+      const fresh = notifs || [];
+      const prevIds = new Set(prevNotifsRef.current.map((n) => n.id));
+      fresh.forEach((n) => {
+        if (!prevIds.has(n.id)) pushToast(n);
       });
+      prevNotifsRef.current = fresh;
+      setNotifications(fresh);
+    } catch (err) {
+      console.warn("[NotificationBell] notification fetch failed", err);
+      setNotifications([]);
+    } finally {
+      setLoading(false);
     }
-
-    // Rollout phases with health watch / blocked
-    const { data: rolloutRows } = await AdminApiService.list<Record<string, unknown>>("admin_rollout_phases", {
-      eq: { organization_id: org.id },
-    });
-    const rolloutIssues = (rolloutRows || []).filter((phase) =>
-      ["watch", "rollback_recommended", "blocked"].includes(String(phase.health))
-    );
-    (rolloutIssues || []).forEach((phase) => {
-      const failedChecks = (Array.isArray(phase.checks) ? phase.checks : []).filter(
-        (c: { status?: string }) => c.status === "fail" || c.status === "warning"
-      );
-      const phaseHealth = String(phase.health);
-      if (failedChecks.length > 0 || ["watch", "rollback_recommended", "blocked"].includes(phaseHealth)) {
-        detectedIssues.push({
-          module: "runtime-rollout",
-          type: phaseHealth === "blocked" ? "blocker" : "warning",
-          message: `${String(phase.label)}: ${failedChecks.length > 0 ? failedChecks.length + " check(s) flagged" : "health is " + phaseHealth}`,
-          count: 1,
-        });
-      }
-    });
-
-    // Learning loop blockers
-    const { data: loops } = await AdminApiService.list<Record<string, unknown>>("admin_learning_loop", {
-      eq: { id: 1, organization_id: org.id },
-      limit: 1,
-    });
-    const loop = loops[0];
-    if (loop?.blockers) {
-      const loopBlockers = (loop.blockers as Array<{ status?: string; severity?: string }>).filter(
-        (b) => b.status === "fail" || b.severity === "blocker"
-      );
-      const loopWarnings = (loop.blockers as Array<{ status?: string; severity?: string }>).filter(
-        (b) => b.status === "warning" || b.severity === "warning"
-      );
-      if (loopBlockers.length > 0) {
-        detectedIssues.push({
-          module: "learning-loop",
-          type: "blocker",
-          message: `${loopBlockers.length} learning loop blocker(s) active`,
-          count: loopBlockers.length,
-        });
-      }
-      if (loopWarnings.length > 0) {
-        detectedIssues.push({
-          module: "learning-loop",
-          type: "warning",
-          message: `${loopWarnings.length} learning loop warning(s) active`,
-          count: loopWarnings.length,
-        });
-      }
-    }
-
-    setIssues(detectedIssues);
-    setLoading(false);
-  }, [org, pushToast]);
+  }, [org?.id, pushToast]);
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 10000);
+    const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, [fetchData]);
 
-  // Notifications refresh through the Easel API poller above. Direct Supabase
-  // realtime subscriptions are intentionally disabled for production data.
-
-  // Cleanup toasts on unmount
   useEffect(() => {
     return () => {
       toasts.forEach((t) => clearTimeout(t.timeoutId));
     };
-  }, []);
+  }, [toasts]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -219,247 +125,94 @@ export default function NotificationBell() {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const totalCount = notifications.length + issues.reduce((s, i) => s + i.count, 0);
-
-  const moduleRoute = (mod: string) => {
-    const map: Record<string, string> = {
-      "design-library": "/studio/admin/design-library",
-      "library-versions": "/studio/admin/library-versions",
-      disciplines: "/studio/admin/disciplines",
-      "test-bench": "/studio/admin/test-bench",
-      "runtime-rollout": "/studio/admin/runtime-rollout",
-      "learning-loop": "/studio/admin/learning-loop",
-      settings: "/studio/admin/settings",
-    };
-    return map[mod] || "/studio/admin";
+  const getIcon = (type: AdminNotification["type"]) => {
+    switch (type) {
+      case "blocker":
+        return <AlertCircle className="w-3.5 h-3.5 text-red-500" />;
+      case "warning":
+      case "stale":
+        return <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />;
+      case "info":
+        return <Info className="w-3.5 h-3.5 text-blue-500" />;
+      default:
+        return <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />;
+    }
   };
 
-  function toastAccentClass(type: AdminNotification["type"]) {
-    switch (type) {
-      case "blocker":
-        return "border-l-red-400";
-      case "warning":
-        return "border-l-amber-400";
-      case "stale":
-        return "border-l-metadata-grey";
-      default:
-        return "border-l-blue-400";
-    }
-  }
-
-  function toastIcon(type: AdminNotification["type"]) {
-    switch (type) {
-      case "blocker":
-        return <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />;
-      case "warning":
-        return <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />;
-      case "info":
-      default:
-        return <Info className="w-3.5 h-3.5 text-blue-500 shrink-0" />;
-    }
-  }
+  const unreadCount = notifications.length;
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="relative w-8 h-8 rounded-md flex items-center justify-center text-metadata-grey hover:text-ink-black hover:bg-paper border border-soft-grey transition-colors"
-        title="Admin notifications"
-      >
-        <Bell className="w-3.5 h-3.5" />
-        {totalCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 flex items-center justify-center px-1 rounded-full bg-red-600 text-white text-[10px] font-inter font-bold">
-            {totalCount > 9 ? "9+" : totalCount}
-          </span>
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-soft-grey shadow-xl z-[90] overflow-hidden">
-          <div className="px-4 py-3 border-b border-soft-grey flex items-center justify-between">
-            <h3 className="text-xs font-inter font-semibold text-ink-black">
-              Notifications
-            </h3>
-            <span className="text-[10px] text-metadata-grey font-inter">
-              {totalCount} active
+    <>
+      <div className="relative" ref={dropdownRef}>
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="relative p-1.5 rounded-lg hover:bg-soft-grey/50 transition-colors text-metadata-grey hover:text-ink-black"
+          aria-label="Admin notifications"
+        >
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bell className="w-4 h-4" />}
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-semibold flex items-center justify-center">
+              {unreadCount > 9 ? "9+" : unreadCount}
             </span>
-          </div>
-
-          <div className="max-h-80 overflow-y-auto">
-            {loading && (
-              <p className="px-4 py-4 text-xs text-metadata-grey font-inter text-center">
-                Scanning modules...
-              </p>
-            )}
-
-            {!loading && notifications.length === 0 && issues.length === 0 && (
-              <div className="px-4 py-6 text-center">
-                <CheckCircle2 className="w-5 h-5 text-green-500 mx-auto mb-2" />
-                <p className="text-xs font-inter text-metadata-grey">
-                  All systems clear
-                </p>
-              </div>
-            )}
-
-            {/* Stored notifications */}
-            {notifications.map((n) => (
-              <div
-                key={n.id}
-                className="px-4 py-3 border-b border-soft-grey last:border-0 hover:bg-paper/50 transition-colors"
-              >
-                <div className="flex items-start gap-2">
-                  {n.type === "blocker" ? (
-                    <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
-                  ) : n.type === "warning" ? (
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  ) : n.module === "settings" ? (
-                    <Settings className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <Info className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-inter font-medium text-ink-black leading-snug">
-                      {n.message}
-                    </p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-[10px] text-metadata-grey font-inter capitalize">
-                        {n.module.replace(/-/g, " ")}
-                      </span>
-                      <span className="text-[10px] text-metadata-grey font-inter">
-                        {new Date(n.created_at).toLocaleTimeString()}
-                      </span>
-                    </div>
-                    {n.module === "settings" && (
-                      <a
-                        href={moduleRoute(n.module)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setOpen(false);
-                          window.REACT_APP_NAVIGATE?.(moduleRoute(n.module));
-                        }}
-                        className="text-[10px] font-inter text-blue-600 hover:underline mt-0.5 inline-block"
-                      >
-                        Open settings
-                      </a>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => markRead(n.id)}
-                    className="shrink-0 w-5 h-5 rounded flex items-center justify-center text-metadata-grey hover:text-ink-black hover:bg-soft-grey/30 transition-colors"
-                    title="Mark as read"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {/* Auto-detected issues */}
-            {issues.map((issue, idx) => (
-              <div
-                key={`issue-${idx}`}
-                className="px-4 py-3 border-b border-soft-grey last:border-0 hover:bg-paper/50 transition-colors"
-              >
-                <div className="flex items-start gap-2">
-                  {issue.type === "blocker" ? (
-                    <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-inter font-medium text-ink-black leading-snug">
-                      {issue.message}
-                    </p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-[10px] text-metadata-grey font-inter capitalize">
-                        {issue.module.replace(/-/g, " ")}
-                      </span>
-                      <a
-                        href={moduleRoute(issue.module)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setOpen(false);
-                          window.REACT_APP_NAVIGATE?.(moduleRoute(issue.module));
-                        }}
-                        className="text-[10px] font-inter text-blue-600 hover:underline"
-                      >
-                        Open module
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {notifications.length > 0 && (
-            <div className="px-4 py-2 border-t border-soft-grey bg-paper/50">
-              <button
-                onClick={async () => {
-                  const ids = notifications.map((n) => n.id);
-                  await Promise.all(ids.map((id) => AdminApiService.update("admin_notifications", id, { read: true })));
-                  setNotifications([]);
-                }}
-                className="w-full text-center text-[10px] font-inter text-metadata-grey hover:text-ink-black transition-colors"
-              >
-                Mark all as read
-              </button>
-            </div>
           )}
-        </div>
-      )}
+        </button>
 
-      {/* Admin Toast Layer */}
-      <div className="fixed top-[60px] right-4 z-[60] flex flex-col gap-2 w-[320px] max-w-[calc(100vw-32px)]">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`relative w-full text-left bg-white rounded-lg border border-soft-grey shadow-lg overflow-hidden transition-all duration-300 hover:shadow-xl animate-in slide-in-from-top-2 ${toastAccentClass(t.type)}`}
-          >
-            <div className="absolute top-2 right-2">
-              <button
-                type="button"
-                onClick={() => dismissToast(t.id)}
-                className="inline-flex items-center justify-center w-5 h-5 rounded-full text-metadata-grey hover:text-ink-black hover:bg-soft-grey/50 transition-colors"
-              >
-                <X className="w-3 h-3" />
+        {open && (
+          <div className="absolute left-0 top-full mt-2 w-80 bg-white rounded-xl border border-soft-grey shadow-lg z-50 overflow-hidden">
+            <div className="px-4 py-3 border-b border-soft-grey flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-ink-black">Notifications</h3>
+              <button onClick={() => setOpen(false)} className="p-1 rounded hover:bg-soft-grey/50">
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="px-4 py-3 pr-8">
-              <div className="flex items-start gap-2">
-                {toastIcon(t.type)}
-                <p className="text-xs font-medium text-ink-black leading-snug">{t.message}</p>
-              </div>
-              <div className="flex items-center gap-1.5 mt-1.5 text-[10px] text-metadata-grey pl-5">
-                <Clock className="w-3 h-3" />
-                <span>Just now</span>
-                <span className="text-soft-grey">·</span>
-                <button
-                  onClick={() => {
-                    dismissToast(t.id);
-                    setOpen(false);
-                    window.REACT_APP_NAVIGATE?.("/studio/admin/settings");
-                  }}
-                  className="text-blue-600 hover:underline font-medium"
-                >
-                  Open settings
-                </button>
-              </div>
+
+            <div className="max-h-96 overflow-y-auto">
+              {notifications.length === 0 ? (
+                <div className="p-6 text-center text-xs text-metadata-grey">
+                  <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                  No unread admin notifications.
+                </div>
+              ) : (
+                notifications.map((notif) => (
+                  <div key={notif.id} className="p-3 border-b border-soft-grey last:border-0 hover:bg-soft-grey/20">
+                    <div className="flex items-start gap-2">
+                      {getIcon(notif.type)}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-ink-black">{notif.message}</p>
+                        <p className="text-[10px] text-metadata-grey mt-1 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {new Date(notif.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => markRead(notif.id)}
+                        className="text-[10px] text-metadata-grey hover:text-ink-black"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-            {/* Progress bar */}
-            <div className="absolute bottom-0 left-0 h-[3px] bg-soft-grey/60 w-full">
-              <div className="h-full bg-ink-black/20 animate-[admin-toast-progress_6s_linear_forwards] w-full origin-left" />
-            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="w-80 bg-white rounded-xl border border-soft-grey shadow-lg p-3 pointer-events-auto flex items-start gap-2"
+          >
+            {getIcon(toast.type)}
+            <p className="flex-1 text-xs text-ink-black">{toast.message}</p>
+            <button onClick={() => dismissToast(toast.id)} className="p-1 rounded hover:bg-soft-grey/50">
+              <X className="w-3 h-3" />
+            </button>
           </div>
         ))}
       </div>
-
-      <style>{`
-        @keyframes admin-toast-progress {
-          from { transform: scaleX(1); }
-          to { transform: scaleX(0); }
-        }
-      `}</style>
-    </div>
+    </>
   );
 }
