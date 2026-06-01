@@ -35,6 +35,19 @@ const SessionContext = createContext<SessionState>({
   refreshMe: async () => {},
 });
 
+const ADMIN_ROLES = new Set([
+  "product_owner",
+  "product_admin",
+  "support_admin",
+  "owner",
+  "admin",
+  "org_admin",
+]);
+
+function isAdminRole(role?: string | null): boolean {
+  return role ? ADMIN_ROLES.has(role) : false;
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -103,27 +116,28 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const activeMembership =
+      me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId) ??
+      me?.memberships?.[0] ??
+      null;
+    const activeRole = activeMembership?.role ?? null;
+
+    return {
       loading,
       isAuthenticated,
       me,
       isProductAdmin:
-        me?.isProductAdmin ??
-        (me?.globalRole === "product_owner" || me?.globalRole === "product_admin"),
-      activeOrganization:
-        me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId) ??
-        me?.memberships?.[0] ??
-        null,
-      activeOrganizationRole:
-        me?.memberships?.find((m) => m.organizationId === me.activeOrganizationId)?.role ??
-        me?.memberships?.[0]?.role ??
-        null,
+        Boolean(me?.isProductAdmin) ||
+        isAdminRole(me?.globalRole) ||
+        isAdminRole(activeRole) ||
+        Boolean(me?.memberships?.some((m) => isAdminRole(m.role))),
+      activeOrganization: activeMembership,
+      activeOrganizationRole: activeRole,
       planLabel: me?.planLabel ?? "Starter",
       refreshMe,
-    }),
-    [loading, isAuthenticated, me]
-  );
+    };
+  }, [loading, isAuthenticated, me]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
