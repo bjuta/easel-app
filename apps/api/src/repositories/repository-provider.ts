@@ -35,7 +35,10 @@ class PostgresRepository<T extends { id: string; createdAt: string; updatedAt: s
     return snakeToCamel(r.rows[0]) as T;
   }
   async update(id:string, patch: Partial<Omit<T,'id'|'createdAt'>>) {
-    const payload = camelToSnake(patch as Record<string, unknown>); const keys = Object.keys(payload); if (!keys.length) return this.get(id);
+    const payload = camelToSnake(patch as Record<string, unknown>);
+    delete payload['updated_at'];
+    delete payload['created_at'];
+    const keys = Object.keys(payload); if (!keys.length) return this.get(id);
     const vals = Object.values(payload); const sets = keys.map((k,i)=>`${k}=$${i+1}`);
     vals.push(id);
     const r = await this.pool.query(`update ${this.table} set ${sets.join(',')}, updated_at=now() where id=$${vals.length} returning *`, vals);

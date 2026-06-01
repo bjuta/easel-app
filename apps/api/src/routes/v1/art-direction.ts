@@ -1257,24 +1257,26 @@ export async function registerArtDirectionRoutes(
     const { data, count } = await listPromotedTemplateFamilies(
       orgId || '',
       {
-        create: async (data: Record<string, unknown>) => {
-          const record = await repos.promotedTemplateFamilies.create(data);
-          return record as Record<string, unknown>;
-        },
-        get: async (id: string) => {
-          const record = await repos.promotedTemplateFamilies.get(id);
-          return record ? (record as Record<string, unknown>) : null;
-        },
-        update: async (id: string, patch: Record<string, unknown>) => {
-          const record = await repos.promotedTemplateFamilies.update(id, patch);
-          return record ? (record as Record<string, unknown>) : null;
-        },
-        list: async (filters?: Record<string, unknown>) => {
-          const result = await repos.promotedTemplateFamilies.list(filters);
-          return {
-            data: result.data as Record<string, unknown>[],
-            count: result.count,
-          };
+        promotedTemplateFamilies: {
+          create: async (data: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.create(data);
+            return record as Record<string, unknown>;
+          },
+          get: async (id: string) => {
+            const record = await repos.promotedTemplateFamilies.get(id);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          update: async (id: string, patch: Record<string, unknown>) => {
+            const record = await repos.promotedTemplateFamilies.update(id, patch);
+            return record ? (record as Record<string, unknown>) : null;
+          },
+          list: async (filters?: Record<string, unknown>) => {
+            const result = await repos.promotedTemplateFamilies.list(filters);
+            return {
+              data: result.data as Record<string, unknown>[],
+              count: result.count,
+            };
+          },
         },
       },
       q.data.limit,
@@ -1972,6 +1974,44 @@ export async function registerArtDirectionRoutes(
     return listSuccess(reply, data, count);
   });
 
+  // ── Knowledge Stats ──
+  app.get("/v1/art-direction/knowledge/stats", async (req, reply) => {
+    const auth = requireAuth(req, reply);
+    if (!auth.ok) return listFailure(reply, auth.error, 401);
+
+    const q = knowledgeQuerySchema.safeParse(req.query);
+    if (!q.success) return listFailure(reply, q.error.message, 400);
+
+    if (q.data.organizationId) {
+      const access = await requireOrgAccess(auth.user!, q.data.organizationId, reply);
+      if (!access.ok) return listFailure(reply, access.error, 403);
+    }
+
+    const filters = q.data.organizationId
+      ? { organizationId: q.data.organizationId, status: 'active', limit: 10000 }
+      : { status: 'active', limit: 10000 };
+
+    const [constitutions, taxonomies, referenceSchools, surfaceSystems, specimens, schemas, examples] = await Promise.all([
+      repos.artDirectionConstitutions.list(filters),
+      repos.artDirectionTaxonomies.list(filters),
+      repos.artDirectionRefSchools.list(filters),
+      repos.artDirectionSurfaceSystems.list(filters),
+      repos.artDirectionSpecimens.list(filters),
+      repos.artDirectionSchemas.list(filters),
+      repos.artDirectionExamples.list(filters),
+    ]);
+
+    return singleSuccess(reply, {
+      constitutions: constitutions.count ?? constitutions.data.length,
+      taxonomies: taxonomies.count ?? taxonomies.data.length,
+      reference_schools: referenceSchools.count ?? referenceSchools.data.length,
+      surface_systems: surfaceSystems.count ?? surfaceSystems.data.length,
+      specimens: specimens.count ?? specimens.data.length,
+      schemas: schemas.count ?? schemas.data.length,
+      examples: examples.count ?? examples.data.length,
+    });
+  });
+
   // ── Art Direction Reviews ──
 
   app.get("/v1/art-direction/reviews", async (req, reply) => {
@@ -2257,6 +2297,8 @@ export async function registerArtDirectionRoutes(
     const updated = await repos.artDirectionReviews.update(p.data.id, {
       status: statusMap[b.data.action],
       reviewNotes: b.data.notes || item.reviewNotes,
+      reviewedByUserId: auth.userId,
+      reviewedAt: new Date().toISOString(),
     });
     return updated
       ? singleSuccess(reply, updated)
