@@ -15,7 +15,7 @@ for (const file of files) {
   await pool.query('begin');
   try {
     await pool.query(sql);
-    await pool.query('insert into schema_migrations(version) values($1)', [file]);
+    await pool.query('insert into schema_migrations(version) values($1) on conflict do nothing', [file]);
     await pool.query('commit');
     console.log(`applied ${file}`);
   } catch (e) {
