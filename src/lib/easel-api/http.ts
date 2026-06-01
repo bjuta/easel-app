@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { easelApiConfig } from "./config";
 import { observability } from "./observability";
+import { getStoredAccessToken } from "./authToken";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -45,11 +46,19 @@ export async function apiFetch<T>(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    // Get Supabase access token for API auth
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token ?? null;
-    if (path.startsWith('/v1/') && !accessToken) {
-      throw new Error('Authentication required. Please log in to continue.');
+    // The production app persists Supabase auth under localStorage["easel-auth"]
+    // using snake_case token fields. Supabase's async session lookup can be null
+    // on the first render after a reload, so prefer the persisted token and fall
+    // back to the SDK session only when needed.
+    let accessToken = getStoredAccessToken();
+
+    if (!accessToken) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      accessToken = sessionData?.session?.access_token ?? null;
+    }
+
+    if (path.startsWith("/v1/") && !accessToken) {
+      throw new Error("Authentication required. Please log in to continue.");
     }
 
     const isFormData = options.body instanceof FormData;
