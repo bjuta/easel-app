@@ -41,17 +41,19 @@ export const brandBodySchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 export const basicBodySchema = z
-  .object({ id: z.string().optional(), organizationId: z.string().optional() })
+  .object({
+    id: z.string().optional(),
+    organizationId: z.string().optional(),
+    organization_id: z.string().optional(),
+    key: z.string().optional(),
+    value: z.unknown().optional(),
+  })
   .catchall(z.unknown());
 export const assetUploadUrlSchema = z.object({
   organizationId: z.string().uuid(),
   filename: z.string().min(1),
   contentType: z.enum(["image/png", "image/jpeg", "image/webp"]),
-  sizeBytes: z
-    .number()
-    .int()
-    .positive()
-    .max(10 * 1024 * 1024),
+  sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
   folderId: z.string().uuid().optional(),
   brandId: z.string().uuid().optional(),
 });
