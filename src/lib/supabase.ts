@@ -1,13 +1,60 @@
 import { createClient } from "@supabase/supabase-js";
 
-const rawUrl = import.meta.env.VITE_PUBLIC_SUPABASE_URL || "";
-const supabaseUrl = rawUrl.replace(/\/$/, "");
-const supabaseAnonKey = import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY || "";
+const PRODUCTION_SUPABASE_URL = "https://aujxntezfbnszkxpxflx.supabase.co";
+const PRODUCTION_SUPABASE_ANON_KEY = "sb_publishable_qFYB8L4HnXUTg-HV_Xwe4A_CBZBwzJ_";
+const READDY_SUPABASE_HOST = "helloreaddy.com";
 
-const effectiveUrl = supabaseUrl || "https://invalid-missing-url.supabase.co";
-const effectiveKey = supabaseAnonKey || "missing-key";
+function isLocalHost(): boolean {
+  if (typeof window === "undefined") return true;
+  const hostname = window.location.hostname;
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
+}
 
-const authOnlySupabase = createClient(effectiveUrl, effectiveKey, {
+function normalizeUrl(value: string): string {
+  return value.trim().replace(/\/$/, "");
+}
+
+function isReaddyUrl(value: string): boolean {
+  return value.includes(READDY_SUPABASE_HOST);
+}
+
+function resolveSupabaseUrl(): string {
+  const candidate = normalizeUrl(
+    import.meta.env.VITE_PUBLIC_SUPABASE_URL ||
+      import.meta.env.VITE_SUPABASE_URL ||
+      import.meta.env.VITE_APP_SUPABASE_URL ||
+      ""
+  );
+
+  if (!candidate) {
+    return isLocalHost() ? "https://invalid-missing-url.supabase.co" : PRODUCTION_SUPABASE_URL;
+  }
+
+  if (!isLocalHost() && isReaddyUrl(candidate)) {
+    return PRODUCTION_SUPABASE_URL;
+  }
+
+  return candidate;
+}
+
+function resolveSupabaseAnonKey(): string {
+  const candidate =
+    import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    import.meta.env.VITE_APP_SUPABASE_ANON_KEY ||
+    "";
+
+  if (!candidate) {
+    return isLocalHost() ? "missing-key" : PRODUCTION_SUPABASE_ANON_KEY;
+  }
+
+  return candidate;
+}
+
+const supabaseUrl = resolveSupabaseUrl();
+const supabaseAnonKey = resolveSupabaseAnonKey();
+
+const authOnlySupabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
@@ -115,16 +162,16 @@ let _dbReachable: boolean | null = null;
 
 export async function checkDbReachable(): Promise<boolean> {
   if (_dbReachable !== null) return _dbReachable;
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseAnonKey || supabaseAnonKey === "missing-key") {
     _dbReachable = false;
     return false;
   }
   try {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), 3000);
-    const resp = await fetch(`${effectiveUrl}/auth/v1/health`, {
+    const resp = await fetch(`${supabaseUrl}/auth/v1/health`, {
       method: "GET",
-      headers: { apikey: effectiveKey },
+      headers: { apikey: supabaseAnonKey },
       signal: controller.signal,
     });
     clearTimeout(id);
@@ -144,7 +191,7 @@ export function resetDbReachable() {
   _dbReachable = null;
 }
 
-(window as any).__SUPABASE_URL__ = effectiveUrl;
-(window as any).__SUPABASE_KEY_PRESENT__ = !!supabaseAnonKey;
+(window as any).__SUPABASE_URL__ = supabaseUrl;
+(window as any).__SUPABASE_KEY_PRESENT__ = !!supabaseAnonKey && supabaseAnonKey !== "missing-key";
 (window as any).__SUPABASE_REACHABLE__ = () => checkDbReachable();
 (window as any).__SUPABASE_PRODUCT_TABLES_BLOCKED__ = Array.from(BLOCKED_PRODUCT_TABLES);
