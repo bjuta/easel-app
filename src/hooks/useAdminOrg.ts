@@ -18,17 +18,20 @@ export interface AdminOrg {
   slug: string | null;
 }
 
+interface Membership {
+  organizationId?: string | number | null;
+  organization_id?: string | number | null;
+  organizationName?: string | null;
+  organization_name?: string | null;
+  role?: string | null;
+}
+
 interface MeResponse {
   data?: {
     globalRole?: string | null;
     isProductAdmin?: boolean | null;
     activeOrganizationId?: string | number | null;
-    memberships?: Array<{
-      organizationId?: string | number | null;
-      organization_id?: string | number | null;
-      organizationName?: string | null;
-      role?: string | null;
-    }>;
+    memberships?: Membership[];
   };
 }
 
@@ -54,6 +57,17 @@ function persistOrgId(id: string): void {
   }
 }
 
+function getMembershipId(membership?: Membership): string | null {
+  if (!membership) return null;
+  const raw = membership.organizationId ?? membership.organization_id;
+  return isValidOrgId(raw) ? String(raw) : null;
+}
+
+function getMembershipName(membership?: Membership): string | null {
+  if (!membership) return null;
+  return membership.organizationName ?? membership.organization_name ?? null;
+}
+
 export function useAdminOrg() {
   const [org, setOrg] = useState<AdminOrg | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,16 +87,16 @@ export function useAdminOrg() {
         return;
       }
 
-      const membershipOrgId = me.data?.memberships?.find((membership) =>
-        isValidOrgId(membership.organizationId ?? membership.organization_id)
+      const firstMembershipWithOrg = me.data?.memberships?.find((membership) => getMembershipId(membership));
+      const adminMembershipWithOrg = me.data?.memberships?.find(
+        (membership) => getMembershipId(membership) && isAdminRole(membership.role)
       );
+      const preferredMembership = adminMembershipWithOrg ?? firstMembershipWithOrg;
 
       const canonicalOrgId =
         me.data && isValidOrgId(me.data.activeOrganizationId)
           ? String(me.data.activeOrganizationId)
-          : membershipOrgId
-          ? String(membershipOrgId.organizationId ?? membershipOrgId.organization_id)
-          : readStoredOrgId();
+          : getMembershipId(preferredMembership) ?? readStoredOrgId();
 
       if (!isValidOrgId(canonicalOrgId)) {
         setOrg(null);
@@ -92,14 +106,26 @@ export function useAdminOrg() {
 
       persistOrgId(canonicalOrgId);
 
-      const orgsResult = await OrganizationService.getOrganizations();
-      const match = orgsResult.data?.find((item) => String(item.id) === canonicalOrgId);
-
-      setOrg({
+      const fallbackOrg: AdminOrg = {
         id: canonicalOrgId,
-        name: match?.name || membershipOrgId?.organizationName || "Easel Organization",
-        slug: match?.slug || null,
-      });
+        name: getMembershipName(preferredMembership) || "Easel Organization",
+        slug: null,
+      };
+      setOrg(fallbackOrg);
+
+      try {
+        const orgsResult = await OrganizationService.getOrganizations();
+        const match = orgsResult.data?.find((item) => String(item.id) === canonicalOrgId);
+        if (match) {
+          setOrg({
+            id: canonicalOrgId,
+            name: match.name || fallbackOrg.name,
+            slug: match.slug || null,
+          });
+        }
+      } catch (orgListError) {
+        console.warn("[useAdminOrg] Organization list unavailable; using /v1/me org", orgListError);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load admin org");
       setOrg(null);
