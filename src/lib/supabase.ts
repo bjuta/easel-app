@@ -1,34 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
-type EaselRuntimeEnv = {
-  VITE_PUBLIC_SUPABASE_URL?: string;
-  VITE_SUPABASE_URL?: string;
-  VITE_APP_SUPABASE_URL?: string;
-  VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
-  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
-  VITE_APP_SUPABASE_PUBLISHABLE_KEY?: string;
-  VITE_PUBLIC_SUPABASE_ANON_KEY?: string;
-  VITE_SUPABASE_ANON_KEY?: string;
-  VITE_APP_SUPABASE_ANON_KEY?: string;
-};
-
-declare global {
-  interface Window {
-    __EASEL_ENV__?: EaselRuntimeEnv;
-    __SUPABASE_URL__?: string;
-    __SUPABASE_KEY_PRESENT__?: boolean;
-    __SUPABASE_REACHABLE__?: () => Promise<boolean>;
-    __SUPABASE_PRODUCT_TABLES_BLOCKED__?: string[];
-  }
-}
-
 const PRODUCTION_SUPABASE_URL = "https://aujxntezfbnszkxpxflx.supabase.co";
 const READDY_SUPABASE_HOST = "helloreaddy.com";
-
-function runtimeEnv(): EaselRuntimeEnv {
-  if (typeof window === "undefined") return {};
-  return window.__EASEL_ENV__ ?? {};
-}
 
 function isLocalHost(): boolean {
   if (typeof window === "undefined") return true;
@@ -45,12 +18,8 @@ function isReaddyUrl(value: string): boolean {
 }
 
 function resolveSupabaseUrl(): string {
-  const env = runtimeEnv();
   const candidate = normalizeUrl(
-    env.VITE_PUBLIC_SUPABASE_URL ||
-      env.VITE_SUPABASE_URL ||
-      env.VITE_APP_SUPABASE_URL ||
-      import.meta.env.VITE_PUBLIC_SUPABASE_URL ||
+    import.meta.env.VITE_PUBLIC_SUPABASE_URL ||
       import.meta.env.VITE_SUPABASE_URL ||
       import.meta.env.VITE_APP_SUPABASE_URL ||
       ""
@@ -68,14 +37,7 @@ function resolveSupabaseUrl(): string {
 }
 
 function resolveSupabaseAnonKey(): string {
-  const env = runtimeEnv();
   return (
-    env.VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    env.VITE_APP_SUPABASE_PUBLISHABLE_KEY ||
-    env.VITE_PUBLIC_SUPABASE_ANON_KEY ||
-    env.VITE_SUPABASE_ANON_KEY ||
-    env.VITE_APP_SUPABASE_ANON_KEY ||
     import.meta.env.VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_APP_SUPABASE_PUBLISHABLE_KEY ||
@@ -226,7 +188,7 @@ export function resetDbReachable() {
   _dbReachable = null;
 }
 
-window.__SUPABASE_URL__ = supabaseUrl;
-window.__SUPABASE_KEY_PRESENT__ = !!supabaseAnonKey && supabaseAnonKey !== "missing-key";
-window.__SUPABASE_REACHABLE__ = () => checkDbReachable();
-window.__SUPABASE_PRODUCT_TABLES_BLOCKED__ = Array.from(BLOCKED_PRODUCT_TABLES);
+(window as any).__SUPABASE_URL__ = supabaseUrl;
+(window as any).__SUPABASE_KEY_PRESENT__ = !!supabaseAnonKey && supabaseAnonKey !== "missing-key";
+(window as any).__SUPABASE_REACHABLE__ = () => checkDbReachable();
+(window as any).__SUPABASE_PRODUCT_TABLES_BLOCKED__ = Array.from(BLOCKED_PRODUCT_TABLES);

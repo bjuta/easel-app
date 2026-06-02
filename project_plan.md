@@ -24,7 +24,7 @@ Easel is a horizontal brand production platform. Any cultural or industry-specif
 - **Auth**: Supabase Auth (profiles, sessions)
 - **Product Tables**: product_categories, product_items, product_variants, product_skus, product_custom_fields, product_custom_values
 - **Order Tables**: order_headers, order_items
-- **Studio Tables**: studio_assets, studio_asset_versions, studio_campaigns, studio_organizations, studio_organization_members, studio_organization_invites, studio_approval_requests, studio_approval_comments, studio_brand_configs, studio_notifications, studio_notification_settings, studio_email_digest_queue
+- **Studio Tables**: studio_assets, studio_asset_versions, studio_campaigns, studio_organizations, studio_organization_members, studio_organization_invites, studio_brand_configs, studio_notifications, studio_notification_settings, studio_email_digest_queue
 - **NEW**: studio_brand_rulebooks (structured brand DNA for template matching and AI context)
 - **NEW**: studio_workspaces (workspace presets: default content types, asset packs, template filters per workspace)
 
@@ -418,3 +418,52 @@ The goal is to make Easel brand-system-first, not template-first.
 2. Industry is context, not style
 3. Every recommendation explains why (direction, rationale, risk, surface impact)
 4. No dead buttons — disabled with clear reason
+
+## Phase 26 — Design.md Integration
+
+**Status:** In Progress
+
+### Overview
+Build the human-readable, human-editable contract layer (`design.md`) over the structured brand design system. The engine generates it; the user edits prose; edits recompile into a validated `brandDesignSystem`. The JSON stays machine truth; `design.md` is the steering wheel and audit trail.
+
+### Hard Invariant
+`design.md` must never carry a value that cannot be represented in, and validated against, the existing schemas and taxonomies/atoms.json. An edit that does not resolve to a valid atom or schema field is rejected with a field-scoped error.
+
+### Components
+1. **Projector** — Deterministic `brandDesignSystem` JSON → `design.md` emitter. Byte-stable output.
+2. **Parser** — `design.md` → sparse candidate patch (steerable fields only). Backtick extraction for atom/school values. Field-scoped error reporting.
+3. **Recompiler / Validator** — Apply patch → validate against `brand_design_system.schema.json` → run constitution gates (§2, §3, §4) and contrast gate → return `{valid, errors[], warnings[]}`.
+4. **Lock / Approval Engine** — `draft → locked` transition only when valid + zero blocking errors + approver set + hash match. Locked systems immutable; new edit forks draft with `parentHash`.
+5. **Consequence Engine** — On every valid recompile, diff candidate vs last-validated and report downstream template/surface/gate impact before user commits.
+6. **Campaign Overlay Resolver** — `resolve(brandSystem, campaignOverlay)` deep-merges campaign-scoped overrides, validates against both `campaign_system.schema.json` and brand blocking gates. Rejects if any overlay relaxes a brand blocking gate.
+
+### Steerable Fields
+- `artDirectionDna.coreVisualPromise`, `artDirectionDna.rationale`
+- `artDirectionDna.primaryReferenceSchool`, `artDirectionDna.secondaryReferenceSchools`
+- `artDirectionDna.dominantAtoms`, `artDirectionDna.refusedAtoms`
+- `typographySystem.temperament`, `colorSystem.applicationStrategy`
+- `layoutSystem.compositionBias`, `layoutSystem.density`
+- `colorSystem.roles`, `imagerySystem.mode`, `motionSystem.behavior`
+- `ctaSystem.intent`, `ctaSystem.rules`, `surfaceRules.*`
+
+### Constitution Gates (Blocking)
+- DNA retains `coreVisualPromise` (non-empty, minLength 12) and ≥1 `distinctiveDecisions`, else `needs_review` (§4).
+- ≥2 drivers with ≥2 non-industry (§2).
+- On high-risk surfaces (financing/insurance/NTSA-transfer), accessibility and clarity gates are blocking; distinctiveness is advisory (§3).
+- No chosen atom may appear in the active school's refused/anti-rule set.
+- Contrast gate: white-on-peach small text on high-risk surfaces fails (Peach Cars example).
+
+### Data Model Changes
+- `studio_brand_design_systems` gets `design_md`, `lock_status`, `lock_approver_id`, `lock_approved_at`, `parent_hash`, `system_hash` columns.
+- `studio_campaigns` gets `design_md`, `resolved_design_system` columns for campaign overlay storage.
+
+### API Routes
+- `POST /v1/art-direction/brand-design-systems/:id/project` — Generate design.md
+- `POST /v1/art-direction/brand-design-systems/:id/parse` — Parse design.md
+- `POST /v1/art-direction/brand-design-systems/:id/recompile` — Recompile
+- `POST /v1/art-direction/brand-design-systems/:id/lock` — Lock transition
+- `POST /v1/art-direction/brand-design-systems/:id/consequences` — Consequence report
+- `POST /v1/art-direction/campaign-overlays/resolve` — Campaign overlay resolution
+
+### Milestone End
+"Validated, locked brandDesignSystem ready for the existing surface generation pipeline."

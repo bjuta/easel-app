@@ -1,5 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
-import { useBrandConfig } from "@/contexts/BrandConfigContext";
+import { useState, useCallback, useEffect } from "react";
 import {
   DEMO_WORKSPACE_PRESETS,
   type WorkspacePreset,
@@ -66,18 +65,8 @@ export function getPresetDefaults(id?: string): PresetDefaults {
 
 export function useWorkspacePreset() {
   const [activePresetId, setActivePresetId] = useState<string>(() => getStoredPresetId());
-  const { organizationId, organizations } = useBrandConfig();
 
-  const basePreset = getPresetById(activePresetId);
-  const activeOrganization = organizations.find((org) => String(org.id) === String(organizationId));
-  const activePreset = useMemo<WorkspacePreset>(() => {
-    if (!activeOrganization) return basePreset;
-    return {
-      ...basePreset,
-      name: `${activeOrganization.name} Studio`,
-      description: `Workspace for ${activeOrganization.name}.`,
-    };
-  }, [activeOrganization, basePreset]);
+  const activePreset = getPresetById(activePresetId);
   const defaults = resolvePresetDefaults(activePreset);
 
   const setPreset = useCallback((id: string) => {
